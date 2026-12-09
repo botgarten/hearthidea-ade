@@ -1,0 +1,192 @@
+//! Hearth's own configuration folder for an agent.
+//!
+//! An agent may write its state, but its configuration also holds things that execute
+//! commands (Claude Code hooks and MCP servers, Codex `notify`, OpenCode plugins). If the
+//! agent could write the user's real `~/.claude`, those commands would run unsandboxed the
+//! next time the CLI is used in a normal terminal. So each agent gets a private folder
+//! under Hearth's support directory; the user's instructions, skills, agents and commands
+//! are linked in read-only, settings are copied once. Nothing flows back to the host.
+//!
+//! CLIs without a reliable config-dir variable (Gemini, Copilot) keep their own folder,
+//! but the files that run commands are write-protected.
+
+use crate::AgentKind;
+use std::collections::BTreeMap;
+use std::path::Path;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Link {
+    /// Path inside the agent home.
+    pub name: String,
+    /// Host path it points to (granted read-only).
+    pub target: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AgentHome {
+    pub kind: AgentKind,
+    /// Private, writable folder (`None`: the agent keeps its default folder).
+    pub root: Option<String>,
+    pub environment: BTreeMap<String, String>,
+    pub links: Vec<Link>,
+    pub seeds: Vec<Link>,
+    pub host_read_write: Vec<String>,
+    pub write_protected_files: Vec<String>,
+    pub write_protected_folders: Vec<String>,
+}
+
+impl AgentHome {
+    pub fn link_targets(&self) -> Vec<String> {
+        self.links.iter().map(|l| l.target.clone()).collect()
+    }
+
+    pub fn layout(kind: AgentKind, support: &str, home: &str) -> AgentHome {
+        let dir = format!("{support}/agents/{}", kind.id());
+        let host = |p: &str| format!("{home}/{p}");
+        let linked = |folder: &str, names: &[&str], prefix: &str| -> Vec<Link> {
+            names
+                .iter()
+                .map(|n| Link { name: format!("{prefix}{n}"), target: host(&format!("{folder}/{n}")) })
+                .collect()
+        };
+        let env = |pairs: Vec<(&str, String)>| pairs.into_iter().map(|(k, v)| (k.to_string(), v)).collect();
+        let empty = AgentHome {
+            kind,
+            root: None,
+            environment: BTreeMap::new(),
+            links: vec![],
+            seeds: vec![],
+            host_read_write: vec![],
+            write_protected_files: vec![],
+            write_protected_folders: vec![],
+        };
+        match kind {
+            AgentKind::Claude => AgentHome {
+                root: Some(dir.clone()),
+                environment: env(vec![("CLAUDE_CONFIG_DIR", dir.clone())]),
+                links: linked(".claude", &["CLAUDE.md", "skills", "agents", "commands", "output-styles"], ""),
+                seeds: vec![Link { name: "settings.json".into(), target: host(".claude/settings.json") }],
+                ..empty
+            },
+            AgentKind::Codex => AgentHome {
+                root: Some(dir.clone()),
+                environment: env(vec![("CODEX_HOME", dir.clone())]),
+                links: linked(".codex", &["AGENTS.md", "prompts", "skills"], ""),
+                seeds: vec![Link { name: "config.toml".into(), target: host(".codex/config.toml") }],
+                ..empty
+            },
+            AgentKind::Opencode => {
+                let mut links =
+                    linked(".config/opencode", &["AGENTS.md", "agent", "agents", "command", "commands"], "config/opencode/");
+                links.push(Link { name: "config/git".into(), target: host(".config/git") });
+                AgentHome {
+                    root: Some(dir.clone()),
+                    environment: env(vec![
+                        ("XDG_CONFIG_HOME", format!("{dir}/config")),
+                        ("XDG_DATA_HOME", format!("{dir}/data")),
+                        ("XDG_STATE_HOME", format!("{dir}/state")),
+                        ("XDG_CACHE_HOME", format!("{dir}/cache")),
+                    ]),
+                    links,
+                    seeds: vec![
+                        Link {
+                            name: "config/opencode/opencode.json".into(),
+                            target: host(".config/opencode/opencode.json"),
+                        },
+                        Link {
+                            name: "config/opencode/opencode.jsonc".into(),
+                            target: host(".config/opencode/opencode.jsonc"),
+                        },
+                    ],
+                    ..empty
+                }
+            }
+            AgentKind::Gemini => AgentHome {
+                host_read_write: vec![host(".gemini")],
+                write_protected_files: vec![host(".gemini/settings.json")],
+                write_protected_folders: vec![host(".gemini/extensions")],
+                ..empty
+            },
+            AgentKind::Copilot => AgentHome {
+                host_read_write: vec![host(".copilot"), host(".config/github-copilot")],
+                write_protected_files: vec![host(".copilot/mcp-config.json")],
+                ..empty
+            },
+            AgentKind::Shell => empty,
+        }
+    }
+
+    /// Creates the folder, refreshes the read-only links and copies missing seeds.
+    pub fn prepare(&self) -> std::io::Result<()> {
+        use std::os::unix::fs::{PermissionsExt, symlink};
+        let Some(root) = &self.root else {
+            for dir in &self.host_read_write {
+                std::fs::create_dir_all(dir)?;
+            }
+            return Ok(());
+        };
+        std::fs::create_dir_all(root)?;
+        std::fs::set_permissions(root, std::fs::Permissions::from_mode(0o700))?;
+        for link in &self.links {
+            let path = Path::new(root).join(&link.name);
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            // The agent can write its home: always replace whatever is there with the expected link.
+            if std::fs::read_link(&path).map(|t| t == Path::new(&link.target)).unwrap_or(false) {
+                continue;
+            }
+            if std::fs::symlink_metadata(&path).is_ok() {
+                if path.is_dir() && !path.is_symlink() {
+                    std::fs::remove_dir_all(&path)?;
+                } else {
+                    std::fs::remove_file(&path)?;
+                }
+            }
+            if Path::new(&link.target).exists() {
+                symlink(&link.target, &path)?;
+            }
+        }
+        for seed in &self.seeds {
+            let path = Path::new(root).join(&seed.name);
+            if std::fs::symlink_metadata(&path).is_ok() || !Path::new(&seed.target).exists() {
+                continue;
+            }
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            std::fs::copy(&seed.target, &path)?;
+        }
+        if self.kind == AgentKind::Claude {
+            default_claude_theme(&Path::new(root).join(".claude.json"));
+        }
+        Ok(())
+    }
+}
+
+/// Claude Code falls back to its dark theme when none is chosen, which is unreadable on light
+/// themes. "auto" asks the terminal for its background (OSC 11). A chosen theme stays.
+pub fn default_claude_theme(path: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    let Ok(data) = std::fs::read(path) else {
+        if !path.exists() {
+            let _ = std::fs::write(path, br#"{"theme":"auto"}"#);
+            let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
+        }
+        return;
+    };
+    let Ok(serde_json::Value::Object(mut json)) = serde_json::from_slice::<serde_json::Value>(&data) else { return };
+    if json.contains_key("theme") {
+        return;
+    }
+    json.insert("theme".into(), "auto".into());
+    if let Ok(out) = serde_json::to_vec_pretty(&json) {
+        let _ = std::fs::write(path, out);
+        let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
+    }
+}
+
+/// Where Claude Code keeps its transcripts for this home (decides whether a session can resume).
+pub fn claude_projects(support: &str) -> String {
+    format!("{support}/agents/claude/projects")
+}

@@ -1,0 +1,54 @@
+# HearthIDEA ADE
+
+HearthIDEA ADE (agentic development environment) is Hearth IDE rebuilt on Rust + Tauri 2 + React/TypeScript, with an IntelliJ (Islands) look and feel
+modelled on OpenIDEA.
+
+Website: https://botgarten.github.io/hearthidea-ade/
+
+## Install (Apple Silicon, macOS 14+)
+
+```bash
+curl -fsSL https://github.com/botgarten/hearthidea-ade/releases/latest/download/install.sh | bash
+```
+
+The script downloads the latest release, checks its SHA-256 and installs
+"HearthIDEA ADE.app" into Applications. Run it again to update; the app also checks for updates
+on start. Releases are cut with `scripts/release.sh vX.Y.Z` (GitHub Actions builds and publishes them).
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `crates/hearth-core` | errors, paths, shared settings |
+| `crates/hearth-sandbox` | nono sandbox profiles and command wrapping |
+| `crates/hearth-agents` | PTY host for agent sessions and terminals, status detection, journal, hooks |
+| `crates/hearth-git` | git snapshot, diff, log, branches, stashes, operations |
+| `crates/hearth-ci` | GitLab / GitHub pipelines, pull/merge requests |
+| `crates/hearth-build` | build tool detection (Maven, Gradle, npm, Go, Make, `.hearth/tasks.json`), runner, health probes |
+| `crates/hearth-specs` | spec-driven development (requirements → design → tasks), analysis, prompts |
+| `crates/hearth-search` | file/symbol index, text search, find usages, Mermaid scan, test & coverage reports |
+| `src-tauri` | Tauri app, IPC commands, file watcher |
+| `src` | React frontend: `workbench/` (title bar, stripes, islands, status bar), `features/` (tool windows), `ui/` (components, icons) |
+
+## Tool windows
+
+- **Left:** Project ⌘1, Agents ⌘2, Commit ⌘0, Specs, Agent Hooks
+- **Right:** Journal, Architecture, CI/CD, Notifications
+- **Bottom:** Run ⌘4, Services ⌘8, Git ⌘9 (Log, Branches, Stashes, PRs/MRs, Console), Terminal ⌥F12, Find ⌘3, Tests
+
+Search Everywhere: double ⇧. Settings: ⌘,. Every tool window can be moved to another side.
+
+## Development
+
+```sh
+npm install
+npm run tauri dev      # app with hot reload
+npx tsc --noEmit       # typecheck
+npx vitest run         # frontend tests
+cargo test --workspace # backend tests
+npm run tauri build    # .app / .dmg
+```
+
+HearthIDEA ADE uses its own bundle identifier (`dev.hearth.ide2`) and therefore runs side by side
+with the classic Hearth IDE. Project files (`.hearth/specs`, `.hearth/steering`, `.hearth/hooks`,
+`.hearth/tasks.json`) are compatible with the classic Hearth IDE.

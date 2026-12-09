@@ -1,0 +1,8 @@
+<!-- Hearth: CI/CD tool window (pipeline: stage fans out to parallel jobs and joins), 16px -->
+<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+<circle cx="3" cy="8" r="1.75" stroke="#6C707E"/>
+<circle cx="8" cy="3.5" r="1.75" stroke="#6C707E"/>
+<circle cx="8" cy="12.5" r="1.75" stroke="#6C707E"/>
+<circle cx="13" cy="8" r="1.75" stroke="#6C707E"/>
+<path d="M4.3 6.8L6.7 4.7M4.3 9.2L6.7 11.3M9.3 4.7L11.7 6.8M9.3 11.3L11.7 9.2" stroke="#6C707E" stroke-linecap="round"/>
+</svg>

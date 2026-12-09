@@ -1,0 +1,334 @@
+// App-wide actions: projects, tabs, tool windows, notifications and backend events.
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
+import { api, on, HearthError, type AgentKind, type BuildEvent, type HostEvent, type LaunchOptions, type RunView } from "./ipc";
+import { get, set, savedTabs, type Balloon, type EditorTab, type Side, type ToolWindowId } from "./store";
+import { t } from "./i18n";
+
+// ---------- Notifications ----------
+
+let balloonId = 0;
+type Logged = Balloon & { time: number };
+let logged: Logged[] = [];
+const historySubs = new Set<() => void>();
+/** All notifications of this session (Notifications tool window). */
+export const history = {
+  list: () => logged,
+  subscribe: (f: () => void) => { historySubs.add(f); return () => { historySubs.delete(f); }; },
+  clear: () => { logged = []; historySubs.forEach((f) => f()); },
+};
+export function notify(kind: Balloon["kind"], title: string, body?: string, action?: Balloon["action"]) {
+  const id = ++balloonId;
+  logged = [...logged.slice(-199), { id, kind, title, body, action, time: Date.now() }];
+  historySubs.forEach((f) => f());
+  if (!get().prefs.balloons && kind !== "error") return;
+  set((s) => ({ balloons: [...s.balloons.slice(-3), { id, kind, title, body, action }] }));
+  setTimeout(() => dismiss(id), kind === "error" ? 12000 : 6000);
+}
+export function dismiss(id: number) {
+  set((s) => ({ balloons: s.balloons.filter((b) => b.id !== id) }));
+}
+export function fail(e: unknown, title = "Something went wrong") {
+  const msg = e instanceof HearthError || e instanceof Error ? e.message : String(e);
+  notify("error", t(title), msg);
+}
+/** Runs an async action and reports failures as a balloon. */
+export async function attempt<T>(f: () => Promise<T>, title?: string): Promise<T | undefined> {
+  try {
+    return await f();
+  } catch (e) {
+    fail(e, title);
+    return undefined;
+  }
+}
+
+// ---------- Tool windows ----------
+
+export const DEFAULT_SIDE: Record<ToolWindowId, Side> = {
+  agents: "left", project: "left", commit: "left", specs: "left", hooks: "left",
+  chat: "right", journal: "right", architecture: "right", notifications: "right",
+  run: "bottom", services: "bottom", git: "bottom", ci: "bottom", terminal: "bottom", find: "bottom", tests: "bottom",
+};
+
+export function sideOf(id: ToolWindowId): Side {
+  return get().layout.sides[id] ?? DEFAULT_SIDE[id];
+}
+
+export function toggleToolWindow(id: ToolWindowId) {
+  const side = sideOf(id);
+  const { layout, active } = get();
+  const open = layout.open[side] === id;
+  // IDEA: clicking the active window's stripe button hides it; an open but inactive one gets focus.
+  if (open && active === side) {
+    set({ layout: { ...layout, open: { ...layout.open, [side]: null }, maximized: false }, active: "editor" });
+  } else {
+    set({ layout: { ...layout, open: { ...layout.open, [side]: id } }, active: side });
+  }
+}
+
+export function showToolWindow(id: ToolWindowId) {
+  const side = sideOf(id);
+  const { layout } = get();
+  set({ layout: { ...layout, open: { ...layout.open, [side]: id } }, active: side });
+}
+
+export function hideSide(side: Side) {
+  const { layout } = get();
+  set({ layout: { ...layout, open: { ...layout.open, [side]: null }, maximized: false }, active: "editor" });
+}
+
+export function moveToolWindow(id: ToolWindowId, side: Side) {
+  const { layout } = get();
+  const from = sideOf(id);
+  const open = { ...layout.open };
+  if (open[from] === id) open[from] = null;
+  open[side] = id;
+  set({ layout: { ...layout, sides: { ...layout.sides, [id]: side }, open }, active: side });
+}
+
+// ---------- Projects ----------
+
+export async function chooseProject() {
+  const dir = await openDialog({ directory: true, multiple: false, title: t("Open Project…") });
+  if (typeof dir === "string") await openProject(dir);
+}
+
+export async function openProject(path: string) {
+  const info = await attempt(() => api.projectOpen(path), "Can't open the project");
+  if (!info) return;
+  const keep = get().runs.find((r) => r.id === get().selectedRun && r.directory === info.root);
+  const saved = savedTabs(info.root);
+  set((s) => ({
+    project: info,
+    recent: [info.root, ...s.recent.filter((r) => r !== info.root)].slice(0, 15),
+    tabs: saved.tabs.filter((tb) => tb.kind === "file"),
+    activeTab: saved.active,
+    git: null,
+    selectedRun: keep ? keep.id : s.runs.find((r) => r.directory === info.root && r.purpose === "session")?.id ?? null,
+  }));
+  document.title = `${info.name} – HearthIDEA ADE`;
+  refreshGit();
+}
+
+export function closeProject() {
+  set({ project: null, tabs: [], activeTab: null, git: null });
+  document.title = "HearthIDEA ADE";
+}
+
+// ---------- Editor tabs ----------
+
+/** Line/column to reveal once the editor for a path is ready. */
+export const reveal = new Map<string, { line: number; col?: number; length?: number }>();
+const revealListeners = new Set<(path: string) => void>();
+export function onReveal(f: (path: string) => void) {
+  revealListeners.add(f);
+  return () => { revealListeners.delete(f); };
+}
+
+export function openTab(tab: EditorTab) {
+  set((s) => {
+    const exists = s.tabs.some((x) => x.id === tab.id);
+    let tabs = exists ? s.tabs.map((x) => (x.id === tab.id ? { ...x, ...tab } : x)) : [...s.tabs];
+    if (!exists) {
+      const i = s.tabs.findIndex((x) => x.id === s.activeTab);
+      tabs.splice(i < 0 ? tabs.length : i + 1, 0, tab);
+    }
+    if (tabs.length > 30) tabs = tabs.filter((x, i) => i >= tabs.length - 30 || x.id === tab.id || s.dirty[x.id]);
+    return { tabs, activeTab: tab.id, active: "editor" };
+  });
+}
+
+export function openFile(path: string, line?: number, col?: number, length?: number) {
+  if (line) {
+    reveal.set(path, { line, col, length });
+    revealListeners.forEach((f) => f(path));
+  }
+  openTab({ id: `file:${path}`, kind: "file", path, title: path.split("/").pop() ?? path });
+}
+
+/** Shows an agent session in the Agent Chat tool window (switching the workspace if needed). */
+export async function openAgentTab(run: RunView) {
+  if (get().project?.root !== run.directory) await openProject(run.directory);
+  set({ selectedRun: run.id });
+  showToolWindow("chat");
+  if (run.status === "done" || run.status === "needsInput" || run.status === "blocked") api.agentAcknowledge(run.id).catch(() => {});
+}
+
+export function openDiff(path: string, staged: boolean, untracked: boolean) {
+  openTab({ id: `diff:${staged ? "s" : "w"}:${path}`, kind: "diff", path, staged, untracked, title: path.split("/").pop() ?? path });
+}
+
+export function openCommitDiff(commit: string, title: string, text: string) {
+  openTab({ id: `diff:c:${commit}`, kind: "diff", path: "", staged: false, untracked: false, commit, text, title });
+}
+
+export function closeTab(id: string) {
+  set((s) => {
+    const i = s.tabs.findIndex((x) => x.id === id);
+    const tabs = s.tabs.filter((x) => x.id !== id);
+    let activeTab = s.activeTab;
+    if (s.activeTab === id) activeTab = tabs[Math.min(i, tabs.length - 1)]?.id ?? null;
+    const dirty = { ...s.dirty };
+    delete dirty[id];
+    return { tabs, activeTab, dirty };
+  });
+}
+
+// ---------- Git ----------
+
+let gitTimer: number | undefined;
+export function refreshGit() {
+  window.clearTimeout(gitTimer);
+  gitTimer = window.setTimeout(async () => {
+    const p = get().project;
+    if (!p) return;
+    try {
+      const git = await api.gitSnapshot(p.root);
+      if (get().project?.root === p.root) set({ git });
+    } catch {
+      /* not a repository */
+    }
+  }, 120);
+}
+
+// ---------- Agents ----------
+
+export async function startAgent(kind: AgentKind, options?: LaunchOptions, directory?: string, resume?: string, login?: boolean) {
+  const dir = directory ?? get().project?.root;
+  if (!dir) {
+    notify("warning", t("Open a project first."));
+    return;
+  }
+  const id = await attempt(() => api.agentStart(kind, dir, options, resume, login), "Can't start the agent");
+  if (!id) return;
+  const runs = await api.agents();
+  set({ runs });
+  const run = runs.find((r) => r.id === id);
+  if (run) openAgentTab(run);
+  return id;
+}
+
+/** Types a prompt into an agent session (the default one if none is given), starting one if needed. */
+export async function sendToAgent(text: string, runId?: string) {
+  const { runs, project, prefs, selectedRun } = get();
+  let id = runId ?? selectedRun ?? undefined;
+  let run = runs.find((r) => r.id === id && r.isRunning && r.directory === project?.root);
+  if (!run) run = runs.find((r) => r.isRunning && r.directory === project?.root && r.purpose === "session" && r.kind !== "shell");
+  if (!run) {
+    id = await startAgent(prefs.defaultAgent as AgentKind);
+    if (!id) return;
+    // Give the CLI a moment to draw its prompt.
+    await new Promise((r) => setTimeout(r, 2500));
+  } else {
+    id = run.id;
+    openAgentTab(run);
+  }
+  await attempt(() => api.agentSendPrompt(id!, text), "Can't send the prompt");
+}
+
+// ---------- Terminal output bus (xterm instances subscribe per id) ----------
+
+const outputSubs = new Map<string, Set<(b64: string) => void>>();
+export function onOutput(id: string, f: (b64: string) => void) {
+  if (!outputSubs.has(id)) outputSubs.set(id, new Set());
+  outputSubs.get(id)!.add(f);
+  return () => { outputSubs.get(id)?.delete(f); };
+}
+const exitSubs = new Set<(id: string, code?: number | null) => void>();
+export function onTerminalExit(f: (id: string, code?: number | null) => void) {
+  exitSubs.add(f);
+  return () => { exitSubs.delete(f); };
+}
+const buildOutputSubs = new Map<string, Set<(text: string) => void>>();
+export function onBuildOutput(id: string, f: (text: string) => void) {
+  if (!buildOutputSubs.has(id)) buildOutputSubs.set(id, new Set());
+  buildOutputSubs.get(id)!.add(f);
+  return () => { buildOutputSubs.get(id)?.delete(f); };
+}
+const journalSubs = new Set<(id: string) => void>();
+export function onJournal(f: (id: string) => void) {
+  journalSubs.add(f);
+  return () => { journalSubs.delete(f); };
+}
+const fsSubs = new Set<(paths: string[]) => void>();
+export function onFiles(f: (paths: string[]) => void) {
+  fsSubs.add(f);
+  return () => { fsSubs.delete(f); };
+}
+
+async function systemNotify(title: string, body: string) {
+  try {
+    let ok = await isPermissionGranted();
+    if (!ok) ok = (await requestPermission()) === "granted";
+    if (ok) sendNotification({ title, body });
+  } catch {
+    /* notifications unavailable */
+  }
+}
+
+export function initEvents() {
+  const offs = [
+    on<HostEvent>("host", (e) => {
+      switch (e.type) {
+        case "runs":
+          set((s) => ({ runs: e.runs, tabs: s.tabs.map((tb) => (tb.kind === "agent" ? { ...tb, title: e.runs.find((r) => r.id === tb.runId)?.title || tb.title } : tb)) }));
+          break;
+        case "output":
+          outputSubs.get(e.id)?.forEach((f) => f(e.data));
+          break;
+        case "attention": {
+          const { prefs, selectedRun, layout } = get();
+          const visible = selectedRun === e.id && Object.values(layout.open).includes("chat");
+          const label = e.status === "done" ? t("Done") : e.status === "blocked" ? t("Blocked") : t("Needs input");
+          if (!visible || !document.hasFocus()) {
+            notify(e.status === "done" ? "success" : "warning", `${e.title}: ${label}`, e.detail ?? undefined, {
+              label: t("Open"),
+              run: () => {
+                const r = get().runs.find((x) => x.id === e.id);
+                if (r) openAgentTab(r);
+              },
+            });
+            if (prefs.notifyAttention && !document.hasFocus()) systemNotify(`${e.title}: ${label}`, e.detail ?? "");
+          }
+          break;
+        }
+        case "filesChanged":
+          refreshGit();
+          break;
+        case "journal":
+          journalSubs.forEach((f) => f(e.id));
+          break;
+        case "terminalExit":
+          exitSubs.forEach((f) => f(e.id, e.code));
+          break;
+        case "hookActivity":
+          break;
+      }
+    }),
+    on<BuildEvent>("build", (e) => {
+      if (e.type === "runs") {
+        const prev = get().builds;
+        set({ builds: e.runs });
+        for (const r of e.runs) {
+          const before = prev.find((p) => p.id === r.id);
+          if (before?.state.state === "running" && r.state.state === "failed") {
+            notify("error", `${r.task.title}: ${t("Failed")}`, r.note ?? (r.state.state === "failed" ? r.state.detail : undefined));
+          }
+        }
+      } else buildOutputSubs.get(e.id)?.forEach((f) => f(e.text));
+    }),
+    on<{ root: string; paths: string[]; git: boolean }>("fs", (e) => {
+      if (e.root !== get().project?.root) return;
+      if (e.paths.length) set((s) => ({ fsTick: s.fsTick + 1 }));
+      fsSubs.forEach((f) => f(e.paths));
+      refreshGit();
+    }),
+  ];
+  api.agents().then((runs) => set({ runs })).catch(() => {});
+  api.buildRuns().then((builds) => set({ builds })).catch(() => {});
+  return () => offs.forEach((o) => o());
+}
+
+export function isMac() {
+  return navigator.platform.toLowerCase().includes("mac");
+}

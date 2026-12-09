@@ -1,0 +1,42 @@
+import type { ReactNode } from "react";
+import { IconButton, Tabs, useMenu, type IconName, type MenuItem } from "../ui";
+import { hideSide, moveToolWindow, sideOf } from "../lib/actions";
+import { set, get, type ToolWindowId } from "../lib/store";
+import { t } from "../lib/i18n";
+
+/**
+ * A tool window: 40px header with title, optional content tabs and actions that appear on
+ * hover (IDEA's ToolWindowHeader), then the body. Views render this themselves so their
+ * tabs and actions live in the header like in IntelliJ.
+ */
+export function ToolWindow<T extends string>({ id, title, tabs, actions, children }: {
+  id: ToolWindowId;
+  title: string;
+  tabs?: { items: { id: T; label: ReactNode; icon?: IconName; closable?: boolean; badge?: ReactNode }[]; value: T | null; onChange: (id: T) => void; onClose?: (id: T) => void };
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
+  const menu = useMenu();
+  const options: MenuItem[] = [
+    { header: t("Move to") },
+    { label: t("Left"), icon: "chevron-left", run: () => moveToolWindow(id, "left"), disabled: sideOf(id) === "left" },
+    { label: t("Right"), icon: "chevron-right", run: () => moveToolWindow(id, "right"), disabled: sideOf(id) === "right" },
+    { label: t("Bottom"), icon: "chevron-down", run: () => moveToolWindow(id, "bottom"), disabled: sideOf(id) === "bottom" },
+    { separator: true },
+    { label: get().layout.maximized ? t("Restore Size") : t("Maximize Tool Window"), shortcut: "⇧⌘'", run: () => set((s) => ({ layout: { ...s.layout, maximized: !s.layout.maximized } })) },
+  ];
+  return (
+    <section className="tw" data-focus-scope tabIndex={-1} aria-label={title}>
+      <header className={`tw-header${tabs ? " tabbed" : ""}`}>
+        <span className="tw-title">{title}</span>
+        {tabs && <Tabs items={tabs.items} value={tabs.value} onChange={tabs.onChange} onClose={tabs.onClose} />}
+        <div className="tw-actions">
+          {actions}
+          <IconButton icon="more" title={t("Options")} onClick={(e) => menu(e, options)} />
+          <IconButton icon="hide" title={t("Hide")} shortcut="⇧⎋" onClick={() => hideSide(sideOf(id))} />
+        </div>
+      </header>
+      <div className="tw-body">{children}</div>
+    </section>
+  );
+}

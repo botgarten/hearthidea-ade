@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HearthIDEA ADE – Your agent. Your plan. Our ring of fire.</title>
+<meta name="description" content="HearthIDEA ADE is an agentic development environment for macOS: Claude Code, Codex, GitHub Copilot CLI, OpenCode and Gemini CLI run inside a nono sandbox, in an IntelliJ-style workbench.">
+<meta property="og:title" content="HearthIDEA ADE">
+<meta property="og:description" content="Your agent. Your plan. Our ring of fire. Every agent CLI in a sandbox on your Mac.">
+<meta property="og:image" content="https://botgarten.github.io/hearthidea-ade/assets/app-en.webp">
+<meta property="og:locale" content="en_US">
+<meta name="theme-color" content="#0e0a12">
+<link rel="canonical" href="https://botgarten.github.io/hearthidea-ade/">
+<link rel="alternate" hreflang="en" href="https://botgarten.github.io/hearthidea-ade/">
+<link rel="alternate" hreflang="de" href="https://botgarten.github.io/hearthidea-ade/de/">
+<link rel="alternate" hreflang="x-default" href="https://botgarten.github.io/hearthidea-ade/">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="preload" href="assets/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/fonts.css?v=dev">
+<link rel="stylesheet" href="assets/site.css?v=dev">
+</head>
+<body>
+<div class="wrap">
+  <div class="firelight hero-light" aria-hidden="true"></div>
+  <header class="top">
+    <a class="mark" href="./" aria-label="HearthIDEA ADE – home">
+      <img src="assets/hearth-icon.webp" alt="" width="36" height="36">
+      HearthIDEA ADE <span class="version">v2.0 alpha</span>
+    </a>
+    <nav aria-label="Page sections">
+      <a href="#new">What’s new</a>
+      <a href="#specs">Specs &amp; hooks</a>
+      <a href="#ring">What’s blocked</a>
+      <a href="#agents">Agents</a>
+      <a href="#how">How it works</a>
+      <a class="gh" href="https://github.com/botgarten/hearthidea-ade">GitHub</a>
+      <a class="lang" href="de/" hreflang="de" lang="de">Deutsch</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="pitch">
+        <a class="news" href="#new"><span class="chip">New</span> Hearth IDE is now HearthIDEA ADE: IntelliJ look, Rust core <span aria-hidden="true">→</span></a>
+        <h1>Your agent. Your plan. <span class="lit">Our ring of fire.</span></h1>
+        <p class="lede"><strong>Claude Code, Codex, Copilot &amp; co.</strong> run on your Mac just like before – only inside a sandbox that keeps your keys, your home folder and unknown hosts out. And it guides them from spec to shipped code.</p>
+
+        <div class="install" data-install>
+          <code><span class="prompt">$</span><span data-cmd>curl -fsSL https://<wbr>github.com/<wbr>botgarten/<wbr>hearthidea-ade/<wbr>releases/<wbr>latest/<wbr>download/<wbr>install.sh <wbr>| bash</span></code>
+          <button class="copy" type="button" data-copy aria-label="Copy the install command">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="6.5" y="6.5" width="10" height="10" rx="2"/><path d="M13.5 6.5V5a1.5 1.5 0 0 0-1.5-1.5H5A1.5 1.5 0 0 0 3.5 5v7A1.5 1.5 0 0 0 5 13.5h1.5"/></svg>
+            <span class="copy-text">Copy</span>
+          </button>
+          <span class="copy-status" role="status" aria-live="polite"></span>
+        </div>
+
+        <ul class="facts" aria-label="Key facts">
+          <li><b>v2.0</b> alpha</li>
+          <li>macOS <b>14+</b></li>
+          <li><b>Apple Silicon</b></li>
+          <li>License <b>MIT</b></li>
+          <li>Sandbox <b>nono 0.80</b></li>
+        </ul>
+
+        <div class="pitch-links">
+          <a href="https://github.com/botgarten/hearthidea-ade">Source on GitHub</a>
+          <a href="#ring">What the ring blocks</a>
+        </div>
+      </div>
+
+      <div class="ring" data-ring aria-label="A ring of stones made of sandbox rules around the agent’s fire. Every stone is a block.">
+        <svg class="stones back" data-stones-back viewBox="0 0 1000 860" aria-hidden="true"></svg>
+        <canvas data-fire aria-hidden="true"></canvas>
+        <svg class="stones front" data-stones viewBox="0 0 1000 860" aria-hidden="true"></svg>
+        <ul class="sr-only" data-rules aria-label="Sandbox rules around the agent"></ul>
+        <div class="agent-name" data-agent aria-hidden="true">claude</div>
+        <div class="inside-label"><code>~/your-project</code><span>read + write</span></div>
+        <div class="rule-tip" data-tip aria-hidden="true"></div>
+      </div>
+    </div>
+
+    <section id="new" class="specs" aria-labelledby="new-h">
+      <div class="ember-light" style="left:-18rem;top:3rem" aria-hidden="true"></div>
+      <p class="eyebrow">New in HearthIDEA ADE 2.0</p>
+      <h2 id="new-h">IntelliJ look. <span class="lit">Rust core.</span></h2>
+      <p class="section-lede">Hearth IDE grew up: rebuilt on Rust and Tauri, with the tool windows, title bar and keyboard shortcuts you know from IntelliJ – and every agent of every project in view.</p>
+      <figure class="shot">
+        <div class="shot-frame">
+          <img src="assets/ci-en.webp" width="2836" height="627" loading="lazy" decoding="async"
+               alt="The CI/CD tool window: a pipeline graph with the stages build, test, quality and deploy; a failed unit-test job with a retry button and a manual deploy job with a play button.">
+        </div>
+        <figcaption>CI/CD as a graph, like classic Hearth: one column per stage, retry and manual jobs right on the node, the log one click away.</figcaption>
+      </figure>
+      <div class="spec-duo new-duo">
+        <figure class="shot">
+          <div class="shot-frame">
+            <img src="assets/overview-en.webp" width="828" height="1244" loading="lazy" decoding="async"
+                 alt="The agent overview: counters for needs you, working, done and idle; a section with all active and waiting agents across projects; collapsible cards per project.">
+          </div>
+          <figcaption>Every agent at a glance: who needs you and who is working, across all projects.</figcaption>
+        </figure>
+        <ul class="roster edges">
+          <li><span class="who">Agent chat</span><span class="login">Its own tool window on the right (⌘⇧C), one tab per session, with status, time and sandbox badge.</span></li>
+          <li><span class="who">Session switcher</span><span class="login">⌃⇥ jumps to any agent in any workspace; the title bar counts who is waiting.</span></li>
+          <li><span class="who">Tool windows</span><span class="login">Project, Commit, Git, Run, Services, CI/CD, Terminal, Find, Tests, Specs, Hooks – left, right or full-width at the bottom.</span></li>
+          <li><span class="who">Settings</span><span class="login">An IntelliJ-style page tree with search; domains, ports and folders of the sandbox typed right into the list.</span></li>
+          <li><span class="who">Themes</span><span class="login">Islands Light and Dark, Storm, Solarized Dark and Light.</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="specs" class="specs" aria-labelledby="specs-h">
+      <div class="ember-light" style="right:-18rem;top:3rem" aria-hidden="true"></div>
+      <p class="eyebrow">Spec-driven development</p>
+      <h2 id="specs-h">Specs first. <span class="lit">Then code.</span></h2>
+      <p class="section-lede">Hearth takes your agent from an idea to shipped code in four steps. Each step is a document you read and approve before the next one opens. Choose guided if you want a coach, or free if you know the way.</p>
+
+      <ol class="journey" data-phases>
+        <li><span class="node" aria-hidden="true"></span><span class="file">requirements.md</span><h3>Requirements</h3><p>User stories and acceptance criteria in EARS: <code>WHEN … THEN the system SHALL …</code></p><span class="gate">you approve</span></li>
+        <li><span class="node" aria-hidden="true"></span><span class="file">design.md</span><h3>Design</h3><p>Architecture, interfaces, data, errors and tests, built on the approved requirements.</p><span class="gate">you approve</span></li>
+        <li><span class="node" aria-hidden="true"></span><span class="file">tasks.md</span><h3>Tasks</h3><p>Small coding steps, each linked to the criteria it fulfils.</p><span class="gate">you approve</span></li>
+        <li><span class="node" aria-hidden="true"></span><span class="file">▶ start task</span><h3>Implementation</h3><p>One task at a time, ticked off as it lands, then checked against every criterion.</p></li>
+      </ol>
+
+      <h3 class="edges-title">What makes it more than a template.</h3>
+      <ul class="roster edges">
+        <li><span class="who">Quality check</span><span class="login">Untestable criteria, missing stories, open questions, requirements no task covers. Each finding comes with “Let the agent fix it”.</span></li>
+        <li><span class="who">Coverage</span><span class="login">Every acceptance criterion traced to the tasks that implement it, from planned to done.</span></li>
+        <li><span class="who">Interview first</span><span class="login">The agent reads your code and asks up to five questions before it writes a line.</span></li>
+        <li><span class="who">Three kinds</span><span class="login">Feature, bugfix with a regression guard, refactoring with what must not change.</span></li>
+        <li><span class="who">Guided or free</span><span class="login">A coach with checklists, or every document at once. Switch whenever you like.</span></li>
+        <li><span class="who">Your agent</span><span class="login">Claude Code, Codex, Copilot, OpenCode or Gemini, inside the sandbox. Specs are plain Markdown in your repo, and <code>.kiro/specs</code> works too.</span></li>
+      </ul>
+
+      <h3 class="hooks-title">Agent hooks tend the fire.</h3>
+      <p class="hooks-lede">When a turn ends, Hearth looks at what the agent changed and runs your hooks: a prompt for the agent, or a command in the sandbox.</p>
+      <ul class="hooks">
+        <li><span class="when">Agent saved <code>\.swift$</code></span><span class="then">“Update the tests for these files and run them.”</span></li>
+        <li><span class="when">Agent saved <code>\.tsx?$</code></span><span class="then"><code>npm run lint</code> in the sandbox. If it fails, the output goes back to the agent.</span></li>
+        <li><span class="when">Agent finished its turn</span><span class="then">“Review your diff for bugs, missing tests and leftovers.”</span></li>
+        <li><span class="when">Agent changed <code>requirements.md</code></span><span class="then">“Bring the design and the tasks back in line.”</span></li>
+      </ul>
+      <p class="side-note">Hooks can’t loop: a turn that a hook started never fires hooks. A hook file from a repository, or one the agent wrote, only runs after you allowed exactly that content. Kiro’s <code>.kiro/hooks</code> are read too.</p>
+    </section>
+
+    <section id="ring" aria-labelledby="ring-h">
+      <div class="ember-light" style="left:-18rem;top:2rem" aria-hidden="true"></div>
+      <h2 id="ring-h">What stays inside the ring.</h2>
+      <p class="section-lede">Hearth starts every agent in a <a href="https://nono.sh">nono</a> sandbox (macOS Seatbelt). Inside the ring it works freely:</p>
+      <ul class="inside">
+        <li>read and write <code>~/your-project</code></li>
+        <li>its own settings folder inside Hearth</li>
+        <li><strong>LLM APIs</strong>, npm, PyPI, Maven</li>
+        <li><strong>GitHub, GitLab</strong> and documentation</li>
+      </ul>
+      <h3 class="outside-title">Kept outside:</h3>
+      <ul class="arc" data-arc>
+        <li style="--lift:1.4" data-stone="~/.ssh"><p>SSH keys</p></li>
+        <li style="--lift:.5" data-stone="~/.zshrc"><p>shell configuration</p></li>
+        <li style="--lift:0" data-stone="~/.aws"><p>cloud credentials</p></li>
+        <li style="--lift:0" data-stone="Browser data"><p>cookies, passwords, sessions</p></li>
+        <li style="--lift:.5" data-stone="~/Documents"><p>the rest of your home folder</p></li>
+        <li style="--lift:1.4" data-stone="example.com"><p>every host you haven’t allowed</p></li>
+      </ul>
+      <p class="side-note">Allow more domains, ports and folders in the settings. API keys pass through nono as a placeholder: the agent never sees the real value.</p>
+    </section>
+
+    <section id="agents" aria-labelledby="agents-h">
+      <h2 id="agents-h">Your agents, your logins.</h2>
+      <p class="section-lede">Hearth brings no model of its own. It keeps the agents you already pay for in check.</p>
+      <ul class="roster">
+        <li><span class="who">Claude Code</span><span class="login">your Claude plan, through the official CLI</span><span class="how">status in the inbox via hooks</span></li>
+        <li><span class="who">Codex</span><span class="login">ChatGPT login or API key</span><span class="how">status via notify</span></li>
+        <li><span class="who">GitHub Copilot CLI</span><span class="login">your GitHub account</span><span class="how">in the terminal chat</span></li>
+        <li><span class="who">OpenCode</span><span class="login">any provider OpenCode supports</span><span class="how">with a private server in the sandbox</span></li>
+        <li><span class="who">Gemini CLI</span><span class="login">your Google account</span><span class="how">in the terminal chat</span></li>
+      </ul>
+    </section>
+
+    <section id="how" aria-labelledby="how-h">
+      <div class="ember-light" style="right:-16rem;top:6rem" aria-hidden="true"></div>
+      <h2 id="how-h">Lit in three strokes.</h2>
+      <p class="section-lede">No account, no configuration. Hearth brings the sandbox, you bring your agents.</p>
+      <ol class="strokes" data-strokes>
+        <li><span class="n" aria-hidden="true">1</span><h3>Install</h3><p>The command above downloads the app, checks its SHA-256 checksum and puts it into Applications. Updates come from inside the app.</p></li>
+        <li><span class="n" aria-hidden="true">2</span><h3>Pick a folder</h3><p>Your project folder is the inside of the ring: it is the only place the agent may write.</p></li>
+        <li><span class="n" aria-hidden="true">3</span><h3>Start an agent</h3><p>Claude Code, Codex, Copilot, OpenCode or Gemini – with your own login, in the terminal of the chat area.</p></li>
+      </ol>
+    </section>
+
+    <section aria-labelledby="app-h">
+      <h2 id="app-h">Every fire in one window.</h2>
+      <p class="section-lede">Project and editor on the left, the agent chat on the right, CI/CD across the bottom – and Git, builds and tests run in the sandbox too.</p>
+      <figure class="shot">
+        <div class="shot-frame">
+          <picture>
+            <source media="(max-width: 560px)" srcset="assets/overview-en.webp" width="828" height="1244">
+            <img src="assets/app-en.webp" width="2400" height="1333" loading="lazy" decoding="async"
+                 alt="HearthIDEA ADE in the dark theme: project tree and a Java file on the left, the agent chat with Claude Code in the sandbox on the right, the CI/CD pipeline graph across the bottom.">
+          </picture>
+          <span class="pin proj">Project &amp; editor</span>
+          <span class="pin chat2">Agent chat<span class="long"> in the sandbox</span></span>
+          <span class="pin cigraph">CI/CD pipeline graph</span>
+        </div>
+        <figcaption>A real screenshot with the demo project “shop”: Claude Code adds vouchers to the checkout inside the sandbox.</figcaption>
+      </figure>
+    </section>
+
+    <section aria-labelledby="status-h">
+      <h2 id="status-h">Honest status: v2.0 alpha.</h2>
+      <p class="section-lede">New foundation, same agents. This is what works today:</p>
+      <div class="status">
+        <div>
+          <h3>Works</h3>
+          <ul>
+            <li>Agents as a terminal in the agent chat</li>
+            <li>Overview and switcher for every session</li>
+            <li>Specs with approvals, findings and traceability</li>
+            <li>Agent hooks, Kiro-compatible</li>
+            <li>Run, Services and Git in the sandbox</li>
+            <li>CI/CD for GitLab and GitHub Actions, as graph or list</li>
+            <li>Editor with auto-save, IntelliJ shortcuts</li>
+            <li>A separate settings folder per agent</li>
+            <li>English and German</li>
+            <li>Search Everywhere with double Shift</li>
+            <li>Themes: Islands Light/Dark, Storm, Solarized</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Coming next</h3>
+          <ul>
+            <li>The step-by-step spec coach from Hearth IDE 0.16</li>
+            <li>Native chat via the Agent Client Protocol</li>
+            <li>Signed, notarized builds</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Requirements</h3>
+          <ul>
+            <li>macOS 14 or later</li>
+            <li>Apple Silicon</li>
+            <li>at least one agent CLI</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="close" aria-labelledby="close-h">
+      <div class="embers"><img src="assets/hearth-icon.webp" alt="" width="96" height="96" loading="lazy"></div>
+      <h2 id="close-h">Light it up.</h2>
+      <div class="install" data-install>
+        <code><span class="prompt">$</span><span data-cmd>curl -fsSL https://<wbr>github.com/<wbr>botgarten/<wbr>hearthidea-ade/<wbr>releases/<wbr>latest/<wbr>download/<wbr>install.sh <wbr>| bash</span></code>
+        <button class="copy" type="button" data-copy aria-label="Copy the install command">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="6.5" y="6.5" width="10" height="10" rx="2"/><path d="M13.5 6.5V5a1.5 1.5 0 0 0-1.5-1.5H5A1.5 1.5 0 0 0 3.5 5v7A1.5 1.5 0 0 0 5 13.5h1.5"/></svg>
+          <span class="copy-text">Copy</span>
+        </button>
+        <span class="copy-status" role="status" aria-live="polite"></span>
+      </div>
+      <div class="pitch-links">
+        <a href="https://github.com/botgarten/hearthidea-ade/releases/latest">Release notes</a>
+        <a href="https://github.com/botgarten/hearthidea-ade/blob/main/CHANGELOG.md">Changelog</a>
+        <a href="https://github.com/botgarten/hearthidea-ade">Source</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>HearthIDEA ADE · MIT license · no account, no telemetry · successor of <a href="https://botgarten.github.io/hearth-ide/">Hearth IDE</a></span>
+    <span>Sandbox: <a href="https://github.com/nolabs-ai/nono">nono</a> (Apache-2.0)</span>
+  </footer>
+</div>
+
+<script src="assets/site.js?v=dev"></script>
+</body>
+</html>

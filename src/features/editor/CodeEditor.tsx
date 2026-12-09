@@ -1,0 +1,300 @@
+import { useEffect, useRef, useState } from "react";
+import { EditorState, Compartment, RangeSet, StateField, StateEffect, type Extension } from "@codemirror/state";
+import {
+  EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection,
+  dropCursor, rectangularSelection, crosshairCursor, highlightSpecialChars, highlightWhitespace, gutter, GutterMarker,
+} from "@codemirror/view";
+import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
+import { bracketMatching, foldGutter, foldKeymap, indentOnInput, indentUnit } from "@codemirror/language";
+import { closeBrackets, closeBracketsKeymap, autocompletion, completionKeymap } from "@codemirror/autocomplete";
+import { searchKeymap, highlightSelectionMatches } from "@codemirror/search";
+import { marked } from "marked";
+import DOMPurify from "dompurify";
+import { api, type FileContent } from "../../lib/ipc";
+import { get, set, useStore, type Prefs } from "../../lib/store";
+import { attempt, fail, notify, onFiles, onReveal, openFile, reveal, showToolWindow, refreshGit } from "../../lib/actions";
+import { languageFor } from "./languages";
+import { intellijHighlight } from "./theme";
+import { lineMarks } from "./lineMarks";
+import { Empty, IconButton } from "../../ui";
+import { t } from "../../lib/i18n";
+import { findUsagesOf } from "../find/findActions";
+
+/** Editor options from Settings → Editor, applied live through a compartment. */
+const viewConf = new Compartment();
+function viewOptions(p: Prefs): Extension {
+  return [
+    p.lineNumbers ? lineNumbers() : [],
+    p.highlightLine ? [highlightActiveLine(), highlightActiveLineGutter()] : [],
+    p.wordWrap ? EditorView.lineWrapping : [],
+    p.showWhitespace ? highlightWhitespace() : [],
+    EditorState.tabSize.of(p.tabSize),
+    indentUnit.of(" ".repeat(p.tabSize)),
+  ];
+}
+
+// ---------- VCS gutter (changes against HEAD) ----------
+
+class Mark extends GutterMarker {
+  constructor(readonly kind: "added" | "modified" | "deleted") {
+    super();
+  }
+  toDOM() {
+    const d = document.createElement("div");
+    d.className = `cm-vcs-mark ${this.kind}`;
+    return d;
+  }
+}
+const setMarks = StateEffect.define<{ line: number; kind: Mark["kind"] }[]>();
+const marksField = StateField.define<RangeSet<GutterMarker>>({
+  create: () => RangeSet.empty,
+  update(value, tr) {
+    value = value.map(tr.changes);
+    for (const e of tr.effects) {
+      if (e.is(setMarks)) {
+        const doc = tr.state.doc;
+        const ranges = e.value
+          .filter((m) => m.line >= 1 && m.line <= doc.lines)
+          .map((m) => new Mark(m.kind).range(doc.line(m.line).from));
+        value = RangeSet.of(ranges, true);
+      }
+    }
+    return value;
+  },
+});
+const vcsGutter: Extension = [marksField, gutter({ class: "cm-gutter-vcs", markers: (v) => v.state.field(marksField) })];
+
+
+// ---------- Identifier at a position (Go to Declaration / Find Usages) ----------
+
+function wordAt(view: EditorView, pos: number): { word: string; qualifier?: string } | null {
+  const line = view.state.doc.lineAt(pos);
+  const text = line.text;
+  let s = pos - line.from, e = s;
+  const isW = (c: string) => /[\w$]/.test(c);
+  while (s > 0 && isW(text[s - 1])) s--;
+  while (e < text.length && isW(text[e])) e++;
+  if (s === e) return null;
+  const word = text.slice(s, e);
+  const before = text.slice(0, s).match(/([\w$]+)\s*(?:\.|::)\s*$/);
+  return { word, qualifier: before?.[1] };
+}
+
+async function goToDeclaration(view: EditorView, pos: number, path: string) {
+  const w = wordAt(view, pos);
+  const root = get().project?.root;
+  if (!w || !root) return;
+  const locs = await attempt(() => api.findDefinition(root, w.word, w.qualifier, path));
+  if (!locs) return;
+  const here = view.state.doc.lineAt(pos).number;
+  const others = locs.filter((l) => !(l.path === path && l.line === here));
+  if (!others.length) {
+    // On the declaration itself, IDEA shows the usages instead.
+    if (locs.length) return findUsagesOf(w.word, path);
+    return notify("info", t("Cannot find declaration to go to"), w.word);
+  }
+  const l = others[0];
+  openFile(l.path, l.line);
+}
+
+// ---------- The editor ----------
+
+export function CodeEditor({ tabId, path }: { tabId: string; path: string }) {
+  const root = useStore((s) => s.project?.root ?? "");
+  const autoSave = useStore((s) => s.prefs.autoSave);
+  const host = useRef<HTMLDivElement>(null);
+  const viewRef = useRef<EditorView | null>(null);
+  const editorPrefs = useStore((s) => s.prefs);
+  useEffect(() => {
+    viewRef.current?.dispatch({ effects: viewConf.reconfigure(viewOptions(editorPrefs)) });
+  }, [editorPrefs.lineNumbers, editorPrefs.highlightLine, editorPrefs.wordWrap, editorPrefs.showWhitespace, editorPrefs.tabSize]);
+  useEffect(() => {
+    // Font changes don't resize the editor: remeasure line heights after the CSS variables apply.
+    requestAnimationFrame(() => viewRef.current?.requestMeasure());
+  }, [editorPrefs.editorFont, editorPrefs.editorFontSize, editorPrefs.editorLineHeight]);
+  const savedText = useRef<string>("");
+  const [content, setContent] = useState<FileContent | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [mode, setMode] = useState<"editor" | "split" | "preview">(() => (/\.(md|markdown|mdx)$/i.test(path) ? "split" : "editor"));
+  const [previewText, setPreviewText] = useState("");
+  const isMarkdown = /\.(md|markdown|mdx)$/i.test(path);
+  const autoSaveRef = useRef(autoSave);
+  autoSaveRef.current = autoSave;
+
+  const save = async () => {
+    const v = viewRef.current;
+    if (!v) return;
+    const text = v.state.doc.toString();
+    if (text === savedText.current) return;
+    try {
+      await api.write(root, path, text);
+      savedText.current = text;
+      set((s) => ({ dirty: { ...s.dirty, [tabId]: false } }));
+      refreshGit();
+      updateMarks();
+    } catch (e) {
+      fail(e, "Can't save the file");
+    }
+  };
+
+  const headText = useRef<string | null>(null);
+  const updateMarks = () => {
+    const v = viewRef.current;
+    if (!v || headText.current === null) return;
+    v.dispatch({ effects: setMarks.of(lineMarks(headText.current, v.state.doc.toString())) });
+  };
+
+  useEffect(() => {
+    let alive = true;
+    setContent(null);
+    setError(null);
+    api.read(root, path).then(
+      (c) => alive && setContent(c),
+      (e) => alive && setError(String(e.message ?? e)),
+    );
+    api.gitHead(root, path).then((h) => {
+      headText.current = h ?? null;
+      if (h === null && get().git?.changes.some((c) => c.path === path && c.code.includes("?"))) headText.current = "";
+      updateMarks();
+    }).catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [root, path]);
+
+  useEffect(() => {
+    if (!content || content.text == null || !host.current) return;
+    let saveTimer: number | undefined;
+    const langConf = new Compartment();
+    savedText.current = content.text;
+    setPreviewText(content.text);
+    const view = new EditorView({
+      parent: host.current,
+      state: EditorState.create({
+        doc: content.text,
+        extensions: [
+          viewConf.of(viewOptions(get().prefs)),
+          vcsGutter,
+          foldGutter(),
+          highlightSpecialChars(),
+          history(),
+          drawSelection(),
+          dropCursor(),
+          EditorState.allowMultipleSelections.of(true),
+          indentOnInput(),
+          intellijHighlight,
+          bracketMatching(),
+          closeBrackets(),
+          autocompletion(),
+          rectangularSelection(),
+          crosshairCursor(),
+          highlightSelectionMatches(),
+          langConf.of([]),
+          keymap.of([
+            { key: "Mod-s", run: () => { save(); return true; } },
+            { key: "Mod-b", run: (v) => { goToDeclaration(v, v.state.selection.main.head, path); return true; } },
+            { key: "Alt-F7", run: (v) => { const w = wordAt(v, v.state.selection.main.head); if (w) findUsagesOf(w.word, path); return true; } },
+            { key: "Mod-d", run: (v) => { const l = v.state.doc.lineAt(v.state.selection.main.head); v.dispatch({ changes: { from: l.to, insert: "\n" + l.text } }); return true; } },
+            { key: "Mod-Backspace", run: (v) => { const l = v.state.doc.lineAt(v.state.selection.main.head); v.dispatch({ changes: { from: l.from, to: Math.min(l.to + 1, v.state.doc.length) } }); return true; } },
+            ...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...foldKeymap, ...completionKeymap, indentWithTab,
+          ]),
+          EditorView.domEventHandlers({
+            mousedown: (e, v) => {
+              if ((e.metaKey || e.ctrlKey) && e.button === 0) {
+                const pos = v.posAtCoords({ x: e.clientX, y: e.clientY });
+                if (pos != null) {
+                  e.preventDefault();
+                  goToDeclaration(v, pos, path);
+                  return true;
+                }
+              }
+              return false;
+            },
+            blur: () => {
+              if (autoSaveRef.current) save();
+              return false;
+            },
+          }),
+          EditorView.updateListener.of((u) => {
+            if (!u.docChanged) return;
+            const dirty = u.state.doc.toString() !== savedText.current;
+            if (get().dirty[tabId] !== dirty) set((s) => ({ dirty: { ...s.dirty, [tabId]: dirty } }));
+            window.clearTimeout(saveTimer);
+            saveTimer = window.setTimeout(() => {
+              updateMarks();
+              setPreviewText(u.state.doc.toString());
+              if (autoSaveRef.current) save();
+            }, 800);
+          }),
+        ],
+      }),
+    });
+    viewRef.current = view;
+    languageFor(path.split("/").pop() ?? path).then((l) => l && view.dispatch({ effects: langConf.reconfigure(l) }));
+    updateMarks();
+    const doReveal = () => {
+      const r = reveal.get(path);
+      if (!r) return;
+      reveal.delete(path);
+      const line = view.state.doc.line(Math.min(Math.max(1, r.line), view.state.doc.lines));
+      const from = Math.min(line.from + (r.col ?? 0), line.to);
+      view.dispatch({ selection: { anchor: from, head: Math.min(from + (r.length ?? 0), line.to) }, effects: EditorView.scrollIntoView(from, { y: "center" }) });
+      view.focus();
+    };
+    doReveal();
+    const offReveal = onReveal((p) => p === path && doReveal());
+    const offFiles = onFiles(async (paths) => {
+      if (!paths.includes(path)) return;
+      const c = await api.read(root, path).catch(() => null);
+      if (!c?.text || c.text === view.state.doc.toString()) return;
+      if (view.state.doc.toString() === savedText.current) {
+        savedText.current = c.text;
+        view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: c.text } });
+        set((s) => ({ dirty: { ...s.dirty, [tabId]: false } }));
+      } else {
+        notify("warning", t("File changed on disk"), path);
+      }
+    });
+    return () => {
+      window.clearTimeout(saveTimer);
+      if (autoSaveRef.current && view.state.doc.toString() !== savedText.current) {
+        api.write(root, path, view.state.doc.toString()).then(refreshGit).catch(() => {});
+      }
+      offReveal();
+      offFiles();
+      view.destroy();
+      viewRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [content]);
+
+  useEffect(() => {
+    const act = () => get().activeTab === tabId && viewRef.current?.focus();
+    act();
+  }, [tabId]);
+
+  if (error) return <Empty title={t("Can't open the file")}>{error}</Empty>;
+  if (!content) return <div className="editor-body" />;
+  if (content.image) return <div className="image-view"><img src={content.image} alt={path} /></div>;
+  if (content.tooLarge) return <Empty title={t("The file is too large to open")} />;
+  if (content.binary) return <Empty title={t("Binary file")}>{t("HearthIDEA doesn't show binary content.")}</Empty>;
+  return (
+    <div className="editor-body" style={{ flexDirection: "row" }}>
+      {isMarkdown && (
+        <div style={{ position: "absolute", right: 16, top: 6, zIndex: 3, display: "flex", gap: 2, background: "var(--bg-island)", borderRadius: 6 }}>
+          <IconButton icon="editor-only" title={t("Editor Only")} pressed={mode === "editor"} onClick={() => setMode("editor")} />
+          <IconButton icon="editor-preview" title={t("Editor and Preview")} pressed={mode === "split"} onClick={() => setMode("split")} />
+          <IconButton icon="preview-only" title={t("Preview Only")} pressed={mode === "preview"} onClick={() => setMode("preview")} />
+        </div>
+      )}
+      <div ref={host} className="cm-host" style={{ display: mode === "preview" ? "none" : "flex" }} />
+      {isMarkdown && mode !== "editor" && (
+        <div className="md-preview" style={{ borderLeft: mode === "split" ? "1px solid var(--border)" : 0 }} dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(marked.parse(previewText, { async: false }) as string) }} />
+      )}
+    </div>
+  );
+}
+
+export function useOpenInFind() {
+  return () => showToolWindow("find");
+}

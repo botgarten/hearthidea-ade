@@ -1,0 +1,22 @@
+.hi-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+}
+.hi-icon svg {
+  display: block;
+}
+.hi-icon-dark {
+  display: none;
+}
+:root:not([data-theme="light"]) .hi-icon-dark {
+  display: contents;
+}
+:root:not([data-theme="light"]) .hi-icon-light {
+  display: none;
+}
+.hi-icon-light {
+  display: contents;
+}

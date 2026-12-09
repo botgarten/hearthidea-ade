@@ -1,0 +1,400 @@
+//! Runs agents and commands inside a nono sandbox (Seatbelt on macOS). Writes one nono
+//! profile per run and builds the command line; the caller starts the process (in a PTY for
+//! agents, with pipes for Build & Deployment and Git).
+
+use crate::policy::{SandboxContext, SandboxPolicy, SandboxPurpose};
+use crate::{AgentHome, AgentKind, journal_support, status_hooks};
+use hearth_core::settings::SandboxSettings;
+use hearth_core::{HearthError, HearthResult, env, paths};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+pub const NONO_VERSION: &str = "v0.80.0";
+
+/// How to start one sandboxed process.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct Launch {
+    pub executable: String,
+    pub arguments: Vec<String>,
+    pub environment: BTreeMap<String, String>,
+    pub directory: String,
+    /// False when the sandbox is switched off in the settings.
+    pub sandboxed: bool,
+}
+
+/// nono: HEARTH_NONO_BIN, next to the executable (app bundle `Contents/Helpers`), a
+/// development checkout's `Vendor` folder (Hearth 1.x or 2.0), then PATH.
+pub fn locate_nono() -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = vec![];
+    if let Ok(p) = std::env::var("HEARTH_NONO_BIN") {
+        candidates.push(p.into());
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        let mut dir = exe.parent().map(Path::to_path_buf);
+        if let Some(d) = &dir {
+            candidates.push(d.join("../Helpers/nono"));
+            candidates.push(d.join("nono"));
+            candidates.push(d.join("../Resources/nono"));
+        }
+        for _ in 0..7 {
+            let Some(d) = dir.clone() else { break };
+            candidates.push(d.join(format!("Vendor/nono/{NONO_VERSION}/nono")));
+            candidates.push(d.join(format!("../Vendor/nono/{NONO_VERSION}/nono")));
+            dir = d.parent().map(Path::to_path_buf);
+        }
+    }
+    candidates.extend(env::SEARCH_PATH.iter().map(|d| Path::new(d).join("nono")));
+    candidates.into_iter().find(|p| env::is_executable(p)).map(|p| paths::normalize(&p))
+}
+
+pub fn is_enabled() -> bool {
+    SandboxSettings::load().enabled
+}
+
+/// Commands can be started: the sandbox is off, or nono is there.
+pub fn can_run() -> bool {
+    !is_enabled() || locate_nono().is_some()
+}
+
+/// Checks a folder a sandbox should work in: below home, not a protected area.
+pub fn validate_workdir(directory: &str) -> HearthResult<String> {
+    let home = paths::home_str();
+    let resolved = paths::resolve(directory);
+    if !paths::is_inside(&resolved, &home) {
+        return Err(HearthError::sandbox(format!("The folder must be inside your home folder: {directory}")));
+    }
+    if let Some(reason) = hearth_core::settings::protected_reason(&resolved, &home, &paths::support_str()) {
+        if resolved != paths::login_dir().to_string_lossy() {
+            return Err(HearthError::sandbox(reason));
+        }
+    }
+    Ok(resolved)
+}
+
+/// The context for a sandbox in `directory`.
+pub fn context(
+    run_directory: &Path,
+    directory: Option<String>,
+    settings: &SandboxSettings,
+    hook_scripts: Vec<String>,
+    git_hosts: Vec<String>,
+    extra_domains: Vec<String>,
+    extra_ports: Vec<i64>,
+) -> SandboxContext {
+    let mut settings = settings.clone();
+    // nono refuses grants for paths that don't exist.
+    settings.folders.retain(|f| Path::new(&f.path).exists());
+    for p in &mut settings.projects {
+        p.folders.retain(|f| Path::new(&f.path).exists());
+    }
+    SandboxContext {
+        home: paths::home_str(),
+        support: paths::support_str(),
+        run_directory: run_directory.to_string_lossy().into_owned(),
+        workdir: directory,
+        settings,
+        hook_scripts,
+        git_hosts,
+        extra_domains,
+        extra_ports,
+    }
+}
+
+/// Script files referenced by hooks in the agent's Claude settings (Hearth's copy), below home
+/// and outside protected areas, so status scripts like iTerm2's keep working.
+pub fn claude_hook_scripts(settings_file: &Path, home: &str) -> Vec<String> {
+    let Ok(data) = std::fs::read(settings_file) else { return vec![] };
+    let Ok(root) = serde_json::from_slice::<serde_json::Value>(&data) else { return vec![] };
+    let mut commands = vec![];
+    if let Some(hooks) = root.get("hooks").and_then(|h| h.as_object()) {
+        for groups in hooks.values().filter_map(|g| g.as_array()) {
+            for group in groups {
+                for hook in group.get("hooks").and_then(|h| h.as_array()).into_iter().flatten() {
+                    if let Some(c) = hook.get("command").and_then(|c| c.as_str()) {
+                        commands.push(c.to_string());
+                    }
+                }
+            }
+        }
+    }
+    let mut out = std::collections::BTreeSet::new();
+    for command in commands {
+        for token in command.split([' ', '\'', '"']) {
+            let path = if let Some(rest) = token.strip_prefix("~/") { format!("{home}/{rest}") } else { token.into() };
+            if path.starts_with(&format!("{home}/")) && !path.contains("/.ssh") && Path::new(&path).is_file() {
+                out.insert(path);
+            }
+        }
+    }
+    out.into_iter().collect()
+}
+
+/// A currently free TCP port on 127.0.0.1.
+pub fn free_local_port() -> HearthResult<u16> {
+    let l = std::net::TcpListener::bind("127.0.0.1:0")?;
+    Ok(l.local_addr()?.port())
+}
+
+/// Starts `opencode serve` on a port, waits until it listens, runs the client and stops the
+/// server when the client exits. Args: opencode, port, log, client args.
+pub const OPENCODE_LAUNCHER: &str = r#"set -eu
+oc="$1"; port="$2"; log="$3"; shift 3
+"$oc" serve --hostname 127.0.0.1 --port "$port" >"$log" 2>&1 &
+srv=$!
+trap 'kill "$srv" 2>/dev/null || true' EXIT
+trap 'exit 130' INT TERM HUP
+i=0
+until grep -q "server listening" "$log" 2>/dev/null; do
+  if ! kill -0 "$srv" 2>/dev/null; then echo "The OpenCode server could not start:" >&2; cat "$log" >&2; exit 1; fi
+  i=$((i + 1)); if [ "$i" -gt 300 ]; then echo "The OpenCode server does not start (30 s)" >&2; exit 1; fi
+  sleep 0.1
+done
+exec 3<&0
+"$oc" "$@" <&3 3<&- &
+cli=$!
+stop() {
+  trap '' INT TERM HUP
+  kill -TERM "$cli" 2>/dev/null || true
+  (sleep 1; kill -KILL "$cli" 2>/dev/null) </dev/null >/dev/null 2>&1 &
+  wait "$cli" || true
+  exit 130
+}
+trap stop INT TERM HUP
+wait "$cli"
+"#;
+
+/// The process environment with state of an agent session Hearth itself was started from removed.
+fn base_environment() -> BTreeMap<String, String> {
+    std::env::vars()
+        .filter(|(k, _)| {
+            !(k == "CLAUDECODE"
+                || k.starts_with("CLAUDE_CODE_")
+                || k.starts_with("CLAUDE_AGENT_SDK")
+                || k == "CLAUDE_CONFIG_DIR"
+                || k == "CODEX_HOME"
+                || k.starts_with("XDG_")
+                || k == "CODEX_SANDBOX"
+                || k.starts_with("OPENCODE_")
+                || k.starts_with("NONO_"))
+        })
+        .collect()
+}
+
+pub struct AgentLaunchRequest<'a> {
+    pub kind: AgentKind,
+    pub run_id: &'a str,
+    pub directory: &'a str,
+    pub arguments: Vec<String>,
+    /// Status hooks and the journal helper (off for logins).
+    pub status_hooks: bool,
+    pub journal: bool,
+    pub dark_background: Option<bool>,
+}
+
+/// Writes the profile (and status hooks) for an agent and returns how to start it.
+pub fn prepare_agent(req: AgentLaunchRequest) -> HearthResult<Launch> {
+    let kind = req.kind;
+    let settings = SandboxSettings::load();
+    let nono = locate_nono();
+    if settings.enabled && nono.is_none() {
+        return Err(HearthError::sandbox(
+            "nono was not found. The app bundle has it in Contents/Helpers; for development run scripts/fetch-nono.sh.",
+        ));
+    }
+    let Some(agent) = kind.locate() else {
+        let mut msg = format!("{} is not installed ({} is not on the PATH).", kind.display_name(), kind.executable());
+        if !kind.install_hint().is_empty() {
+            msg.push_str(&format!(" Installation: {}", kind.install_hint()));
+        }
+        return Err(HearthError::sandbox(msg));
+    };
+    let resolved = if settings.enabled { validate_workdir(req.directory)? } else { paths::resolve(req.directory) };
+
+    let home = paths::home_str();
+    let support = paths::support_str();
+    let agent_home = AgentHome::layout(kind, &support, &home);
+    agent_home.prepare()?;
+
+    let run_dir = paths::run_dir(req.run_id);
+    std::fs::create_dir_all(&run_dir)?;
+    let mut args = req.arguments;
+    let mut journal_bin: Option<PathBuf> = None;
+    if req.status_hooks {
+        let mut hook_args = status_hooks::install(kind, &run_dir)?;
+        hook_args.extend(args);
+        args = hook_args;
+        if kind != AgentKind::Shell && req.journal {
+            journal_bin = Some(journal_support::install(&run_dir)?);
+            let mut j = journal_support::arguments(kind);
+            j.extend(args);
+            args = j;
+        }
+    }
+    let mut program = agent.to_string_lossy().into_owned();
+    let mut open_ports = vec![];
+    let mut extra_env = BTreeMap::new();
+    if kind == AgentKind::Opencode && args.first().map(String::as_str) != Some("auth") {
+        // A private server on one picked port, protected by a per-run password.
+        let port = free_local_port()?;
+        open_ports.push(port as i64);
+        extra_env.insert(
+            "OPENCODE_SERVER_PASSWORD".to_string(),
+            format!("{}{}", uuid::Uuid::new_v4().simple(), uuid::Uuid::new_v4().simple()),
+        );
+        let mut a = vec![
+            "-c".to_string(),
+            OPENCODE_LAUNCHER.into(),
+            "hearth-opencode".into(),
+            program.clone(),
+            port.to_string(),
+            run_dir.join("opencode-server.log").to_string_lossy().into_owned(),
+            "--server".into(),
+            format!("http://127.0.0.1:{port}"),
+        ];
+        a.extend(args);
+        args = a;
+        program = "/bin/sh".into();
+    }
+
+    let mut e = base_environment();
+    let mut front = vec![];
+    if let Some(bin) = &journal_bin {
+        front.push(bin.to_string_lossy().into_owned());
+        e.insert("HEARTH_JOURNAL".into(), journal_support::path(&run_dir).to_string_lossy().into_owned());
+    }
+    e.insert("PATH".into(), env::path_value(&front));
+    e.insert("TERM".into(), "xterm-256color".into());
+    e.insert("COLORTERM".into(), "truecolor".into());
+    e.insert("TERM_PROGRAM".into(), "hearth".into());
+    if let Some(dark) = req.dark_background {
+        e.insert("COLORFGBG".into(), if dark { "15;0" } else { "0;15" }.into());
+    }
+    e.insert("HEARTH_RUN_ID".into(), req.run_id.into());
+    e.insert("NONO_NO_UPDATE_CHECK".into(), "1".into());
+    e.insert("NONO_NO_SAVE_PROMPT".into(), "1".into());
+    e.insert("NONO_NO_PACK_UPDATE_HINTS".into(), "1".into());
+    e.entry("LANG".into()).or_insert_with(|| "en_US.UTF-8".into());
+    e.extend(agent_home.environment.clone());
+    e.extend(extra_env);
+
+    let (true, Some(nono)) = (settings.enabled, nono) else {
+        return Ok(Launch { executable: program, arguments: args, environment: e, directory: resolved, sandboxed: false });
+    };
+    let hooks = if kind == AgentKind::Claude {
+        agent_home
+            .root
+            .as_ref()
+            .map(|r| claude_hook_scripts(&Path::new(r).join("settings.json"), &home))
+            .unwrap_or_default()
+    } else {
+        vec![]
+    };
+    let ctx = context(&run_dir, Some(resolved.clone()), &settings, hooks, vec![], vec![], open_ports);
+    let policy = SandboxPolicy::make(SandboxPurpose::Agent(kind), &ctx);
+    let profile = run_dir.join("nono-profile.json");
+    std::fs::write(&profile, policy.profile_json())?;
+
+    let mut nono_args = vec![
+        "run".to_string(),
+        "--silent".into(),
+        "--profile".into(),
+        profile.to_string_lossy().into_owned(),
+        "--allow-cwd".into(),
+        "--no-diagnostics".into(),
+        "--log-file".into(),
+        run_dir.join("nono.log").to_string_lossy().into_owned(),
+    ];
+    nono_args.extend(policy.credential_flags());
+    nono_args.push("--".into());
+    nono_args.push(program);
+    nono_args.extend(args);
+    Ok(Launch {
+        executable: nono.to_string_lossy().into_owned(),
+        arguments: nono_args,
+        environment: e,
+        directory: resolved,
+        sandboxed: true,
+    })
+}
+
+/// A shell command in Hearth's own sandbox (Build & Deployment, Git, hook commands).
+/// Each command gets its own run folder below `runs/cmd-<id>`.
+pub struct CommandRequest<'a> {
+    pub purpose: SandboxPurpose,
+    pub root: &'a str,
+    /// Working directory below `root` (or `root`).
+    pub cwd: Option<&'a str>,
+    pub script: String,
+    pub open_ports: Vec<i64>,
+    pub git_hosts: Vec<String>,
+    pub extra_env: BTreeMap<String, String>,
+}
+
+pub fn prepare_command(req: CommandRequest) -> HearthResult<Launch> {
+    let settings = SandboxSettings::load();
+    let nono = locate_nono();
+    if settings.enabled && nono.is_none() {
+        return Err(HearthError::sandbox("nono was not found; commands do not run without the sandbox."));
+    }
+    let root = if settings.enabled { validate_workdir(req.root)? } else { paths::resolve(req.root) };
+    let mut script = req.script;
+    if let Some(cwd) = req.cwd {
+        let dir = paths::normalize(Path::new(cwd)).to_string_lossy().into_owned();
+        if dir != root {
+            if !paths::is_inside(&dir, &root) {
+                return Err(HearthError::invalid("The folder is outside the workspace"));
+            }
+            script = format!("cd {} && {}", hearth_core::text::shell_quote(&dir), script);
+        }
+    }
+    let id = format!("cmd-{}", uuid::Uuid::new_v4().simple());
+    let run_dir = paths::run_dir(&id);
+    std::fs::create_dir_all(&run_dir)?;
+    let mut e = base_environment();
+    e.insert("PATH".into(), env::path_value(&[]));
+    e.insert("NONO_NO_UPDATE_CHECK".into(), "1".into());
+    e.insert("NONO_NO_SAVE_PROMPT".into(), "1".into());
+    e.insert("NONO_NO_PACK_UPDATE_HINTS".into(), "1".into());
+    e.insert("GIT_TERMINAL_PROMPT".into(), "0".into());
+    e.extend(req.extra_env);
+    let shell_args = vec!["-c".to_string(), script];
+    let (true, Some(nono)) = (settings.enabled, nono) else {
+        return Ok(Launch {
+            executable: "/bin/sh".into(),
+            arguments: shell_args,
+            environment: e,
+            directory: root,
+            sandboxed: false,
+        });
+    };
+    if req.purpose == SandboxPurpose::Build || req.purpose.is_agent() {
+        e.extend(crate::policy::build_tool_environment(&paths::home_str()));
+    }
+    let ctx = context(&run_dir, Some(root.clone()), &settings, vec![], req.git_hosts, vec![], req.open_ports);
+    let policy = SandboxPolicy::make(req.purpose, &ctx);
+    let profile = run_dir.join("nono-profile.json");
+    std::fs::write(&profile, policy.profile_json())?;
+    let mut args = vec![
+        "run".to_string(),
+        "--silent".into(),
+        "--profile".into(),
+        profile.to_string_lossy().into_owned(),
+        "--allow-cwd".into(),
+        "--no-diagnostics".into(),
+        "--log-file".into(),
+        run_dir.join("nono.log").to_string_lossy().into_owned(),
+    ];
+    args.extend(policy.credential_flags());
+    args.push("--".into());
+    args.push("/bin/sh".into());
+    args.extend(shell_args);
+    Ok(Launch { executable: nono.to_string_lossy().into_owned(), arguments: args, environment: e, directory: root, sandboxed: true })
+}
+
+/// The profile a purpose would get in `directory`, for the settings' preview.
+pub fn preview_profile(purpose: SandboxPurpose, directory: Option<String>) -> String {
+    let settings = SandboxSettings::load();
+    let run = paths::run_dir("preview");
+    let ctx = context(&run, directory, &settings, vec![], vec![], vec![], vec![]);
+    SandboxPolicy::make(purpose, &ctx).profile_json()
+}
