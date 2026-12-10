@@ -1,6 +1,6 @@
 # HearthIDEA ADE – Änderungen
 
-## Unveröffentlicht
+## 2.2.0 · 2026-12-10
 
 - **Tests aus dem Tests-Toolfenster starten:** „Tests ausführen“ startet den Test-Task des Projekts (Maven, Gradle, Go, npm-Skript `test`, make) in der Build-Sandbox – bei mehreren Projekten mit Auswahl. „Fehlgeschlagene Tests erneut ausführen“ startet bei Maven nur die fehlgeschlagenen Testklassen (`-Dtest=…`). Während des Laufs zeigt das Fenster einen Hinweis mit „Konsole zeigen“ und einen Stopp-Knopf; danach werden die Ergebnisse neu geladen.
 
