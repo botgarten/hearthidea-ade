@@ -55,8 +55,10 @@ const TREE: PageDef[] = [
     children: [
       { id: "terminal", label: "Terminal", keywords: ["shell", "cursor", "blink", "scrollback", "font", "host"] },
       { id: "agents", label: "Agents", keywords: ["claude", "codex", "gemini", "default", "login", "journal"] },
-      { id: "sandbox", label: "Sandbox", keywords: ["nono", "network", "domain", "port", "folder", "path", "file system", "git"] },
-      { id: "credentials", label: "Credentials", keywords: ["api key", "secret", "keychain", "proxy", "token", "env"] },
+      {
+        id: "sandbox", label: "Sandbox", keywords: ["nono", "network", "domain", "port", "folder", "path", "file system", "git"],
+        children: [{ id: "credentials", label: "Credentials", keywords: ["api key", "secret", "keychain", "proxy", "token", "env", "sandbox"] }],
+      },
     ],
   },
 ];
