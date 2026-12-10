@@ -1,6 +1,6 @@
 # HearthIDEA ADE – Änderungen
 
-## Unveröffentlicht
+## 2.4.0 · 2026-12-10
 
 - **Spring Tools (Spring Boot Language Server):** Neu unter Einstellungen › Language Servers oder direkt im Spring-Fenster installierbar (etwa 81 MB, Open VSX, EPL; braucht Java 25 und jdtls). Das Spring-Fenster zeigt damit Beans und Endpunkte auch **aus dem Code**, ohne laufende App: Annotation, Injection Points mit der passenden Bean, „Injiziert in“, Sprung zur Deklaration und zur Handler-Methode. Umschalter „Code / Laufende App“. `application*.properties` und – wenn installiert – `application*.yml` bekommen Vervollständigung von Spring Tools.
 - **Spring-Tool-Fenster:** Für Projekte mit Spring Boot zeigt ein neues Fenster „Spring“ die laufende App über Spring Boot Actuator: **Beans** (eigene oder alle, mit Abhängigkeiten, „Injiziert in“ und Sprung zur Klasse), **Endpunkte** (HTTP-Methode, Pfad, Controller-Methode mit Sprung in den Code), **Health** mit Komponenten und **Umgebung** (aktive Profile, Properties nach Quelle). Aus HearthIDEA gestartete Spring-Boot-Apps geben die nötigen Endpunkte automatisch auf localhost frei; fehlt Actuator, zeigt das Fenster die Abhängigkeit zum Kopieren.
