@@ -284,6 +284,7 @@ pub fn prepare_agent(req: AgentLaunchRequest) -> HearthResult<Launch> {
     let (true, Some(nono)) = (settings.enabled, nono) else {
         return Ok(Launch { executable: program, arguments: args, environment: e, directory: resolved, sandboxed: false });
     };
+    let child_env = agent_only_environment(&mut e, &agent_home.environment);
     let hooks = if kind == AgentKind::Claude {
         agent_home
             .root
@@ -311,6 +312,10 @@ pub fn prepare_agent(req: AgentLaunchRequest) -> HearthResult<Launch> {
     ];
     nono_args.extend(policy.credential_flags());
     nono_args.push("--".into());
+    if !child_env.is_empty() {
+        nono_args.push("/usr/bin/env".into());
+        nono_args.extend(child_env);
+    }
     nono_args.push(program);
     nono_args.extend(args);
     Ok(Launch {
@@ -320,6 +325,21 @@ pub fn prepare_agent(req: AgentLaunchRequest) -> HearthResult<Launch> {
         directory: resolved,
         sandboxed: true,
     })
+}
+
+/// nono keeps its own state under `$XDG_STATE_HOME/nono` and refuses to grant a folder that
+/// contains it. An agent home that sets the XDG folders (OpenCode) is granted to the agent, so
+/// those variables must reach only the agent: they are taken out of nono's environment and
+/// returned as `KEY=value` arguments for `/usr/bin/env` in front of the agent command.
+fn agent_only_environment(e: &mut BTreeMap<String, String>, agent: &BTreeMap<String, String>) -> Vec<String> {
+    agent
+        .iter()
+        .filter(|(k, _)| k.starts_with("XDG_"))
+        .map(|(k, v)| {
+            e.remove(k);
+            format!("{k}={v}")
+        })
+        .collect()
 }
 
 /// A shell command in Hearth's own sandbox (Build & Deployment, Git, hook commands).
@@ -431,6 +451,20 @@ mod tests {
         let scripts = claude_hook_scripts(&settings, &home);
         assert_eq!(scripts, vec![format!("{home}/bin/notify.sh"), format!("{home}/tools/status.py")]);
         assert!(claude_hook_scripts(&t.path().join("none.json"), &home).is_empty());
+    }
+
+    #[test]
+    fn xdg_folders_of_the_agent_home_skip_nono() {
+        let mut e: BTreeMap<String, String> =
+            [("PATH", "/usr/bin"), ("XDG_STATE_HOME", "/Users/u/.local/state"), ("CLAUDE_CONFIG_DIR", "/a")].map(|(k, v)| (k.into(), v.into())).into();
+        let agent: BTreeMap<String, String> =
+            [("XDG_STATE_HOME", "/h/agents/opencode/state"), ("XDG_CONFIG_HOME", "/h/agents/opencode/config"), ("CLAUDE_CONFIG_DIR", "/a")]
+                .map(|(k, v)| (k.into(), v.into()))
+                .into();
+        let child = agent_only_environment(&mut e, &agent);
+        assert_eq!(child, vec!["XDG_CONFIG_HOME=/h/agents/opencode/config", "XDG_STATE_HOME=/h/agents/opencode/state"]);
+        assert!(!e.contains_key("XDG_STATE_HOME"), "nono falls back to its default state root");
+        assert_eq!(e.get("CLAUDE_CONFIG_DIR").map(String::as_str), Some("/a"));
     }
 
     #[test]

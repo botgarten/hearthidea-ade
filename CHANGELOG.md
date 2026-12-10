@@ -1,5 +1,9 @@
 # HearthIDEA ADE – Änderungen
 
+## Unveröffentlicht
+
+- **Behoben: OpenCode startete nicht** („Refusing to grant … overlaps protected nono state root“). OpenCodes eigene XDG-Ordner gehen jetzt nur an OpenCode, nicht mehr an nono selbst, das dort sonst seinen Zustand ablegt.
+
 ## 2.2.1 · 2026-12-10
 
 - **Journal überarbeitet, wie in Hearth IDE:** Filter (Alle, Schritte, Entscheidungen, Offen), alles ein-/ausklappen, farbige Status und „aktuell“-Markierung. Ein Klick auf einen Eintrag öffnet eine Karte mit Begründung, verworfenen Alternativen und Antwort; Widerrufen geht direkt in der Karte („Widerrufen und dem Agenten sagen“). Ohne Einträge bittet ein Knopf den laufenden Agenten, seine Arbeit festzuhalten.
