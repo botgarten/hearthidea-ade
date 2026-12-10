@@ -1509,7 +1509,7 @@ checksum = "735eaa21a6a5ffb2e84362faaeb90c05ba8e19797ca30428478cb6ea3a4921bc"
 
 [[package]]
 name = "hearth-agents"
-version = "2.4.1"
+version = "2.4.2"
 dependencies = [
  "base64 0.22.1",
  "hearth-core",
@@ -1530,7 +1530,7 @@ dependencies = [
 
 [[package]]
 name = "hearth-build"
-version = "2.4.1"
+version = "2.4.2"
 dependencies = [
  "hearth-core",
  "hearth-sandbox",
@@ -1546,7 +1546,7 @@ dependencies = [
 
 [[package]]
 name = "hearth-ci"
-version = "2.4.1"
+version = "2.4.2"
 dependencies = [
  "hearth-core",
  "hearth-git",
@@ -1562,7 +1562,7 @@ dependencies = [
 
 [[package]]
 name = "hearth-core"
-version = "2.4.1"
+version = "2.4.2"
 dependencies = [
  "dirs",
  "once_cell",
@@ -1575,7 +1575,7 @@ dependencies = [
 
 [[package]]
 name = "hearth-debug"
-version = "2.4.1"
+version = "2.4.2"
 dependencies = [
  "hearth-core",
  "hearth-lsp",
@@ -1587,7 +1587,7 @@ dependencies = [
 
 [[package]]
 name = "hearth-docker"
-version = "2.4.1"
+version = "2.4.2"
 dependencies = [
  "hearth-core",
  "once_cell",
@@ -1599,7 +1599,7 @@ dependencies = [
 
 [[package]]
 name = "hearth-git"
-version = "2.4.1"
+version = "2.4.2"
 dependencies = [
  "hearth-core",
  "hearth-sandbox",
@@ -1612,7 +1612,7 @@ dependencies = [
 
 [[package]]
 name = "hearth-ide"
-version = "2.4.1"
+version = "2.4.2"
 dependencies = [
  "base64 0.22.1",
  "hearth-agents",
@@ -1642,7 +1642,7 @@ dependencies = [
 
 [[package]]
 name = "hearth-lsp"
-version = "2.4.1"
+version = "2.4.2"
 dependencies = [
  "hearth-core",
  "hex",
@@ -1657,7 +1657,7 @@ dependencies = [
 
 [[package]]
 name = "hearth-plugins"
-version = "2.4.1"
+version = "2.4.2"
 dependencies = [
  "hearth-core",
  "hearth-sandbox",
@@ -1674,7 +1674,7 @@ dependencies = [
 
 [[package]]
 name = "hearth-sandbox"
-version = "2.4.1"
+version = "2.4.2"
 dependencies = [
  "hearth-core",
  "serde",
@@ -1685,7 +1685,7 @@ dependencies = [
 
 [[package]]
 name = "hearth-search"
-version = "2.4.1"
+version = "2.4.2"
 dependencies = [
  "ignore",
  "once_cell",
@@ -1698,7 +1698,7 @@ dependencies = [
 
 [[package]]
 name = "hearth-specs"
-version = "2.4.1"
+version = "2.4.2"
 dependencies = [
  "chrono",
  "hearth-core",

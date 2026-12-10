@@ -1,6 +1,6 @@
 # HearthIDEA ADE – Änderungen
 
-## Unveröffentlicht
+## 2.4.2 · 2026-12-10
 
 - **Aktuelle Bibliotheken:** Vite 8, Vitest 5, TypeScript 7, xterm 6 (eigene Terminal-Scrollbar), marked 18, mermaid 12; in Rust reqwest 0.13, quick-xml 0.42 (POM- und Testreport-Parser angepasst), notify 9, dirs 7, parking_lot 0.13, sha2 0.11.
 
