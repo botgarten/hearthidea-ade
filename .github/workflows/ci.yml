@@ -72,14 +72,15 @@ jobs:
           APP="target/release/bundle/macos/HearthIDEA ADE.app"
           test -x "$APP/Contents/Helpers/nono"
           codesign --verify --verbose "$APP"
-          mkdir -p dist
-          ditto -c -k --keepParent "$APP" dist/hearthidea-macos-arm64.zip
-          (cd dist && shasum -a 256 hearthidea-macos-arm64.zip > hearthidea-macos-arm64.zip.sha256)
-          cat dist/hearthidea-macos-arm64.zip.sha256
+          # Not dist/: that is Vite's frontend output directory.
+          mkdir -p release
+          ditto -c -k --keepParent "$APP" release/hearthidea-macos-arm64.zip
+          (cd release && shasum -a 256 hearthidea-macos-arm64.zip > hearthidea-macos-arm64.zip.sha256)
+          cat release/hearthidea-macos-arm64.zip.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: hearthidea-macos-arm64
-          path: dist/
+          path: release/
           retention-days: 14
 
   release:
@@ -94,12 +95,12 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: hearthidea-macos-arm64
-          path: dist
+          path: release
       - name: Release files and notes
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          printf '%s\n' "$GITHUB_REF_NAME" > dist/latest-version.txt
-          cp install.sh CHANGELOG.md dist/
+          printf '%s\n' "$GITHUB_REF_NAME" > release/latest-version.txt
+          cp install.sh CHANGELOG.md release/
           # Notes: this version's section of CHANGELOG.md.
           awk -v v="$VERSION" 'index($0, "## "v" ")==1 {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes-changes.md
           {
@@ -112,4 +113,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "HearthIDEA ADE $GITHUB_REF_NAME" \
-            --notes-file notes.md --latest dist/*
+            --notes-file notes.md --latest release/*
