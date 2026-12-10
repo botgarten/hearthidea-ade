@@ -1,6 +1,6 @@
 # HearthIDEA ADE – Änderungen
 
-## Unveröffentlicht
+## 2.2.3 · 2026-12-10
 
 - **Einstellungen:** Zugangsdaten sind jetzt eine Unterseite der Sandbox (Tools › Sandbox › Zugangsdaten).
 
