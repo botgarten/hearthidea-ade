@@ -1,6 +1,6 @@
 # HearthIDEA ADE – Änderungen
 
-## Unveröffentlicht
+## 2.4.3 · 2026-12-10
 
 - **Zu .gitignore hinzufügen:** Rechtsklick auf eine unversionierte Datei im Commit-Fenster trägt die Datei, ihren Ordner, den obersten Ordner oder alle Dateien mit ihrer Endung in die `.gitignore` des Repositorys ein.
 - **Keine Eclipse-Dateien mehr im Projekt:** Der Java-Sprachserver legt `.project`, `.classpath` und `.settings/` nicht mehr im Projektordner an, sondern in seinem eigenen Arbeitsordner. Sie tauchten sonst als unversionierte Dateien auf.
