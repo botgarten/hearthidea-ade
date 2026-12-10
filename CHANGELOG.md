@@ -1,6 +1,6 @@
 # HearthIDEA ADE – Änderungen
 
-## Unveröffentlicht
+## 2.3.0 · 2026-12-10
 
 - **Java- und Spring-Debugger:** Ein Klick links neben die Zeilennummer setzt einen Breakpoint (Rechtsklick: Bedingung); Breakpoints wandern beim Tippen mit und bleiben pro Projekt gespeichert. „Debug“ im Run-Widget, in Services und im neuen Debug-Toolfenster (⌘5) startet Spring Boot (`spring-boot:run`, `bootRun`) oder Tests (Maven Surefire, Gradle) mit Debug-Agent in der Build-Sandbox; „An Prozess anhängen…“ verbindet sich mit jeder JVM auf einem JDWP-Port. Das Debug-Fenster zeigt Threads, Call-Stack und aufklappbare Variablen, wertet Ausdrücke aus und steuert mit Fortsetzen, Anhalten, Überspringen (F8), Hineinspringen (F7), Herausspringen (⇧F8); die aktuelle Zeile wird im Editor markiert. Grundlage ist Microsofts java-debug im Eclipse JDT Language Server; HearthIDEA lädt es beim ersten Debuggen von Maven Central (feste Version und Prüfsumme).
 - **Docker-Container in Services:** Container aller gefundenen Engines – Docker Desktop, Lima (Docker-Template oder containerd/nerdctl), Colima, OrbStack, Rancher Desktop – mit Status, Compose-Projekt und klickbaren Ports. Starten, Stoppen, Neustarten, Entfernen, Log mit Live-Aktualisierung und „Neuer Container…“ (Image, Name, Ports, Umgebung, Volumes, Befehl, automatischer Neustart). Gestoppte Lima-VMs lassen sich starten, ohne Engine bietet HearthIDEA an, eine Lima-VM mit Docker anzulegen.
