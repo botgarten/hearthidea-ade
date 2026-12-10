@@ -128,7 +128,7 @@ export function SearchEverywhere({ initial }: { initial: Scope }) {
         </div>
         <div className="se-input">
           <Icon name="search" />
-          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={scope === "text" ? t("Text in files") : t("Type / to see commands")} spellCheck={false} />
+          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={{ all: t("Search files, symbols and actions"), files: t("Search files"), symbols: t("Search classes, methods and fields"), actions: t("Search actions"), text: t("Text in files") }[scope]} spellCheck={false} />
         </div>
         <div className="se-list" ref={listRef} role="listbox">
           {rows.map((r, i) => {

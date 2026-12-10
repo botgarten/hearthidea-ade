@@ -133,7 +133,7 @@ export default function CommitView() {
   return (
     <ToolWindow id="commit" title={t("Commit")} actions={actions}>
       <div className="col fill">
-        <div className="tree fill" role="tree" aria-label={t("Changes")}>
+        <div className="tree fill" role="tree" aria-label={t("Changes")} style={{ overflowX: "hidden" }}>
           {!changes.length && <Empty title={t("No changes")}>{git?.branch && <span className="subtle">{t("Working tree of")} {git.branch} {t("is clean.")}</span>}</Empty>}
           {groups.map((g) => {
             const all = g.items.every(isIncluded);
@@ -159,14 +159,15 @@ export default function CommitView() {
                       onClick={() => setSelected(c.path)}
                       onDoubleClick={() => (c.conflict || c.code.includes("D") ? openDiff(c.path, false, false) : openDiff(c.path, false, c.code.includes("?")))}
                       onContextMenu={(e) => rowMenu(e, c)}
+                      title={c.path}
                     >
                       <Check on={isIncluded(c)} onChange={() => toggle(c)} />
                       <Icon name={fileIcon(name)} />
-                      <span className={vcsClass(c)}>{name}</span>
-                      {dir && <span className="subtle small ellipsis">{dir}</span>}
+                      <span className={cx("label", vcsClass(c))} style={{ minWidth: "3em" }}>{name}</span>
+                      {dir && <span className="detail small">{dir}</span>}
                       <span className="grow" />
                       {(c.added > 0 || c.removed > 0) && (
-                        <span className="small mono">
+                        <span className="small mono" style={{ flex: "0 1000 auto", minWidth: 0, overflow: "hidden" }}>
                           <span className="vcs-A">+{c.added}</span> <span className="vcs-D">−{c.removed}</span>
                         </span>
                       )}

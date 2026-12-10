@@ -1,5 +1,10 @@
 # HearthIDEA ADE – Änderungen
 
+## Unveröffentlicht
+
+- **Commit-Fenster:** Lange Dateinamen erzeugen kein seitliches Scrollen mehr; Zeilen passen in die Fensterbreite, gekürzt wird zuerst die Statistik, dann der Ordner, zuletzt der Name (voller Pfad im Tooltip).
+- **Überall suchen (Doppel-⇧):** Der aktive Suchmodus ist deutlich markiert – auch beim Wechseln mit Tab –, und das Suchfeld nennt ihn („Dateien suchen“, „Aktionen suchen“ …).
+
 ## 2.3.0 · 2026-12-10
 
 - **Java- und Spring-Debugger:** Ein Klick links neben die Zeilennummer setzt einen Breakpoint (Rechtsklick: Bedingung); Breakpoints wandern beim Tippen mit und bleiben pro Projekt gespeichert. „Debug“ im Run-Widget, in Services und im neuen Debug-Toolfenster (⌘5) startet Spring Boot (`spring-boot:run`, `bootRun`) oder Tests (Maven Surefire, Gradle) mit Debug-Agent in der Build-Sandbox; „An Prozess anhängen…“ verbindet sich mit jeder JVM auf einem JDWP-Port. Das Debug-Fenster zeigt Threads, Call-Stack und aufklappbare Variablen, wertet Ausdrücke aus und steuert mit Fortsetzen, Anhalten, Überspringen (F8), Hineinspringen (F7), Herausspringen (⇧F8); die aktuelle Zeile wird im Editor markiert. Grundlage ist Microsofts java-debug im Eclipse JDT Language Server; HearthIDEA lädt es beim ersten Debuggen von Maven Central (feste Version und Prüfsumme).

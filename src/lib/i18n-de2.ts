@@ -497,4 +497,9 @@ export const DE2: Record<string, string> = {
   "Shown while the program is paused.": "Wird angezeigt, solange das Programm angehalten ist.",
   "Evaluate expression (Enter), e.g. order.getTotal()": "Ausdruck auswerten (Enter), z. B. order.getTotal()",
   "Pause the program to evaluate expressions": "Halte das Programm an, um Ausdrücke auszuwerten",
+  // Search Everywhere scopes
+  "Search files, symbols and actions": "Dateien, Symbole und Aktionen suchen",
+  "Search files": "Dateien suchen",
+  "Search classes, methods and fields": "Klassen, Methoden und Felder suchen",
+  "Search actions": "Aktionen suchen",
 };
