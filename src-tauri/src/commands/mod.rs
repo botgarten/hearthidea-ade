@@ -55,6 +55,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         agents::agent_scrollback,
         agents::agent_journal,
         agents::agent_revoke,
+        agents::journal_instruction,
         agents::agent_set_dark,
         agents::agent_set_journal,
         agents::terminal_open,

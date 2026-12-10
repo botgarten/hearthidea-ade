@@ -614,8 +614,6 @@ mark, .hl { background: var(--bg-search-match); color: inherit; border-radius: 2
 .finding { display: flex; gap: 8px; padding: 6px 10px; align-items: flex-start; border-bottom: 1px solid var(--border); }
 .section-title { padding: 10px 12px 4px; font-size: var(--fs-small); font-weight: 600; color: var(--fg-secondary); }
 .card-list { display: flex; flex-direction: column; gap: 6px; padding: 6px 8px; }
-.journal-node { display: flex; gap: 6px; align-items: flex-start; padding: 3px 0; }
-.journal-node.revoked .label { text-decoration: line-through; color: var(--fg-subtle); }
 .mermaid-canvas { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--bg-island); cursor: grab; outline: none; touch-action: none; }
 .mermaid-canvas:active { cursor: grabbing; }
 .mermaid-stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
@@ -686,11 +684,6 @@ mark, .hl { background: var(--bg-search-match); color: inherit; border-radius: 2
 .finding.issue > .hi-icon { color: var(--warning); }
 .c-warning { color: var(--fg-warning, var(--warning)); }
 
-.journal-node { display: flex; align-items: flex-start; gap: 6px; padding: 3px 8px; border-radius: var(--radius-selection); }
-.journal-node > .hi-icon, .journal-node > span > .hi-icon { margin-top: 3px; }
-.journal-node.current { background: color-mix(in srgb, var(--accent) 8%, transparent); }
-.journal-node.revoked .jn-title { text-decoration: line-through; color: var(--fg-subtle); }
-.journal-node.decision .jn-title { font-weight: 500; }
 .notification { display: flex; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--border); align-items: flex-start; }
 .notification > .hi-icon { margin-top: 2px; }
 .cr-comment { padding: 8px 0; border-top: 1px solid var(--border); }
@@ -914,3 +907,39 @@ mark, .hl { background: var(--bg-search-match); color: inherit; border-radius: 2
 .mvn-flags { margin-left: auto; padding: 0 6px; font-family: var(--font-mono); }
 .mvn-recent { display: flex; flex-wrap: wrap; gap: 6px; }
 .mvn-recent .chip { cursor: pointer; border: 0; }
+
+/* ---------- Journal (agent steps, decisions, questions) ---------- */
+.jn-filter { display: flex; gap: 2px; padding: 6px 10px; border-bottom: 1px solid var(--border); flex: none; }
+.jn-tree { flex: 1; min-height: 0; overflow: auto; padding: 4px 6px 8px; --jn-decision: #a77fe0; --jn-answer: #3fa9a0; }
+.jn-row { display: flex; align-items: flex-start; gap: 6px; min-height: var(--h-row); padding: 3px 8px 3px 6px; border-radius: var(--radius-selection); color: var(--fg-strong); cursor: default; }
+.jn-row:hover { background: var(--bg-tree-hover, color-mix(in srgb, var(--fg-strong) 4%, transparent)); }
+.jn-row.selected { background: var(--bg-tree-selected-inactive); }
+.jn-row.jn-current-row { box-shadow: inset 2px 0 0 var(--accent); }
+.jn-twisty { flex: none; width: 16px; height: 18px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; background: none; color: var(--fg-muted); }
+.jn-icon { flex: none; height: 18px; display: inline-flex; align-items: center; }
+.jn-title { flex: 1 1 0; min-width: 0; line-height: 18px; overflow-wrap: anywhere; }
+/* The clamp sits on an inner element: on the flex item itself it breaks the row's height. */
+.jn-title-text { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.jn-row.jn-running .jn-title { font-weight: 600; }
+.jn-row.jn-decision .jn-title { font-weight: 500; }
+.jn-row.jn-revoked-row .jn-title { text-decoration: line-through; color: var(--fg-subtle); }
+.jn-meta { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 18px; margin-left: 4px; white-space: nowrap; font-size: var(--fs-small); }
+.jn-info { color: var(--fg-subtle); opacity: 0; }
+.jn-row:hover .jn-info, .jn-row.selected .jn-info { opacity: 1; }
+.jn-current { padding: 0 6px; border-radius: 9px; line-height: 16px; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.tone-accent { color: var(--accent); }
+.tone-success { color: var(--success); }
+.tone-warning { color: var(--warning); }
+.tone-decision { color: var(--jn-decision); }
+.tone-answer { color: var(--jn-answer); }
+.tone-muted { color: var(--fg-subtle); }
+.jn-card { display: flex; flex-direction: column; gap: 8px; margin: 2px 8px 6px 0; padding: 10px 12px; border-radius: 8px; background: color-mix(in srgb, var(--fg-strong) 4%, transparent); box-shadow: inset 0 0 0 1px var(--border); user-select: text; }
+.jn-card-title { display: flex; align-items: center; gap: 4px; font-size: var(--fs-small); font-weight: 600; color: var(--fg-muted); }
+.jn-field { display: flex; flex-direction: column; gap: 2px; }
+.jn-field-label { font-size: var(--fs-small); font-weight: 600; color: var(--fg-muted); }
+.jn-field-text { line-height: 1.45; overflow-wrap: anywhere; white-space: pre-wrap; }
+.jn-list { margin: 0; padding-left: 16px; white-space: normal; }
+.jn-revoked { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 6px; color: var(--jn-decision); background: color-mix(in srgb, var(--jn-decision) 10%, transparent); }
+.jn-revoked .jn-card-title { color: inherit; }
+.jn-revoke-form { display: flex; flex-direction: column; gap: 6px; }
+.jn-revoke-form textarea { resize: vertical; min-height: 44px; font: inherit; padding: 6px 8px; }

@@ -96,6 +96,12 @@ pub fn agent_journal(state: State<'_, AppState>, id: String) -> JournalView {
     JournalView { nodes: state.agents.journal(&id), current: state.agents.journal_current(&id) }
 }
 
+/// What agents are told about `hearth-journal` (sent again when a session records nothing).
+#[tauri::command]
+pub fn journal_instruction() -> &'static str {
+    hearth_sandbox::journal_support::INSTRUCTION
+}
+
 #[tauri::command]
 pub async fn agent_revoke(state: State<'_, AppState>, id: String, node: String, reason: String) -> HearthResult<()> {
     let agents = state.agents.clone();

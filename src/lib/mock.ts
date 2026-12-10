@@ -129,7 +129,29 @@ const handlers: Record<string, (a: any) => any> = {
     "\x1b[38;5;75m✶\x1b[0m Editing CheckoutService.java… \x1b[2m(1m 40s · esc to interrupt)\x1b[0m",
     "",
   ].join("\r\n")),
-  agent_journal: () => ({ nodes: [], current: null }),
+  agent_journal: () => {
+    const n = (id: string, kind: string, title: string, status: string, path: string, children: any[] = [], extra: any = {}) =>
+      ({ id, kind, title, status, path, children, rejected: [], openBelow: children.filter((c: any) => c.status === "open" || c.status === "running" || c.status === "blocked").length, order: 0, ...extra });
+    return {
+      current: "s2.2",
+      nodes: [
+        n("s1", "step", "Understand the checkout flow and where vouchers fit in", "done", "s1", [
+          n("d1", "decision", "Model vouchers as their own aggregate instead of a field on Order", "done", "s1.d1", [], {
+            why: "Vouchers have their own lifecycle (issued, redeemed, expired) and are shared across orders; a field on Order would duplicate the rules in every place that creates an order.",
+            rejected: ["Add a voucherCode column to Order", "Reuse the existing Discount entity"],
+          }),
+        ]),
+        n("s2", "step", "Implement the voucher model, repository and the REST endpoint for applying a voucher to the cart", "running", "s2", [
+          n("s2.1", "step", "Voucher entity with percentage and fixed amount", "done", "s2.s2.1"),
+          n("s2.2", "step", "POST /cart/voucher validates expiry and minimum order value", "running", "s2.s2.2"),
+          n("q1", "question", "Should expired vouchers return 410 Gone or 422 Unprocessable Entity?", "open", "s2.q1"),
+          n("d2", "decision", "Store amounts as BigDecimal with scale 2", "done", "s2.d2", [], { why: "Avoids rounding errors with percentages.", revoked: { reason: "Use the Money value object that already exists.", replacedBy: null } }),
+        ]),
+        n("s3", "step", "Tests for VoucherService and the controller slice", "planned", "s3"),
+        n("q2", "question", "Do vouchers stack?", "answered", "q2", [], { answer: "No – one voucher per order, the product owner confirmed it." }),
+      ],
+    };
+  },
   project_open: ({ path }) => ({ root: path, name: path.split("/").pop(), isRepo: true }),
   fs_list: ({ path }) => path === "" ? [
     { name: "docs", path: "docs", dir: true, excluded: false, symlink: false },

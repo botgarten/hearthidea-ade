@@ -584,6 +584,7 @@ export const api = {
   agentScrollback: (id: string) => call<string>("agent_scrollback", { id }),
   agentJournal: (id: string) => call<{ nodes: JournalNode[]; current?: string | null }>("agent_journal", { id }),
   agentRevoke: (id: string, node: string, reason: string) => call<void>("agent_revoke", { id, node, reason }),
+  journalInstruction: () => call<string>("journal_instruction"),
   agentSetDark: (dark: boolean) => call<void>("agent_set_dark", { dark }),
   agentSetJournal: (on: boolean) => call<void>("agent_set_journal", { on }),
   terminalOpen: (directory: string, host: boolean) => call<string>("terminal_open", { directory, host }),
