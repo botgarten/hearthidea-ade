@@ -3,6 +3,7 @@ import { api, type Branch } from "../../lib/ipc";
 import { set, useStore } from "../../lib/store";
 import { Icon, usePopup, cx } from "../../ui";
 import { checkout, fetch, gitOp, push, update } from "./gitActions";
+import { showToolWindow } from "../../lib/actions";
 import { useT } from "../../lib/i18n";
 
 /** VCS widget in the main toolbar: current branch, and IDEA's branches popup. */
@@ -68,7 +69,7 @@ function BranchesPopup({ close }: { close: () => void }) {
         {!q && (
           <>
             <Item icon="update" label={t("Update Project…")} shortcut="⌘T" run={update} />
-            <Item icon="vcs-commit" label={t("Commit…")} shortcut="⌘K" run={() => set((s) => ({ layout: { ...s.layout, open: { ...s.layout.open, left: "commit" } }, active: "left" }))} />
+            <Item icon="vcs-commit" label={t("Commit…")} shortcut="⌘K" run={() => showToolWindow("commit")} />
             <Item icon="push" label={t("Push…")} shortcut="⇧⌘K" run={push} />
             <Item icon="fetch" label={t("Fetch")} run={fetch} />
             <Item icon="add" label={t("New Branch…")} shortcut="⌥⌘N" run={() => set({ dialog: { kind: "newBranch" } })} />

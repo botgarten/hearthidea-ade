@@ -84,7 +84,11 @@ fn init_params(root: &str, id: ServerId) -> Value {
             }
             o
         }
-        ServerId::Java => json!({"settings": settings(id)}),
+        ServerId::Java => {
+            // java-debug only loads at start: installing it restarts jdtls.
+            let bundles: Vec<String> = servers::java_debug_jar().map(|p| p.to_string_lossy().into_owned()).into_iter().collect();
+            json!({"settings": settings(id), "bundles": bundles})
+        }
         _ => Value::Null,
     };
     json!({
@@ -330,6 +334,28 @@ impl Lsp {
         }
         c.request("completionItem/resolve", item, Duration::from_secs(5))
             .await
+    }
+
+    /// Starts java-debug's adapter inside jdtls and returns its local TCP port. Installs
+    /// java-debug first (and restarts jdtls) when it is missing.
+    pub async fn start_java_debug(&self, root: &str) -> HearthResult<u16> {
+        if servers::java_debug_jar().is_none() {
+            tokio::task::spawn_blocking(servers::install_java_debug)
+                .await
+                .map_err(|e| HearthError::invalid(e.to_string()))??;
+            self.stop(Some(ServerId::Java));
+        }
+        let c = self.client(root, ServerId::Java).await?;
+        let r = c
+            .request(
+                "workspace/executeCommand",
+                json!({"command": "vscode.java.startDebugSession", "arguments": []}),
+                START_TIMEOUT,
+            )
+            .await?;
+        r.as_u64()
+            .and_then(|p| u16::try_from(p).ok())
+            .ok_or_else(|| HearthError::invalid("The Java language server has no debugger (java-debug didn't load)."))
     }
 
     /// Stops the servers of one kind (after installing or removing it), or all.

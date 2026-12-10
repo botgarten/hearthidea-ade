@@ -29,6 +29,7 @@ export const TOOL_WINDOWS: ToolWindowDef[] = [
   { id: "maven", title: "Maven", icon: "maven", view: v(() => import("../features/maven/MavenView")), needsMaven: true },
   { id: "notifications", title: "Notifications", icon: "notifications", view: v(() => import("../features/notifications/NotificationsView")) },
   { id: "run", title: "Run", icon: "run", shortcut: "⌘4", view: v(() => import("../features/run/RunView")) },
+  { id: "debug", title: "Debug", icon: "debug-tw", shortcut: "⌘5", view: v(() => import("../features/debug/DebugView")) },
   { id: "services", title: "Services", icon: "services", shortcut: "⌘8", view: v(() => import("../features/services/ServicesView")) },
   { id: "git", title: "Git", icon: "vcs", shortcut: "⌘9", view: v(() => import("../features/vcs/GitView")), needsRepo: true },
   { id: "ci", title: "CI/CD", icon: "pipeline", view: v(() => import("../features/ci/CIView")), needsRepo: true },

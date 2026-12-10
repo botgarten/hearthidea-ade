@@ -10,6 +10,7 @@ import { createBranch, gitOp, update } from "../vcs/gitActions";
 import { findInFiles } from "../find/findActions";
 import { openSpec, reloadSpecs } from "../specs/specState";
 import { useT } from "../../lib/i18n";
+import { NewContainerDialog } from "../services/NewContainerDialog";
 
 const close = () => set({ dialog: null });
 
@@ -350,6 +351,7 @@ export function Dialogs() {
     case "newHook": return <NewHookDialog />;
     case "ciToken": return <TokenDialog remote={data} />;
     case "createCR": return <CreateCRDialog remote={data} />;
+    case "newContainer": return <NewContainerDialog data={data} />;
     default: return null;
   }
 }

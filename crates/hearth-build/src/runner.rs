@@ -59,6 +59,31 @@ pub fn render(task: &BuildTask, profile: Option<&str>, port: Option<u16>) -> Str
     lines.join("; ")
 }
 
+fn jdwp(port: u16, suspend: bool) -> String {
+    format!("-agentlib:jdwp=transport=dt_socket,server=y,suspend={},address=127.0.0.1:{port}", if suspend { "y" } else { "n" })
+}
+
+/// The task with a JDWP debug agent in its JVM, and the agent's port, if HearthIDEA can debug
+/// it: Spring Boot (`spring-boot:run`, `bootRun`) and tests. Gradle's `--debug-jvm` always
+/// listens on 5005. Tests wait for the debugger (`suspend=y`), services don't.
+pub fn debug_task(task: &BuildTask, port: u16) -> Option<(BuildTask, u16)> {
+    if task.script.is_some() {
+        return None;
+    }
+    let has = |goal: &str| task.argv.iter().any(|a| a == goal);
+    let mut t = task.clone();
+    match task.tool {
+        Tool::Maven if has("spring-boot:run") => t.argv.push(format!("-Dspring-boot.run.jvmArguments={}", jdwp(port, false))),
+        Tool::Maven if (has("test") || has("verify")) && !has("-DskipTests") => t.argv.push(format!("-Dmaven.surefire.debug={}", jdwp(port, true))),
+        Tool::Gradle if has("bootRun") || has("test") => {
+            t.argv.push("--debug-jvm".into());
+            return Some((t, 5005));
+        }
+        _ => return None,
+    }
+    Some((t, port))
+}
+
 /// Sandbox denials look like generic I/O errors to build tools; name the blocked file or host.
 pub fn network_hint(output: &str) -> Option<String> {
     let tail: String = output.chars().rev().take(20_000).collect::<Vec<_>>().into_iter().rev().collect();
@@ -108,6 +133,8 @@ pub struct BuildRunView {
     pub health: Option<u16>,
     pub note: Option<String>,
     pub sandboxed: bool,
+    /// JDWP port of a debug run (the debugger attaches there).
+    pub debug_port: Option<u16>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -151,7 +178,14 @@ impl BuildRunner {
         (self.sink)(BuildEvent::Runs { runs: self.runs() });
     }
 
-    pub fn start(self: &Arc<Self>, root: &str, task: BuildTask, profile: Option<String>, port: Option<u16>) -> HearthResult<String> {
+    pub fn start(self: &Arc<Self>, root: &str, task: BuildTask, profile: Option<String>, port: Option<u16>, debug: Option<u16>) -> HearthResult<String> {
+        let (task, debug_port) = match debug {
+            Some(p) => {
+                let (t, p) = debug_task(&task, p).ok_or_else(|| HearthError::invalid(format!("“{}” can't be debugged.", task.title)))?;
+                (t, Some(p))
+            }
+            None => (task, None),
+        };
         if let Some(active) = self.runs.lock().iter().find(|e| e.view.root == root && e.view.task.id == task.id && e.view.state == RunState::Running) {
             return Err(HearthError::invalid(format!("“{}” is already running.", active.view.task.title)));
         }
@@ -170,7 +204,7 @@ impl BuildRunner {
             root,
             cwd: cwd.as_deref(),
             script: script.clone(),
-            open_ports: port.map(|p| vec![p as i64]).unwrap_or_default(),
+            open_ports: port.into_iter().chain(debug_port).map(i64::from).collect(),
             git_hosts: vec![],
             extra_env: BTreeMap::new(),
         })?;
@@ -201,6 +235,7 @@ impl BuildRunner {
                 health: None,
                 note: None,
                 sandboxed: launch.sandboxed,
+                debug_port,
             },
             child: Some(child.clone()),
             output: String::new(),
@@ -413,7 +448,23 @@ mod tests {
             port: Some(8080),
             health_path: None,
             accepts_profile: true,
+            debuggable: false,
         }
+    }
+
+    #[test]
+    fn debug_runs_get_a_jdwp_agent() {
+        let (t, p) = debug_task(&task(Tool::Maven, &["mvn", "-B", "spring-boot:run"]), 41234).unwrap();
+        assert_eq!(p, 41234);
+        assert_eq!(t.argv.last().unwrap(), "-Dspring-boot.run.jvmArguments=-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:41234");
+        let (t, _) = debug_task(&task(Tool::Maven, &["mvn", "test"]), 5).unwrap();
+        assert!(t.argv.last().unwrap().starts_with("-Dmaven.surefire.debug=") && t.argv.last().unwrap().contains("suspend=y"));
+        assert_eq!(debug_task(&task(Tool::Gradle, &["./gradlew", "bootRun"]), 9).map(|(t, p)| (t.argv.last().cloned(), p)), Some((Some("--debug-jvm".into()), 5005)));
+        assert!(debug_task(&task(Tool::Maven, &["mvn", "package", "-DskipTests"]), 9).is_none());
+        assert!(debug_task(&task(Tool::Node, &["npm", "run", "dev"]), 9).is_none());
+        // The agent's option survives shell quoting as one argument.
+        let (t, _) = debug_task(&task(Tool::Maven, &["mvn", "spring-boot:run"]), 7).unwrap();
+        assert!(render(&t, None, None).contains("'-Dspring-boot.run.jvmArguments=-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:7'"));
     }
 
     #[test]

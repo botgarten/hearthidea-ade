@@ -15,7 +15,7 @@ const runs = [
   run("a3", "claude", "Claude Code", "/Users/demo/landing", "Hero-Section neu", "done"),
   run("a4", "gemini", "Gemini CLI", "/Users/demo/api-gateway", "Rate Limiting", "idle"),
 ];
-const task = (name: string, kind = "task", port?: number) => ({ id: `Maven::${name}`, tool: "Maven", project: "", title: name, kind, argv: ["mvn", name], script: null, port: port ?? null, healthPath: port ? "/actuator/health" : null, acceptsProfile: true });
+const task = (name: string, kind = "task", port?: number) => ({ id: `Maven::${name}`, tool: "Maven", project: "", title: name, kind, argv: ["mvn", name], script: null, port: port ?? null, healthPath: port ? "/actuator/health" : null, acceptsProfile: true, debuggable: name === "spring-boot:run" || name === "test" });
 const changes = [
   { path: "src/main/java/shop/CheckoutService.java", code: " M", added: 24, removed: 7, staged: false, unstaged: true, conflict: false, marker: "M" },
   { path: "src/main/java/shop/Voucher.java", code: "A ", added: 58, removed: 0, staged: true, unstaged: false, conflict: false, marker: "A" },
@@ -219,6 +219,38 @@ const handlers: Record<string, (a: any) => any> = {
     }];
   },
   maven_run: () => "b1",
+  debug_start: ({ breakpoints }) => {
+    mockEmit("debug", { session: "d1", event: "breakpoints", body: { path: breakpoints[0]?.path, breakpoints: (breakpoints[0]?.breakpoints ?? []).map(() => ({ verified: true })) } });
+    mockEmit("debug", { session: "d1", event: "output", body: { category: "stdout", output: "Started ShopApplication in 3.2 seconds (process running for 3.6)\n" } });
+    mockEmit("debug", { session: "d1", event: "stopped", body: { reason: "breakpoint", threadId: 1 } });
+    return "d1";
+  },
+  debug_request: ({ command }) => ({
+    threads: { threads: [{ id: 1, name: "http-nio-8080-exec-1" }, { id: 2, name: "main" }] },
+    stackTrace: { stackFrames: [
+      { id: 11, name: "CheckoutService.pay(Order)", line: 3, column: 1, source: { name: "App.java", path: "/demo/shop/src/main/java/shop/App.java" } },
+      { id: 12, name: "CheckoutController.checkout(Long)", line: 31, column: 1, source: { name: "CheckoutController.java", path: "/demo/shop/src/main/java/shop/CheckoutController.java" } },
+      { id: 13, name: "DirectMethodHandleAccessor.invoke(Object, Object[])", line: 103, column: 1, source: { name: "DirectMethodHandleAccessor.java" } },
+    ] },
+    scopes: { scopes: [{ name: "Local", variablesReference: 100 }] },
+    variables: { variables: [
+      { name: "this", value: "CheckoutService@4211", type: "shop.CheckoutService", variablesReference: 101 },
+      { name: "order", value: "Order@4302 \"id=17, total=49.90\"", type: "shop.Order", variablesReference: 102 },
+      { name: "discount", value: "0.1", type: "double", variablesReference: 0 },
+    ] },
+    evaluate: { result: "44.91", type: "double" },
+  } as Record<string, unknown>)[command] ?? {},
+  docker_engines: () => ({ limaInstalled: true, engines: [
+    { id: "docker:unix:///lima/docker.sock", name: "Lima: docker", kind: "docker", running: true, detail: "unix:///lima/docker.sock", canStart: false },
+    { id: "lima:default", name: "Lima: default", kind: "lima", running: false, detail: "VM stopped", canStart: true },
+  ] }),
+  docker_containers: () => [
+    { id: "3f2a9c1b7d4e", name: "shop-db-1", image: "postgres:17", state: "running", status: "Up 12 minutes", ports: "0.0.0.0:5432->5432/tcp", hostPorts: [5432], created: "", command: "docker-entrypoint.sh postgres", compose: "shop" },
+    { id: "8c1d2e3f4a5b", name: "mailpit", image: "axllent/mailpit", state: "running", status: "Up 12 minutes", ports: "0.0.0.0:8025->8025/tcp", hostPorts: [8025], created: "", command: "/mailpit", compose: null },
+    { id: "a1b2c3d4e5f6", name: "redis", image: "redis:7", state: "exited", status: "Exited (0) 2 hours ago", ports: "", hostPorts: [], created: "", command: "redis-server", compose: null },
+  ],
+  docker_logs: () => "PostgreSQL init process complete; ready for start up.\n2026-12-10 14:02:11 UTC [1] LOG:  database system is ready to accept connections\n",
+  docker_images: () => ["postgres:17", "redis:7", "nginx:latest"],
   build_start: () => "b1",
   build_runs: () => [
     { id: "b1", root: SHOP, task: task("spring-boot:run", "service", 8080), command: "mvn spring-boot:run", state: { state: "running" }, started: now - 120_000, port: 8080, health: 200, sandboxed: true },
@@ -260,6 +292,14 @@ const handlers: Record<string, (a: any) => any> = {
   search_everywhere: () => [],
   search_text: () => [],
 };
+
+const mockListeners = new Map<string, Set<(p: unknown) => void>>();
+export function mockOn(event: string, f: (p: unknown) => void) {
+  if (!mockListeners.has(event)) mockListeners.set(event, new Set());
+  mockListeners.get(event)!.add(f);
+  return () => { mockListeners.get(event)?.delete(f); };
+}
+const mockEmit = (event: string, payload: unknown) => setTimeout(() => mockListeners.get(event)?.forEach((f) => f(payload)), 300);
 
 export async function mockCall(cmd: string, args: any = {}): Promise<any> {
   await new Promise((r) => setTimeout(r, 20));

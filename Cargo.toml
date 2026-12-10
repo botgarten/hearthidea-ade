@@ -18,6 +18,8 @@ hearth-search = { path = "crates/hearth-search" }
 hearth-specs = { path = "crates/hearth-specs" }
 hearth-plugins = { path = "crates/hearth-plugins" }
 hearth-lsp = { path = "crates/hearth-lsp" }
+hearth-docker = { path = "crates/hearth-docker" }
+hearth-debug = { path = "crates/hearth-debug" }
 
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

@@ -1591,6 +1591,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "hearth-debug"
+version = "2.2.3"
+dependencies = [
+ "hearth-core",
+ "hearth-lsp",
+ "parking_lot",
+ "serde",
+ "serde_json",
+ "uuid",
+]
+
+[[package]]
+name = "hearth-docker"
+version = "2.2.3"
+dependencies = [
+ "hearth-core",
+ "once_cell",
+ "parking_lot",
+ "regex",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "hearth-git"
 version = "2.2.3"
 dependencies = [
@@ -1612,6 +1636,8 @@ dependencies = [
  "hearth-build",
  "hearth-ci",
  "hearth-core",
+ "hearth-debug",
+ "hearth-docker",
  "hearth-git",
  "hearth-lsp",
  "hearth-plugins",

@@ -439,12 +439,14 @@ pub fn goal_task(root: &str, project: &str, line: &str, profiles: &[String], off
         port: None,
         health_path: None,
         accepts_profile: false,
+        debuggable: false,
     };
     if args.iter().any(|a| a == "spring-boot:run") {
         t.kind = Kind::Service;
         t.port = crate::detector::spring_port(&Path::new(root).join(project)).or(Some(8080));
         t.health_path = Some("/".into());
     }
+    t.debuggable = crate::runner::debug_task(&t, 1).is_some();
     Ok(t)
 }
 

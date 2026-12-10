@@ -416,8 +416,8 @@ kbd, .kbd { font-family: var(--font-keys, var(--font-ui)); font-size: var(--fs-s
 .editor-empty td { padding: 3px 8px; }
 .editor-empty td:first-child { text-align: right; color: var(--fg-secondary); }
 .editor-empty td:last-child { color: var(--accent); }
-.cm-host { flex: 1; min-height: 0; display: flex; }
-.cm-host .cm-editor { flex: 1; height: 100%; outline: none; }
+.cm-host { flex: 1; min-height: 0; min-width: 0; display: flex; }
+.cm-host .cm-editor { flex: 1; min-width: 0; height: 100%; outline: none; }
 .image-view { flex: 1; display: flex; align-items: center; justify-content: center; overflow: auto; background: repeating-conic-gradient(var(--bg-elev) 0% 25%, var(--bg-island) 0% 50%) 50% / 16px 16px; }
 .image-view img { max-width: 95%; max-height: 95%; }
 .md-preview { flex: 1; overflow: auto; padding: 16px 28px; max-width: 900px; line-height: 1.55; -webkit-user-select: text; user-select: text; }
@@ -649,6 +649,30 @@ mark, .hl { background: var(--bg-search-match); color: inherit; border-radius: 2
 .cm-vcs-mark.added { background: var(--gutter-added, var(--vcs-added)); }
 .cm-vcs-mark.modified { background: var(--gutter-modified, var(--vcs-modified)); }
 .cm-vcs-mark.deleted { background: var(--gutter-deleted, var(--fg-subtle)); height: 3px; }
+/* Breakpoints (IDEA: red dot; hollow while not resolved in the running JVM; grey when muted) */
+.cm-gutter-bp { width: 16px; cursor: default; }
+.cm-gutter-bp .cm-gutterElement { display: flex; align-items: center; justify-content: center; }
+.cm-gutter-bp .cm-gutterElement:hover:not(:has(.cm-bp))::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: color-mix(in srgb, var(--breakpoint, #e55765) 35%, transparent); }
+.cm-bp { width: 10px; height: 10px; border-radius: 50%; background: var(--breakpoint, #e55765); }
+.cm-bp.unverified { background: transparent; box-shadow: inset 0 0 0 1.5px var(--breakpoint, #e55765); }
+.cm-bp.muted { background: var(--fg-subtle); }
+.cm-bp.conditional::after { content: "?"; display: block; font: 700 8px/10px var(--font-ui, sans-serif); color: #fff; text-align: center; }
+.cm-bp.unverified.conditional::after { color: var(--breakpoint, #e55765); }
+.cm-editor .cm-debug-line { background: var(--debug-line, color-mix(in srgb, #3d7cf5 28%, transparent)); }
+
+/* Debug tool window */
+.debug-frames .tree-row.lib { color: var(--fg-muted); }
+.debug-var { font-family: var(--font-editor, var(--font-mono)); font-size: var(--fs-code); }
+.debug-var .v-name { color: var(--syn-field, var(--fg-strong)); }
+.debug-var .v-value { color: var(--fg); }
+.debug-var .v-type { color: var(--fg-subtle); }
+.debug-console { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 4px 12px; font-family: var(--font-mono); font-size: var(--fs-code); line-height: var(--lh-code); white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+.debug-console .in { color: var(--accent); }
+.debug-console .in::before { content: "› "; }
+.debug-console .err { color: var(--danger); }
+.debug-console .info { color: var(--fg-subtle); font-style: italic; }
+.debug-eval { flex: none; display: flex; gap: 6px; padding: 6px 8px; border-top: 1px solid var(--border); }
+
 .cm-def-link { text-decoration: underline; color: var(--link); cursor: pointer; }
 
 /* ---------- Commit box, console lines ---------- */

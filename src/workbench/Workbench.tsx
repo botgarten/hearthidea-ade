@@ -1,11 +1,12 @@
 import { Suspense, useEffect, useRef, type CSSProperties } from "react";
-import { Icon, IconButton, cx, useMenu, type MenuItem } from "../ui";
+import { Icon, IconButton, Split, cx, useMenu, type MenuItem } from "../ui";
 import { get, set, useStore, type Side, type ToolWindowId } from "../lib/store";
-import { chooseProject, closeProject, closeTab, dismiss, hideSide, openProject, showToolWindow, sideOf, toggleToolWindow, refreshGit, isMac } from "../lib/actions";
+import { chooseProject, closeProject, closeTab, dismiss, hideSide, moveToolWindow, openProject, setSplit, showToolWindow, sideOf, slotOf, toggleToolWindow, refreshGit, isMac } from "../lib/actions";
 import { TOOL_WINDOWS, byId } from "./registry";
 import { useBuildProjects } from "../features/run/buildState";
 import { useT } from "../lib/i18n";
 import { gearMenu } from "../lib/mainMenu";
+import { control, debugStore } from "../features/debug/debugState";
 import { EditorArea } from "../features/editor/EditorArea";
 import { RunWidget } from "../features/run/RunWidget";
 import { BranchWidget } from "../features/vcs/BranchWidget";
@@ -73,9 +74,28 @@ function Stripe({ side }: { side: "left" | "right" }) {
   const running = useStore((s) => s.builds.filter((b) => b.root === s.project?.root && b.state.state === "running").length);
   const changes = useStore((s) => s.git?.changes.length ?? 0);
   const hasMaven = useBuildProjects().projects.some((p) => p.tools.includes("Maven"));
-  const buttons = (onSide: Side) =>
-    TOOL_WINDOWS.filter((w) => sideOf(w.id) === onSide && (!w.needsRepo || isRepo) && (!w.needsMaven || hasMaven)).map((w) => {
-      const open = layout.open[onSide] === w.id;
+  const menu = useMenu();
+  const stripeMenu = (e: React.MouseEvent, id: ToolWindowId) => {
+    e.preventDefault();
+    const split = slotOf(id) === "split";
+    menu(e, [
+      { label: split ? t("Show in Main Area") : t("Show Split (Next to the Other)"), icon: "split-v", run: () => setSplit(id, !split) },
+      { separator: true },
+      { header: t("Move to") },
+      { label: t("Left"), icon: "chevron-left", run: () => moveToolWindow(id, "left"), disabled: sideOf(id) === "left" },
+      { label: t("Right"), icon: "chevron-right", run: () => moveToolWindow(id, "right"), disabled: sideOf(id) === "right" },
+      { label: t("Bottom"), icon: "chevron-down", run: () => moveToolWindow(id, "bottom"), disabled: sideOf(id) === "bottom" },
+    ]);
+  };
+  // IDEA: each side lists its main tool windows, then (after a divider) those of the split slot.
+  const buttons = (onSide: Side) => {
+    const list = TOOL_WINDOWS.filter((w) => sideOf(w.id) === onSide && (!w.needsRepo || isRepo) && (!w.needsMaven || hasMaven));
+    const main = list.filter((w) => slotOf(w.id) === "open");
+    const split = list.filter((w) => slotOf(w.id) === "split");
+    return [...main.map(button(onSide)), ...(split.length ? [<span key={`sep-${onSide}`} className="stripe-sep" />] : []), ...split.map(button(onSide))];
+  };
+  const button = (onSide: Side) => (w: (typeof TOOL_WINDOWS)[number]) => {
+      const open = layout[slotOf(w.id)][onSide] === w.id;
       const badge =
         w.id === "agents" && attention ? <span className="badge warn">{attention}</span>
         : (w.id === "run" || w.id === "services") && running ? <span className="badge">{running}</span>
@@ -87,12 +107,13 @@ function Stripe({ side }: { side: "left" | "right" }) {
           title={`${t(w.title)}${w.shortcut ? ` (${w.shortcut})` : ""}`}
           aria-pressed={open}
           onClick={() => toggleToolWindow(w.id)}
+          onContextMenu={(e) => stripeMenu(e, w.id)}
         >
           <Icon name={w.icon} size={20} />
           {badge}
         </button>
       );
-    });
+  };
   return (
     <nav className={`stripe ${side}`} aria-label={`${side} tool windows`}>
       {buttons(side)}
@@ -102,11 +123,22 @@ function Stripe({ side }: { side: "left" | "right" }) {
   );
 }
 
+function View({ id }: { id: ToolWindowId }) {
+  const W = byId[id].view;
+  return (
+    <Suspense fallback={<div className="empty" />}>
+      <W />
+    </Suspense>
+  );
+}
+
 function Area({ side }: { side: Side }) {
   const id = useStore((s) => s.layout.open[side]);
+  const second = useStore((s) => s.layout.split[side]);
+  const stacked = useStore((s) => !!s.layout.stacked[side]);
+  const size = useStore((s) => s.layout.size[side]);
   const maximized = useStore((s) => s.layout.maximized && s.active === side);
-  if (!id) return null;
-  const W = byId[id].view;
+  if (!id && !second) return null;
   return (
     <div
       className={`island area-${side}`}
@@ -114,9 +146,15 @@ function Area({ side }: { side: Side }) {
       onMouseDown={() => get().active !== side && set({ active: side })}
       onFocus={() => get().active !== side && set({ active: side })}
     >
-      <Suspense fallback={<div className="empty" />}>
-        <W />
-      </Suspense>
+      {id && second ? (
+        // Keyed by direction: the splitter remembers one size per side and direction.
+        <Split key={stacked ? "v" : "h"} dir={stacked ? "v" : "h"} initial={(side === "bottom") === stacked ? Math.round(size / 2) : side === "bottom" ? 500 : 300} min={120} storageKey={`tw-${side}-${stacked ? "v" : "h"}`}>
+          <View id={id} />
+          <View id={second} />
+        </Split>
+      ) : (
+        <View id={(id ?? second)!} />
+      )}
     </div>
   );
 }
@@ -212,7 +250,7 @@ function Balloons() {
   );
 }
 
-const SHORTCUTS: Record<string, ToolWindowId> = { "1": "project", "2": "agents", "0": "commit", "4": "run", "8": "services", "9": "git", "3": "find" };
+const SHORTCUTS: Record<string, ToolWindowId> = { "1": "project", "2": "agents", "0": "commit", "4": "run", "5": "debug", "8": "services", "9": "git", "3": "find" };
 
 function useKeymap() {
   const lastShift = useRef(0);
@@ -231,6 +269,13 @@ function useKeymap() {
       if (mod && e.key === ",") { e.preventDefault(); set({ settingsOpen: "appearance" }); return; }
       if (!project) {
         if (mod && e.key.toLowerCase() === "o") { e.preventDefault(); chooseProject(); }
+        return;
+      }
+      // Debugger (IDEA keys): F9 resume, F8 step over, F7 step into, ⇧F8 step out.
+      const dbg = debugStore.get().session;
+      if (dbg?.status === "suspended" && !mod && !e.altKey && ["F7", "F8", "F9"].includes(e.key)) {
+        e.preventDefault();
+        control(e.key === "F9" ? "continue" : e.key === "F7" ? "stepIn" : e.shiftKey ? "stepOut" : "next");
         return;
       }
       if (mod && !e.shiftKey && !e.altKey && SHORTCUTS[e.key]) { e.preventDefault(); toggleToolWindow(SHORTCUTS[e.key]); return; }
@@ -269,8 +314,9 @@ export function Workbench() {
     return () => window.removeEventListener("focus", focus);
   }, []);
 
-  const px = (side: Side) => (layout.open[side] ? `${layout.size[side]}px` : "0px");
-  const gap = (side: Side) => (layout.open[side] ? "var(--island-gap)" : "0px");
+  const shown = (side: Side) => !!(layout.open[side] || layout.split[side]);
+  const px = (side: Side) => (shown(side) ? `${layout.size[side]}px` : "0px");
+  const gap = (side: Side) => (shown(side) ? "var(--island-gap)" : "0px");
   const style = {
     "--tw-left": px("left"),
     "--tw-right": px("right"),
@@ -288,13 +334,13 @@ export function Workbench() {
           <Stripe side="left" />
           <div className="grid" style={style} data-maximized={layout.maximized || undefined}>
             <Area side="left" />
-            {layout.open.left && <GapHandle side="left" />}
+            {shown("left") && <GapHandle side="left" />}
             <div className="island area-editor" data-focus-scope onMouseDown={() => get().active !== "editor" && set({ active: "editor" })}>
               <EditorArea />
             </div>
-            {layout.open.right && <GapHandle side="right" />}
+            {shown("right") && <GapHandle side="right" />}
             <Area side="right" />
-            {layout.open.bottom && <GapHandle side="bottom" />}
+            {shown("bottom") && <GapHandle side="bottom" />}
             <Area side="bottom" />
           </div>
           <Stripe side="right" />

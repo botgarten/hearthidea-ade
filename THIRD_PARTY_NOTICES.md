@@ -22,3 +22,11 @@ Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Files are distributed 
 ## Fonts — SIL Open Font License 1.1
 - Inter (via @fontsource-variable/inter)
 - JetBrains Mono (via @fontsource-variable/jetbrains-mono)
+
+## Downloaded on demand (not bundled)
+These are fetched by HearthIDEA into `~/Library/Application Support/Hearth/language-servers`
+when you use the matching feature; they keep their own licenses.
+
+- Eclipse JDT Language Server (jdtls) — Eclipse Public License 2.0, https://github.com/eclipse-jdtls/eclipse.jdt.ls
+- Java Debug Server for Visual Studio Code (`com.microsoft.java.debug.plugin`, pinned version and checksum) —
+  Eclipse Public License 1.0, https://github.com/microsoft/java-debug

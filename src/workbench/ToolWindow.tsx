@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { IconButton, Tabs, useMenu, type IconName, type MenuItem } from "../ui";
-import { hideSide, moveToolWindow, sideOf } from "../lib/actions";
+import { hideToolWindow, moveToolWindow, setSplit, sideOf, slotOf, toggleStacked } from "../lib/actions";
 import { set, get, type ToolWindowId } from "../lib/store";
 import { t } from "../lib/i18n";
 
@@ -17,14 +17,25 @@ export function ToolWindow<T extends string>({ id, title, tabs, actions, childre
   children: ReactNode;
 }) {
   const menu = useMenu();
-  const options: MenuItem[] = [
+  // Built on click: the layout may have changed since this window last rendered.
+  const options = (): MenuItem[] => {
+  const side = sideOf(id);
+  const { open, split } = get().layout;
+  const splitShown = !!(open[side] && split[side]);
+  return [
     { header: t("Move to") },
     { label: t("Left"), icon: "chevron-left", run: () => moveToolWindow(id, "left"), disabled: sideOf(id) === "left" },
     { label: t("Right"), icon: "chevron-right", run: () => moveToolWindow(id, "right"), disabled: sideOf(id) === "right" },
     { label: t("Bottom"), icon: "chevron-down", run: () => moveToolWindow(id, "bottom"), disabled: sideOf(id) === "bottom" },
     { separator: true },
+    slotOf(id) === "split"
+      ? { label: t("Show in Main Area"), run: () => setSplit(id, false) }
+      : { label: t("Show Split (Next to the Other)"), run: () => setSplit(id, true) },
+    ...(splitShown ? [{ label: get().layout.stacked[side] ? t("Show Side by Side") : t("Show Stacked"), run: () => toggleStacked(side) }] : []),
+    { separator: true },
     { label: get().layout.maximized ? t("Restore Size") : t("Maximize Tool Window"), shortcut: "⇧⌘'", run: () => set((s) => ({ layout: { ...s.layout, maximized: !s.layout.maximized } })) },
   ];
+  };
   return (
     <section className="tw" data-focus-scope tabIndex={-1} aria-label={title}>
       <header className={`tw-header${tabs ? " tabbed" : ""}`}>
@@ -32,8 +43,8 @@ export function ToolWindow<T extends string>({ id, title, tabs, actions, childre
         {tabs && <Tabs items={tabs.items} value={tabs.value} onChange={tabs.onChange} onClose={tabs.onClose} />}
         <div className="tw-actions">
           {actions}
-          <IconButton icon="more" title={t("Options")} onClick={(e) => menu(e, options)} />
-          <IconButton icon="hide" title={t("Hide")} shortcut="⇧⎋" onClick={() => hideSide(sideOf(id))} />
+          <IconButton icon="more" title={t("Options")} onClick={(e) => menu(e, options())} />
+          <IconButton icon="hide" title={t("Hide")} shortcut="⇧⎋" onClick={() => hideToolWindow(id)} />
         </div>
       </header>
       <div className="tw-body">{children}</div>

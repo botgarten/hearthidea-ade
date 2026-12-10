@@ -29,8 +29,6 @@ function Line({ text }: { text: string }) {
 /** Build/service output: follows the end unless the user scrolled up (IDEA's console). */
 export function Console({ runId, wrap, follow, clearTick }: { runId: string; wrap: boolean; follow: boolean; clearTick: number }) {
   const [text, setText] = useState("");
-  const ref = useRef<HTMLPreElement>(null);
-  const stick = useRef(true);
   useEffect(() => {
     let alive = true;
     setText("");
@@ -42,6 +40,13 @@ export function Console({ runId, wrap, follow, clearTick }: { runId: string; wra
     };
   }, [runId]);
   useEffect(() => setText(""), [clearTick]);
+  return <LogText text={text} wrap={wrap} follow={follow} />;
+}
+
+/** Read-only log text that follows the end unless the user scrolled up. */
+export function LogText({ text, wrap, follow }: { text: string; wrap: boolean; follow: boolean }) {
+  const ref = useRef<HTMLPreElement>(null);
+  const stick = useRef(true);
   useLayoutEffect(() => {
     const el = ref.current;
     if (el && (stick.current || follow)) el.scrollTop = el.scrollHeight;

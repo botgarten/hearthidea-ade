@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { api } from "../../lib/ipc";
-import { get, set, useStore } from "../../lib/store";
+import { get, isShown, set, useStore } from "../../lib/store";
 import { attempt, onTerminalExit } from "../../lib/actions";
 import { ToolWindow } from "../../workbench/ToolWindow";
 import { Empty, IconButton } from "../../ui";
@@ -39,7 +39,7 @@ export default function TerminalView() {
   const t = useT();
   const terminals = useStore((s) => s.terminals);
   const active = useStore((s) => s.activeTerminal);
-  const open = useStore((s) => s.layout.open.bottom === "terminal" || s.layout.open.left === "terminal" || s.layout.open.right === "terminal");
+  const open = useStore((s) => isShown(s.layout, "terminal"));
   useEffect(() => {
     ensureTerminal();
     return onTerminalExit((id) => get().terminals.some((x) => x.id === id) && closeTerminal(id));

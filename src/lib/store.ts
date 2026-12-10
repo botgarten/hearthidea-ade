@@ -7,7 +7,7 @@ import type { BuildRunView, ProjectInfo, RunView, Snapshot, UsageResult, TextHit
 export type ToolWindowId =
   | "project" | "agents" | "commit" | "specs" | "hooks"
   | "chat" | "journal" | "architecture" | "notifications" | "ci"
-  | "run" | "services" | "git" | "terminal" | "find" | "tests" | "maven";
+  | "run" | "services" | "git" | "terminal" | "find" | "tests" | "maven" | "debug";
 export type Side = "left" | "right" | "bottom";
 
 export type EditorTab =
@@ -70,8 +70,17 @@ export interface Layout {
   size: Record<Side, number>;
   /** Which side a tool window sits on (users can move them). */
   sides: Partial<Record<ToolWindowId, Side>>;
+  /** Second tool window of a side, shown next to the first (IDEA's split tool windows). */
+  split: Record<Side, ToolWindowId | null>;
+  /** Tool windows that live in the split slot of their side. */
+  slots: Partial<Record<ToolWindowId, "split">>;
+  /** Sides whose split is stacked (one above the other) instead of side by side. */
+  stacked: Partial<Record<Side, boolean>>;
   maximized: boolean;
 }
+
+/** Whether a tool window is shown in either slot of its side. */
+export const isShown = (l: Layout, id: ToolWindowId) => Object.values(l.open).includes(id) || Object.values(l.split).includes(id);
 
 export interface State {
   project: ProjectInfo | null;
@@ -146,6 +155,9 @@ const defaultLayout: Layout = {
   open: { left: "project", right: "chat", bottom: null },
   size: { left: 300, right: 560, bottom: 300 },
   sides: {},
+  split: { left: null, right: null, bottom: null },
+  slots: {},
+  stacked: {},
   maximized: false,
 };
 

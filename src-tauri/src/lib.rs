@@ -34,13 +34,18 @@ pub fn run() {
             let lsp = hearth_lsp::Lsp::new(move |e| {
                 let _ = h3.emit("lsp", e);
             });
-            app.manage(AppState::new(agents.clone(), build, lsp, handle.clone()));
+            let h4 = handle.clone();
+            let debug = hearth_debug::Debugger::new(move |e| {
+                let _ = h4.emit("debug", e);
+            });
+            app.manage(AppState::new(agents.clone(), build, lsp, debug, handle.clone()));
             agents.restart_running();
             Ok(())
         })
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::Destroyed = event {
                 if let Some(s) = window.try_state::<AppState>() {
+                    s.debug.stop_all();
                     s.build.stop_all();
                     s.lsp.kill_all();
                     s.agents.save();

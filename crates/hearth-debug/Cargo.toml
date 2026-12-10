@@ -1,0 +1,14 @@
+[package]
+name = "hearth-debug"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Debug Adapter Protocol client (Java via java-debug in jdtls)"
+
+[dependencies]
+hearth-core.workspace = true
+hearth-lsp.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+parking_lot.workspace = true
+uuid.workspace = true

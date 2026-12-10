@@ -481,6 +481,45 @@ pub fn install(id: ServerId) -> HearthResult<()> {
     Ok(())
 }
 
+// ---------- java-debug (debug adapter bundle for jdtls) ----------
+
+/// Microsoft's java-debug plugin (EPL-1.0), loaded by jdtls as an OSGi bundle.
+const JAVA_DEBUG_VERSION: &str = "0.53.1";
+const JAVA_DEBUG_SHA1: &str = "dfc433d62cbb5bb71cfe87f1ee5363c549dccc92";
+
+/// The java-debug bundle, if installed (works with our jdtls and one from PATH).
+pub fn java_debug_jar() -> Option<PathBuf> {
+    let p = paths::support_dir()
+        .join("language-servers/java-debug")
+        .join(format!("com.microsoft.java.debug.plugin-{JAVA_DEBUG_VERSION}.jar"));
+    p.is_file().then_some(p)
+}
+
+/// Downloads java-debug from Maven Central and checks its pinned SHA-1. Blocking.
+pub fn install_java_debug() -> HearthResult<PathBuf> {
+    if let Some(p) = java_debug_jar() {
+        return Ok(p);
+    }
+    let dir = paths::support_dir().join("language-servers/java-debug");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir)?;
+    let name = format!("com.microsoft.java.debug.plugin-{JAVA_DEBUG_VERSION}.jar");
+    let tmp = dir.join(format!(".{name}.part"));
+    download(
+        &format!("https://repo1.maven.org/maven2/com/microsoft/java/com.microsoft.java.debug.plugin/{JAVA_DEBUG_VERSION}/{name}"),
+        &tmp,
+    )?;
+    let out = Command::new("/usr/bin/shasum").args(["-a", "1"]).arg(&tmp).output()?;
+    let sum = String::from_utf8_lossy(&out.stdout);
+    if sum.split_whitespace().next() != Some(JAVA_DEBUG_SHA1) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(HearthError::Io("The java-debug download doesn't match its checksum.".into()));
+    }
+    let jar = dir.join(name);
+    std::fs::rename(&tmp, &jar)?;
+    Ok(jar)
+}
+
 /// Removes HearthIDEA's own install of a server.
 pub fn uninstall(id: ServerId) -> HearthResult<()> {
     let dir = install_dir(id);

@@ -5,6 +5,8 @@ pub mod agents;
 pub mod app;
 pub mod build;
 pub mod ci;
+pub mod debug;
+pub mod docker;
 pub mod fs;
 pub mod git;
 pub mod lsp;
@@ -120,6 +122,17 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         build::build_clear,
         build::maven_projects,
         build::maven_run,
+        debug::debug_start,
+        debug::debug_request,
+        debug::debug_stop,
+        docker::docker_engines,
+        docker::docker_containers,
+        docker::docker_action,
+        docker::docker_logs,
+        docker::docker_images,
+        docker::docker_create,
+        docker::docker_start_engine,
+        docker::docker_create_lima,
         search::search_everywhere,
         search::search_text,
         search::find_usages,

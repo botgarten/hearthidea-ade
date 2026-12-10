@@ -22,6 +22,7 @@ pub async fn build_start(
     task_id: String,
     profile: Option<String>,
     port: Option<u16>,
+    debug: Option<bool>,
 ) -> HearthResult<String> {
     let d = root(&directory)?;
     let d2 = d.clone();
@@ -32,7 +33,12 @@ pub async fn build_start(
         .find(|t| t.id == task_id)
         .ok_or_else(|| HearthError::not_found("This task no longer exists. Refresh the list."))?;
     let runner = state.build.clone();
-    blocking(move || runner.start(&d, task, profile, port)).await?
+    // A free local port for the JVM's debug agent (Gradle picks its own: 5005).
+    let debug_port = match debug {
+        Some(true) => Some(std::net::TcpListener::bind("127.0.0.1:0")?.local_addr()?.port()),
+        _ => None,
+    };
+    blocking(move || runner.start(&d, task, profile, port, debug_port)).await?
 }
 
 #[tauri::command]
@@ -76,5 +82,5 @@ pub async fn maven_run(
         .await?
         .map_err(HearthError::invalid)?;
     let runner = state.build.clone();
-    blocking(move || runner.start(&d, task, None, None)).await?
+    blocking(move || runner.start(&d, task, None, None, None)).await?
 }

@@ -1,9 +1,10 @@
 import { useEffect } from "react";
 import { PopupHost } from "./ui";
 import { Workbench } from "./workbench/Workbench";
-import { get, set, useStore } from "./lib/store";
-import { initEvents, openProject, openAgentTab, openFile } from "./lib/actions";
+import { get, set, useStore, type Side, type ToolWindowId } from "./lib/store";
+import { initEvents, openProject, openAgentTab, openFile, setSplit } from "./lib/actions";
 import { api } from "./lib/ipc";
+import { initDebugEvents } from "./features/debug/debugState";
 import { applyTheme } from "./lib/themes";
 import { listenMenu, notifyUpdate } from "./lib/mainMenu";
 
@@ -47,8 +48,9 @@ export function App() {
   useEffect(() => {
     document.documentElement.dataset.os = navigator.platform.toLowerCase().includes("mac") ? "mac" : "other";
     const offEvents = initEvents();
+    const offDebug = initDebugEvents();
     const offMenu = listenMenu();
-    const off = () => { offEvents(); offMenu(); };
+    const off = () => { offEvents(); offDebug(); offMenu(); };
     const { recent, prefs } = get();
     const q = new URLSearchParams(location.search);
     const first = !started;
@@ -65,6 +67,7 @@ export function App() {
         const size = { ...get().layout.size } as Record<string, number>;
         for (const kv of (q.get("size") ?? "").split(",").filter(Boolean)) { const [side, px] = kv.split(":"); size[side] = Number(px); }
         set((s) => ({ layout: { ...s.layout, open: open as typeof s.layout.open, size: size as typeof s.layout.size } }));
+        for (const kv of (q.get("split") ?? "").split(",").filter(Boolean)) { const [side, id] = kv.split(":"); set((s) => ({ layout: { ...s.layout, sides: { ...s.layout.sides, [id]: side as Side } } })); setSplit(id as ToolWindowId, true); }
         if (q.get("file")) setTimeout(() => openFile(q.get("file")!), 200);
         if (q.get("agent")) setTimeout(() => { const r = get().runs.find((x) => x.id === q.get("agent")); if (r) openAgentTab(r); }, 300);
       });

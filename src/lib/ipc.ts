@@ -31,7 +31,12 @@ export async function call<T>(cmd: string, args?: Record<string, unknown>): Prom
 }
 
 export function on<T>(event: string, handler: (payload: T) => void): () => void {
-  if (!inTauri) return () => {};
+  if (!inTauri) {
+    if (!import.meta.env.DEV) return () => {};
+    let off = () => {};
+    import("./mock").then((m) => { if (m.mockEnabled) off = m.mockOn(event, handler as (p: unknown) => void); });
+    return () => off();
+  }
   let un: UnlistenFn | undefined;
   let stopped = false;
   listen<T>(event, (e) => handler(e.payload)).then((u) => (stopped ? u() : (un = u)));
@@ -42,6 +47,17 @@ export function on<T>(event: string, handler: (payload: T) => void): () => void 
 }
 
 // ---------- Types (mirror the Rust serde shapes) ----------
+
+// ---------- Containers (Services tool window) ----------
+
+export interface ContainerEngine { id: string; name: string; kind: "docker" | "lima"; running: boolean; detail: string; canStart: boolean }
+export interface ContainerEngines { engines: ContainerEngine[]; limaInstalled: boolean }
+export interface ContainerInfo {
+  id: string; name: string; image: string; state: string; status: string; ports: string;
+  hostPorts: number[]; created: string; command: string; compose?: string | null;
+}
+export interface ContainerSpec { image: string; name: string; ports: string[]; env: string[]; volumes: string[]; command: string[]; restart: boolean; start: boolean }
+export type ContainerAction = "start" | "stop" | "restart" | "remove";
 
 export type AgentKind = "claude" | "codex" | "copilot" | "opencode" | "gemini" | "shell";
 export type AgentStatus = "running" | "needsInput" | "blocked" | "done" | "idle" | "inactive";
@@ -197,6 +213,8 @@ export interface BuildTask {
   port?: number | null;
   healthPath?: string | null;
   acceptsProfile: boolean;
+  /** Can run with the Java debugger attached. */
+  debuggable?: boolean;
 }
 export interface MavenPlugin {
   groupId: string;
@@ -256,6 +274,7 @@ export interface BuildRunView {
   health?: number | null;
   note?: string | null;
   sandboxed: boolean;
+  debugPort?: number | null;
 }
 export type BuildEvent = { type: "runs"; runs: BuildRunView[] } | { type: "output"; id: string; text: string };
 
@@ -649,10 +668,22 @@ export const api = {
 
   buildScan: (directory: string) => call<BuildProject[]>("build_scan", d(directory)),
   buildRuns: () => call<BuildRunView[]>("build_runs"),
-  buildStart: (directory: string, taskId: string, profile?: string, port?: number) => call<string>("build_start", d(directory, { taskId, profile, port })),
+  buildStart: (directory: string, taskId: string, profile?: string, port?: number, debug?: boolean) => call<string>("build_start", d(directory, { taskId, profile, port, debug })),
+  debugStart: (directory: string, target: { run?: string; port?: number }, breakpoints: { path: string; breakpoints: { line: number; condition?: string }[] }[]) =>
+    call<string>("debug_start", d(directory, { ...target, breakpoints })),
+  debugRequest: <T = any>(session: string, command: string, args: Record<string, unknown> = {}) => call<T>("debug_request", { session, command, arguments: args }),
+  debugStop: (session: string) => call<void>("debug_stop", { session }),
   buildStop: (id: string) => call<void>("build_stop", { id }),
   buildOutput: (id: string) => call<string>("build_output", { id }),
   buildClear: (directory: string) => call<void>("build_clear", d(directory)),
+  dockerEngines: (fresh: boolean) => call<ContainerEngines>("docker_engines", { fresh }),
+  dockerContainers: (engine: string) => call<ContainerInfo[]>("docker_containers", { engine }),
+  dockerAction: (engine: string, id: string, action: ContainerAction) => call<void>("docker_action", { engine, id, action }),
+  dockerLogs: (engine: string, id: string, tail: number) => call<string>("docker_logs", { engine, id, tail }),
+  dockerImages: (engine: string) => call<string[]>("docker_images", { engine }),
+  dockerCreate: (engine: string, spec: ContainerSpec) => call<string>("docker_create", { engine, spec }),
+  dockerStartEngine: (engine: string) => call<void>("docker_start_engine", { engine }),
+  dockerCreateLima: (name: string) => call<void>("docker_create_lima", { name }),
   mavenProjects: (directory: string) => call<MavenProject[]>("maven_projects", d(directory)),
   mavenRun: (directory: string, project: string, goals: string, opts: { profiles: string[]; offline: boolean; skipTests: boolean }) =>
     call<string>("maven_run", d(directory, { project, goals, ...opts })),

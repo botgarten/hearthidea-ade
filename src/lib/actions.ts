@@ -2,7 +2,7 @@
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
 import { api, on, HearthError, type AgentKind, type BuildEvent, type HostEvent, type LaunchOptions, type RunView } from "./ipc";
-import { get, set, savedTabs, type Balloon, type EditorTab, type Side, type ToolWindowId } from "./store";
+import { get, set, savedTabs, isShown, type Balloon, type EditorTab, type Layout, type Side, type ToolWindowId } from "./store";
 import { t } from "./i18n";
 
 // ---------- Notifications ----------
@@ -47,43 +47,74 @@ export async function attempt<T>(f: () => Promise<T>, title?: string): Promise<T
 export const DEFAULT_SIDE: Record<ToolWindowId, Side> = {
   agents: "left", project: "left", commit: "left", specs: "left", hooks: "left",
   chat: "right", journal: "right", architecture: "right", notifications: "right", maven: "right",
-  run: "bottom", services: "bottom", git: "bottom", ci: "bottom", terminal: "bottom", find: "bottom", tests: "bottom",
+  run: "bottom", debug: "bottom", services: "bottom", git: "bottom", ci: "bottom", terminal: "bottom", find: "bottom", tests: "bottom",
 };
 
 export function sideOf(id: ToolWindowId): Side {
   return get().layout.sides[id] ?? DEFAULT_SIDE[id];
 }
 
+export const slotOf = (id: ToolWindowId): "open" | "split" => (get().layout.slots[id] === "split" ? "split" : "open");
+
+/** Puts `id` into a slot of a side (and out of wherever it was shown before). */
+function place(layout: Layout, id: ToolWindowId, side: Side, slot: "open" | "split"): Layout {
+  const open = { ...layout.open };
+  const split = { ...layout.split };
+  for (const k of Object.keys(open) as Side[]) {
+    if (open[k] === id) open[k] = null;
+    if (split[k] === id) split[k] = null;
+  }
+  (slot === "split" ? split : open)[side] = id;
+  const slots = { ...layout.slots };
+  if (slot === "split") slots[id] = "split";
+  else delete slots[id];
+  return { ...layout, open, split, slots, sides: { ...layout.sides, [id]: side } };
+}
+
 export function toggleToolWindow(id: ToolWindowId) {
   const side = sideOf(id);
+  const slot = slotOf(id);
   const { layout, active } = get();
-  const open = layout.open[side] === id;
+  const open = layout[slot][side] === id;
   // IDEA: clicking the active window's stripe button hides it; an open but inactive one gets focus.
-  if (open && active === side) {
-    set({ layout: { ...layout, open: { ...layout.open, [side]: null }, maximized: false }, active: "editor" });
-  } else {
-    set({ layout: { ...layout, open: { ...layout.open, [side]: id } }, active: side });
-  }
+  if (open && active === side) hideToolWindow(id);
+  else set({ layout: { ...layout, [slot]: { ...layout[slot], [side]: id } }, active: side });
 }
 
 export function showToolWindow(id: ToolWindowId) {
   const side = sideOf(id);
+  const slot = slotOf(id);
   const { layout } = get();
-  set({ layout: { ...layout, open: { ...layout.open, [side]: id } }, active: side });
+  set({ layout: { ...layout, [slot]: { ...layout[slot], [side]: id } }, active: side });
+}
+
+/** Hides one tool window; the side stays open while its other slot shows something. */
+export function hideToolWindow(id: ToolWindowId) {
+  const side = sideOf(id);
+  const { layout } = get();
+  const open = { ...layout.open, [side]: layout.open[side] === id ? null : layout.open[side] };
+  const split = { ...layout.split, [side]: layout.split[side] === id ? null : layout.split[side] };
+  const empty = !open[side] && !split[side];
+  set({ layout: { ...layout, open, split, maximized: empty ? false : layout.maximized }, ...(empty ? { active: "editor" as const } : {}) });
 }
 
 export function hideSide(side: Side) {
   const { layout } = get();
-  set({ layout: { ...layout, open: { ...layout.open, [side]: null }, maximized: false }, active: "editor" });
+  set({ layout: { ...layout, open: { ...layout.open, [side]: null }, split: { ...layout.split, [side]: null }, maximized: false }, active: "editor" });
 }
 
 export function moveToolWindow(id: ToolWindowId, side: Side) {
+  set({ layout: place(get().layout, id, side, slotOf(id)), active: side });
+}
+
+/** Moves a tool window into the split slot of its side (next to the other one) or back. */
+export function setSplit(id: ToolWindowId, split: boolean) {
+  set({ layout: place(get().layout, id, sideOf(id), split ? "split" : "open"), active: sideOf(id) });
+}
+
+export function toggleStacked(side: Side) {
   const { layout } = get();
-  const from = sideOf(id);
-  const open = { ...layout.open };
-  if (open[from] === id) open[from] = null;
-  open[side] = id;
-  set({ layout: { ...layout, sides: { ...layout.sides, [id]: side }, open }, active: side });
+  set({ layout: { ...layout, stacked: { ...layout.stacked, [side]: !layout.stacked[side] } } });
 }
 
 // ---------- Projects ----------
@@ -297,7 +328,7 @@ export function initEvents() {
           break;
         case "attention": {
           const { prefs, selectedRun, layout } = get();
-          const visible = selectedRun === e.id && Object.values(layout.open).includes("chat");
+          const visible = selectedRun === e.id && isShown(layout, "chat");
           const label = e.status === "done" ? t("Done") : e.status === "blocked" ? t("Blocked") : t("Needs input");
           if (!visible || !document.hasFocus()) {
             notify(e.status === "done" ? "success" : "warning", `${e.title}: ${label}`, e.detail ?? undefined, {

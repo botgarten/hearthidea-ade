@@ -52,6 +52,9 @@ pub struct BuildTask {
     pub port: Option<u16>,
     pub health_path: Option<String>,
     pub accepts_profile: bool,
+    /// Can run with a JVM debugger attached (Spring Boot, Maven/Gradle tests).
+    #[serde(default)]
+    pub debuggable: bool,
 }
 
 impl BuildTask {
@@ -67,6 +70,7 @@ impl BuildTask {
             port: None,
             health_path: None,
             accepts_profile: false,
+            debuggable: false,
         }
     }
     pub fn display(&self) -> String {
@@ -183,6 +187,9 @@ pub fn scan(root: &str) -> Vec<BuildProject> {
             };
             projects.push(BuildProject { path: dir, name, tools, tasks, profiles: vec![] });
         }
+    }
+    for t in projects.iter_mut().flat_map(|p| p.tasks.iter_mut()) {
+        t.debuggable = crate::runner::debug_task(t, 1).is_some();
     }
     projects.sort_by(|a, b| (!a.path.is_empty(), &a.path).cmp(&(!b.path.is_empty(), &b.path)));
     projects

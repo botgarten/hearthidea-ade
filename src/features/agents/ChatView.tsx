@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { set, useStore } from "../../lib/store";
+import { isShown, set, useStore } from "../../lib/store";
 import { ToolWindow } from "../../workbench/ToolWindow";
 import { Empty, IconButton, agentIcon } from "../../ui";
 import { AgentTab } from "./AgentTab";
@@ -18,7 +18,7 @@ export default function ChatView() {
   const runs = useStore((s) => s.runs.filter((r) => r.directory === s.project?.root && r.purpose === "session"));
   const selected = useStore((s) => s.selectedRun);
   const current = runs.find((r) => r.id === selected) ?? runs.find((r) => r.isRunning) ?? runs[0];
-  const open = useStore((s) => Object.values(s.layout.open).includes("chat"));
+  const open = useStore((s) => isShown(s.layout, "chat"));
   const runMenu = useRunMenu();
   // Keep visited sessions mounted so switching keeps the terminal state.
   const [mounted, setMounted] = useState<string[]>([]);

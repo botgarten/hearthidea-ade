@@ -4,6 +4,7 @@ import { useBuildProjects, runTask, stop, lastProfile, rememberProfile } from ".
 import type { BuildTask } from "../../lib/ipc";
 import { useT } from "../../lib/i18n";
 import { useState } from "react";
+import { debugTask } from "../debug/debugState";
 
 const TOOL_ICON = { Maven: "file-maven", Gradle: "file-gradle", Node: "file-npm", Go: "file-go", Make: "file-makefile", Custom: "build-task" } as const;
 
@@ -26,7 +27,7 @@ export function RunWidget() {
       x: r.left,
       y: r.bottom + 4,
       minWidth: 320,
-      content: (close) => <Chooser projects={projects} selected={selected} onPick={(task, profile) => { setSelId(task.id); rememberProfile(task.id, profile); close(); }} onRun={(task, profile) => { setSelId(task.id); close(); runTask(task, profile); }} onRefresh={refresh} />,
+      content: (close) => <Chooser projects={projects} selected={selected} onPick={(task, profile) => { setSelId(task.id); rememberProfile(task.id, profile); close(); }} onRun={(task, profile) => { setSelId(task.id); close(); runTask(task, profile); }} onDebug={(task) => { setSelId(task.id); close(); debugTask(task); }} onRefresh={refresh} />,
     });
   };
   if (!tasks.length) {
@@ -51,14 +52,17 @@ export function RunWidget() {
       ) : (
         <IconButton className="run" icon="run-play" title={`${t("Run")} '${selected?.title}'`} shortcut="⌃R" onClick={() => selected && runTask(selected)} />
       )}
+      {selected?.debuggable && (
+        <IconButton className="debug" icon="debug" title={`${t("Debug")} '${selected.title}'`} disabled={!!running} onClick={() => debugTask(selected)} />
+      )}
       <IconButton className={cx(anyRunning.length > 0 && "stop")} icon="stop" title={t("Stop")} shortcut="⌘F2" disabled={!anyRunning.length} onClick={() => (running ? stop(running) : anyRunning.forEach(stop))} />
     </div>
   );
 }
 
-function Chooser({ projects, selected, onPick, onRun, onRefresh }: {
+function Chooser({ projects, selected, onPick, onRun, onDebug, onRefresh }: {
   projects: ReturnType<typeof useBuildProjects>["projects"]; selected?: BuildTask;
-  onPick: (t: BuildTask, profile?: string) => void; onRun: (t: BuildTask, profile?: string) => void; onRefresh: () => void;
+  onPick: (t: BuildTask, profile?: string) => void; onRun: (t: BuildTask, profile?: string) => void; onDebug: (t: BuildTask) => void; onRefresh: () => void;
 }) {
   const t = useT();
   const [q, setQ] = useState("");
@@ -99,6 +103,7 @@ function Chooser({ projects, selected, onPick, onRun, onRefresh }: {
                     {task.port && <span className="subtle small">:{task.port}</span>}
                     <span className="grow" />
                     <IconButton icon="run-play" tone="success" size="small" title={t("Run")} onClick={(e) => { e.stopPropagation(); onRun(task); }} />
+                    {task.debuggable && <IconButton icon="debug" size="small" title={t("Debug")} onClick={(e) => { e.stopPropagation(); onDebug(task); }} />}
                   </div>
                 );
               })}

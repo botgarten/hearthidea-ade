@@ -18,6 +18,8 @@ import { intellijHighlight } from "./theme";
 import { lineMarks } from "./lineMarks";
 import { completion, lspSaved } from "./lsp";
 import { Empty, IconButton } from "../../ui";
+import { bindBreakpoints, breakpointExtension } from "../debug/breakpointGutter";
+import { loadBreakpoints } from "../debug/debugState";
 import { t } from "../../lib/i18n";
 import { findUsagesOf } from "../find/findActions";
 
@@ -170,11 +172,13 @@ export function CodeEditor({ tabId, path }: { tabId: string; path: string }) {
     const langConf = new Compartment();
     savedText.current = content.text;
     setPreviewText(content.text);
+    loadBreakpoints(root);
     const view = new EditorView({
       parent: host.current,
       state: EditorState.create({
         doc: content.text,
         extensions: [
+          breakpointExtension(path),
           viewConf.of(viewOptions(get().prefs)),
           vcsGutter,
           foldGutter(),
@@ -245,6 +249,7 @@ export function CodeEditor({ tabId, path }: { tabId: string; path: string }) {
       view.focus();
     };
     doReveal();
+    const offBreakpoints = bindBreakpoints(view, path);
     const offReveal = onReveal((p) => p === path && doReveal());
     const offFiles = onFiles(async (paths) => {
       if (!paths.includes(path)) return;
@@ -265,6 +270,7 @@ export function CodeEditor({ tabId, path }: { tabId: string; path: string }) {
       }
       offReveal();
       offFiles();
+      offBreakpoints();
       view.destroy();
       viewRef.current = null;
     };
