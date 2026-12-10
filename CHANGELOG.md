@@ -1,6 +1,6 @@
 # HearthIDEA ADE – Änderungen
 
-## Unveröffentlicht
+## 2.1.0 · 2026-12-10
 
 - **Code-Vervollständigung über Language Server** für Java (Eclipse JDT LS), JavaScript/TypeScript, Go (gopls), Rust (rust-analyzer) und YAML: Methoden, Felder und Typen wie in IntelliJ, mit Parametervorlagen (Tab springt zum nächsten Parameter), Javadoc/Doku im Popup und automatischen Imports. ⌃Leertaste erzwingt die Vorschläge. Server aus dem PATH werden genutzt; fehlende installiert HearthIDEA unter Einstellungen › Sprachen & Frameworks › Language Server per Knopfdruck in seinen eigenen Ordner (jdtls braucht Java 25+). YAML-Dateien bekommen Schemas aus dem SchemaStore (GitHub Actions, docker-compose, Kubernetes …).
 - **Architektur-Diagramme zoomen und verschieben:** Ziehen oder Scrollen verschiebt, ⌘-Scrollen oder Pinch zoomt zum Mauszeiger, Doppelklick passt ein; Zoom-Leiste mit Prozentanzeige, 100 % und Einpassen, Tasten + − 0 1 und Pfeile.
