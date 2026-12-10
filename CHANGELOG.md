@@ -1,6 +1,6 @@
 # HearthIDEA ADE – Änderungen
 
-## Unveröffentlicht
+## 2.2.2 · 2026-12-10
 
 - **Behoben: OpenCode startete nicht** („Refusing to grant … overlaps protected nono state root“). OpenCodes eigene XDG-Ordner gehen jetzt nur an OpenCode, nicht mehr an nono selbst, das dort sonst seinen Zustand ablegt.
 
