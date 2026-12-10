@@ -226,6 +226,16 @@ export interface MavenProject {
   modules: MavenProject[];
 }
 
+export interface UpdateInfo {
+  current: string;
+  latest?: string | null;
+  available: boolean;
+  download: string;
+  /** Installed via the Homebrew cask: update with `brew upgrade`. */
+  homebrew: boolean;
+}
+export const BREW_UPGRADE = "brew upgrade --cask hearthidea-ade";
+
 export interface BuildProject {
   path: string;
   name: string;
@@ -542,7 +552,7 @@ const d = (directory: string, rest: Record<string, unknown> = {}) => ({ director
 
 export const api = {
   appInfo: () => call<{ version: string; home: string; support: string; nono?: string | null; nonoVersion: string; agents: AgentInfo[] }>("app_info"),
-  checkUpdate: () => call<{ current: string; latest?: string | null; available: boolean; download: string }>("check_update"),
+  checkUpdate: () => call<UpdateInfo>("check_update"),
   sandboxSettings: () => call<SandboxSettings>("sandbox_settings"),
   saveSandboxSettings: (settings: SandboxSettings) => call<void>("save_sandbox_settings", { settings }),
   sandboxProfile: (purpose: { type: string; agent?: AgentKind }, directory?: string) => call<string>("sandbox_profile", { purpose, directory }),

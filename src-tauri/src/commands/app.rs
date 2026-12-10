@@ -34,6 +34,8 @@ pub struct UpdateInfo {
     latest: Option<String>,
     available: bool,
     download: String,
+    /// Installed with `brew install --cask botgarten/tap/hearthidea-ade`: update with brew.
+    homebrew: bool,
 }
 
 const FEED: &str = "https://github.com/botgarten/hearthidea-ade/releases/latest/download/latest-version.txt";
@@ -62,6 +64,7 @@ pub async fn check_update() -> HearthResult<UpdateInfo> {
         latest: valid.then_some(latest),
         current,
         download: "https://github.com/botgarten/hearthidea-ade/releases/latest".into(),
+        homebrew: ["/opt/homebrew/Caskroom/hearthidea-ade", "/usr/local/Caskroom/hearthidea-ade"].iter().any(|p| std::path::Path::new(p).is_dir()),
     })
 }
 

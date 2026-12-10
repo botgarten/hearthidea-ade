@@ -305,3 +305,6 @@ section h2 .lit { color: var(--flame); }
   .pin.proj { left: 4%; top: 8%; }
   .pin.chat2 { left: 40%; top: 30%; }
 }
+.alt-install { margin: 2.1rem 0 0; max-width: 36rem; font-size: .88rem; color: var(--ash-3); }
+.alt-install code { color: var(--core); font-size: .84rem; user-select: all; overflow-wrap: anywhere; }
+.close .alt-install { margin-left: auto; margin-right: auto; text-align: left; }

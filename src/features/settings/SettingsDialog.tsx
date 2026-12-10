@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { api, type AgentInfo, type SandboxSettings } from "../../lib/ipc";
+import { api, BREW_UPGRADE, type AgentInfo, type SandboxSettings, type UpdateInfo } from "../../lib/ipc";
+import { updateAction } from "../../lib/mainMenu";
 import { set, setPrefs, useStore, DEFAULT_PREFS } from "../../lib/store";
 import { THEMES, resolveTheme } from "../../lib/themes";
 import { attempt, notify } from "../../lib/actions";
@@ -324,7 +324,7 @@ function UpdatesPage() {
   const t = useT();
   const prefs = useStore((s) => s.prefs);
   const [info, setInfo] = useState<{ version: string; nonoVersion: string; nono?: string | null } | null>(null);
-  const [upd, setUpd] = useState<{ latest?: string | null; available: boolean; download: string } | null>(null);
+  const [upd, setUpd] = useState<UpdateInfo | null>(null);
   useEffect(() => { api.appInfo().then(setInfo).catch(() => {}); }, []);
   return (
     <Section title={t("Updates")}>
@@ -332,7 +332,7 @@ function UpdatesPage() {
         <Button onClick={() => attempt(() => api.checkUpdate()).then((u) => u && setUpd(u))}>{t("Check Now")}</Button>
       </Row>
       {upd && (upd.available ? (
-        <div className="banner rounded"><Icon name="info" /><span className="grow">{t("Version")} {upd.latest} {t("is available")}.</span><Button small variant="primary" onClick={() => openUrl(upd.download)}>{t("Download")}</Button></div>
+        <div className="banner rounded"><Icon name="info" /><span className="grow">{t("Version")} {upd.latest} {t("is available")}.{upd.homebrew && <> {t("Update with Homebrew:")} <code>{BREW_UPGRADE}</code></>}</span><Button small variant="primary" onClick={updateAction(upd).run}>{updateAction(upd).label}</Button></div>
       ) : <div className="subtle">{t("HearthIDEA is up to date.")}</div>)}
       <Row label={t("Check for updates on start")}><Toggle on={prefs.checkUpdates} onChange={(v) => setPrefs({ checkUpdates: v })} /></Row>
     </Section>

@@ -334,4 +334,8 @@ export const DE2: Record<string, string> = {
   "Command line": "Kommandozeile",
   "Working directory": "Arbeitsverzeichnis",
   "Runs in the build sandbox. Options that load other POMs or settings (-f, -s, -gs) aren't available.": "Läuft in der Build-Sandbox. Optionen, die andere POMs oder Settings laden (-f, -s, -gs), sind nicht verfügbar.",
+  // Homebrew updates
+  "Copy brew command": "brew-Befehl kopieren",
+  "Copied": "Kopiert",
+  "Update with Homebrew:": "Mit Homebrew aktualisieren:",
 };

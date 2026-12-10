@@ -2,12 +2,10 @@ import { useEffect } from "react";
 import { PopupHost } from "./ui";
 import { Workbench } from "./workbench/Workbench";
 import { get, set, useStore } from "./lib/store";
-import { initEvents, openProject, notify, openAgentTab, openFile } from "./lib/actions";
+import { initEvents, openProject, openAgentTab, openFile } from "./lib/actions";
 import { api } from "./lib/ipc";
-import { t } from "./lib/i18n";
 import { applyTheme } from "./lib/themes";
-import { listenMenu } from "./lib/mainMenu";
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { listenMenu, notifyUpdate } from "./lib/mainMenu";
 
 function useTheme() {
   const theme = useStore((s) => s.prefs.theme);
@@ -77,7 +75,7 @@ export function App() {
     api.agentSetJournal(prefs.journal).catch(() => {});
     if (first && prefs.checkUpdates) {
       api.checkUpdate()
-        .then((u) => u.available && notify("info", t("Update available"), `HearthIDEA ${u.latest}`, { label: t("Download"), run: () => openUrl(u.download) }))
+        .then((u) => u.available && notifyUpdate(u))
         .catch(() => {});
     }
     // No browser context menu except in text fields.

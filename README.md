@@ -11,6 +11,15 @@ Website: https://botgarten.github.io/hearthidea-ade/
 curl -fsSL https://github.com/botgarten/hearthidea-ade/releases/latest/download/install.sh | bash
 ```
 
+or with Homebrew ([botgarten/homebrew-tap](https://github.com/botgarten/homebrew-tap)):
+
+```bash
+brew install --cask botgarten/tap/hearthidea-ade   # update: brew upgrade --cask hearthidea-ade
+```
+
+The cask follows new releases automatically (hourly). Until releases are notarized it clears
+the quarantine flag after installing so that Gatekeeper lets the app start.
+
 The script downloads the latest release, checks its SHA-256 and installs
 "HearthIDEA ADE.app" into Applications. Run it again to update; the app also checks for updates
 on start. Releases are cut with `scripts/release.sh vX.Y.Z` (GitHub Actions builds and publishes them).

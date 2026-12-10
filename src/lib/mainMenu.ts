@@ -1,6 +1,6 @@
 // The app menu shared by the macOS menu bar ("menu" events from Rust) and the title bar's gear.
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { api, on } from "./ipc";
+import { api, on, BREW_UPGRADE, type UpdateInfo } from "./ipc";
 import { get, set, setPrefs } from "./store";
 import { attempt, chooseProject, closeProject, notify, showToolWindow, toggleToolWindow } from "./actions";
 import { t } from "./i18n";
@@ -11,10 +11,25 @@ export function openSettings(page = "appearance") {
   set({ settingsOpen: page });
 }
 
+/** How to get an available update: `brew upgrade` for the Homebrew cask, else the release page. */
+export function updateAction(u: UpdateInfo): { label: string; run: () => void } {
+  if (u.homebrew) {
+    return {
+      label: t("Copy brew command"),
+      run: () => void navigator.clipboard.writeText(BREW_UPGRADE).then(() => notify("success", t("Copied"), BREW_UPGRADE)),
+    };
+  }
+  return { label: t("Download"), run: () => void openUrl(u.download) };
+}
+
+export function notifyUpdate(u: UpdateInfo) {
+  notify("info", `${t("Version")} ${u.latest} ${t("is available")}`, u.homebrew ? `${t("Update with Homebrew:")} ${BREW_UPGRADE}` : undefined, updateAction(u));
+}
+
 export async function checkForUpdates() {
   const u = await attempt(() => api.checkUpdate());
   if (!u) return;
-  if (u.available) notify("info", `${t("Version")} ${u.latest} ${t("is available")}`, undefined, { label: t("Download"), run: () => void openUrl(u.download) });
+  if (u.available) notifyUpdate(u);
   else notify("success", t("HearthIDEA is up to date."));
 }
 
