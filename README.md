@@ -24,19 +24,22 @@ on start. Releases are cut with `scripts/release.sh vX.Y.Z` (GitHub Actions buil
 | `crates/hearth-agents` | PTY host for agent sessions and terminals, status detection, journal, hooks |
 | `crates/hearth-git` | git snapshot, diff, log, branches, stashes, operations |
 | `crates/hearth-ci` | GitLab / GitHub pipelines, pull/merge requests |
-| `crates/hearth-build` | build tool detection (Maven, Gradle, npm, Go, Make, `.hearth/tasks.json`), runner, health probes |
+| `crates/hearth-build` | build tool detection (Maven, Gradle, npm, Go, Make, `.hearth/tasks.json`), Maven project model and goals, runner, health probes |
+| `crates/hearth-plugins` | agent plugin marketplace: `marketplace.json` catalogs, hardened fetch, capability consent, mounts into the sandbox |
 | `crates/hearth-specs` | spec-driven development (requirements → design → tasks), analysis, prompts |
-| `crates/hearth-search` | file/symbol index, text search, find usages, Mermaid scan, test & coverage reports |
+| `crates/hearth-search` | file/symbol index, text search, find usages, Mermaid scan, test & coverage reports, test pyramid |
 | `src-tauri` | Tauri app, IPC commands, file watcher |
 | `src` | React frontend: `workbench/` (title bar, stripes, islands, status bar), `features/` (tool windows), `ui/` (components, icons) |
 
 ## Tool windows
 
 - **Left:** Project ⌘1, Agents ⌘2, Commit ⌘0, Specs, Agent Hooks
-- **Right:** Journal, Architecture, CI/CD, Notifications
-- **Bottom:** Run ⌘4, Services ⌘8, Git ⌘9 (Log, Branches, Stashes, PRs/MRs, Console), Terminal ⌥F12, Find ⌘3, Tests
+- **Right:** Agent Chat ⌘⇧C, Journal, Architecture, Maven, Notifications
+- **Bottom:** Run ⌘4, Services ⌘8, Git ⌘9 (Log, Branches, Stashes, PRs/MRs, Console), CI/CD, Terminal ⌥F12, Find ⌘3, Tests (pyramid, results, coverage)
 
-Search Everywhere: double ⇧. Settings: ⌘,. Every tool window can be moved to another side.
+Search Everywhere: double ⇧. Settings: ⌘, (Plugins: Settings › Plugins). Every tool window can be moved to another side.
+
+Test levels follow naming and folder conventions; override them per project in `.hearth/tests.json` (`levels`, `purposes`, `ignore` with globs).
 
 ## Development
 

@@ -4,6 +4,7 @@
 pub mod fuzzy;
 pub mod index;
 pub mod mermaid;
+pub mod pyramid;
 pub mod reports;
 pub mod symbols;
 pub mod usages;

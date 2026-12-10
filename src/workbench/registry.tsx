@@ -10,6 +10,8 @@ export interface ToolWindowDef {
   view: LazyExoticComponent<ComponentType>;
   /** Shown only with a project; some need a Git repository. */
   needsRepo?: boolean;
+  /** Shown only when the project has a pom.xml. */
+  needsMaven?: boolean;
 }
 
 const v = (f: () => Promise<{ default: ComponentType }>) => lazy(f);
@@ -24,6 +26,7 @@ export const TOOL_WINDOWS: ToolWindowDef[] = [
   { id: "chat", title: "Agent Chat", icon: "ai", shortcut: "⌘⇧C", view: v(() => import("../features/agents/ChatView")) },
   { id: "journal", title: "Journal", icon: "timeline", view: v(() => import("../features/journal/JournalView")) },
   { id: "architecture", title: "Architecture", icon: "hierarchy", view: v(() => import("../features/architecture/ArchitectureView")) },
+  { id: "maven", title: "Maven", icon: "maven", view: v(() => import("../features/maven/MavenView")), needsMaven: true },
   { id: "notifications", title: "Notifications", icon: "notifications", view: v(() => import("../features/notifications/NotificationsView")) },
   { id: "run", title: "Run", icon: "run", shortcut: "⌘4", view: v(() => import("../features/run/RunView")) },
   { id: "services", title: "Services", icon: "services", shortcut: "⌘8", view: v(() => import("../features/services/ServicesView")) },

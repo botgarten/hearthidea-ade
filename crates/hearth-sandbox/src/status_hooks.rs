@@ -53,3 +53,55 @@ pub fn install(kind: AgentKind, run_dir: &Path) -> std::io::Result<Vec<String>> 
         StatusSource::Terminal => Ok(vec![]),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn events(dir: &Path) -> Vec<serde_json::Value> {
+        std::fs::read_to_string(dir.join("events.jsonl")).unwrap().lines().map(|l| serde_json::from_str(l).unwrap()).collect()
+    }
+
+    #[test]
+    fn claude_hooks_append_one_line_per_event() {
+        let t = tempfile::tempdir().unwrap();
+        let args = install(AgentKind::Claude, t.path()).unwrap();
+        assert_eq!(args[0], "--settings");
+        let settings: serde_json::Value = serde_json::from_slice(&std::fs::read(&args[1]).unwrap()).unwrap();
+        for e in CLAUDE_EVENTS {
+            assert!(settings["hooks"][e][0]["hooks"][0]["command"].as_str().unwrap().contains("hook.sh"), "{e}");
+        }
+        // Hook input may be pretty-printed: it still lands on one line.
+        let mut child = std::process::Command::new("/bin/sh")
+            .arg(t.path().join("hook.sh"))
+            .stdin(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        use std::io::Write;
+        child.stdin.take().unwrap().write_all(b"{\n  \"hook_event_name\": \"Stop\"\n}\n").unwrap();
+        assert!(child.wait().unwrap().success());
+        assert_eq!(events(t.path())[0]["hook_event_name"], "Stop");
+    }
+
+    #[test]
+    fn codex_notify_appends_its_argument() {
+        let t = tempfile::tempdir().unwrap();
+        let args = install(AgentKind::Codex, t.path()).unwrap();
+        assert_eq!(args[0], "-c");
+        assert!(args[1].starts_with("notify=[\"/bin/sh\",") && args[1].contains("notify.sh"));
+        let ok = std::process::Command::new("/bin/sh")
+            .arg(t.path().join("notify.sh"))
+            .arg("{\"type\":\"agent-turn-complete\"}")
+            .status()
+            .unwrap();
+        assert!(ok.success());
+        assert_eq!(events(t.path())[0]["type"], "agent-turn-complete");
+    }
+
+    #[test]
+    fn terminal_agents_need_no_arguments() {
+        let t = tempfile::tempdir().unwrap();
+        assert!(install(AgentKind::Gemini, t.path()).unwrap().is_empty());
+        assert!(t.path().join("events.jsonl").is_file());
+    }
+}

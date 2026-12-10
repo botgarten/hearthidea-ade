@@ -136,3 +136,66 @@ pub fn text_search(root: &str, index: &[String], q: &TextQuery, limit: usize) ->
     }
     Ok(hits)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn project() -> (tempfile::TempDir, Vec<String>) {
+        let t = tempfile::tempdir().unwrap();
+        let files = [
+            ("src/Cart.java", "class Cart {\n    int total() { return items.size(); }\n    // TOTAL is cached\n}\n"),
+            ("src/cart.ts", "export const subtotal = 1;\nexport function total() {}\n"),
+            ("README.md", "The cart computes a total.\n"),
+            ("logo.png", "\u{0}\u{1}PNG total"),
+        ];
+        for (p, text) in files {
+            let full = t.path().join(p);
+            std::fs::create_dir_all(full.parent().unwrap()).unwrap();
+            std::fs::write(full, text).unwrap();
+        }
+        let mut index = index_files(t.path().to_str().unwrap(), 100);
+        index.sort();
+        (t, index)
+    }
+
+    fn search(t: &tempfile::TempDir, index: &[String], q: TextQuery) -> Vec<(String, usize, usize, usize)> {
+        text_search(t.path().to_str().unwrap(), index, &q, 100).unwrap().into_iter().map(|h| (h.path, h.line, h.column, h.length)).collect()
+    }
+
+    #[test]
+    fn index_lists_files_relative_and_sorted() {
+        let (_t, index) = project();
+        assert_eq!(index, vec!["README.md", "logo.png", "src/Cart.java", "src/cart.ts"]);
+    }
+
+    #[test]
+    fn finds_text_with_case_words_regex_and_masks() {
+        let (t, index) = project();
+        let q = |text: &str| TextQuery { text: text.into(), ..Default::default() };
+        // Case-insensitive by default; binary files are skipped; columns ignore indentation.
+        let hits = search(&t, &index, q("total"));
+        assert_eq!(hits.iter().filter(|h| h.0 == "src/Cart.java").count(), 2);
+        assert!(hits.iter().all(|h| h.0 != "logo.png"));
+        assert!(hits.contains(&("src/Cart.java".into(), 2, 4, 5)), "{hits:?}");
+        assert!(hits.iter().any(|h| h.0 == "src/cart.ts" && h.1 == 1), "subtotal contains total");
+
+        let cs = search(&t, &index, TextQuery { case_sensitive: true, ..q("TOTAL") });
+        assert_eq!(cs, vec![("src/Cart.java".to_string(), 3, 3, 5)]);
+
+        let words = search(&t, &index, TextQuery { whole_words: true, mask: Some("*.ts".into()), ..q("total") });
+        assert_eq!(words, vec![("src/cart.ts".to_string(), 2, 16, 5)]);
+
+        let re = search(&t, &index, TextQuery { regex: true, mask: Some("*.java, *.md".into()), ..q(r"tot\w+\(") });
+        assert_eq!(re, vec![("src/Cart.java".to_string(), 2, 4, 6)]);
+    }
+
+    #[test]
+    fn rejects_bad_regex_and_ignores_single_characters() {
+        let (t, index) = project();
+        let root = t.path().to_str().unwrap();
+        assert!(text_search(root, &index, &TextQuery { text: "(".into(), regex: true, ..Default::default() }, 10).is_err());
+        assert!(text_search(root, &index, &TextQuery { text: "t".into(), ..Default::default() }, 10).unwrap().is_empty());
+        assert_eq!(text_search(root, &index, &TextQuery { text: "total".into(), ..Default::default() }, 2).unwrap().len(), 2, "limit");
+    }
+}

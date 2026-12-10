@@ -51,3 +51,30 @@ pub fn build_clear(state: State<'_, AppState>, directory: String) -> HearthResul
     state.build.clear_finished(&d);
     Ok(())
 }
+
+/// Maven tool window: the reactor tree read from the POMs.
+#[tauri::command]
+pub async fn maven_projects(directory: String) -> HearthResult<Vec<hearth_build::maven::MavenProject>> {
+    let d = root(&directory)?;
+    blocking(move || hearth_build::maven::projects(&d)).await
+}
+
+/// Runs a checked goal line (lifecycle phase, plugin goal or "Execute Maven Goal") in a Maven project.
+#[tauri::command]
+pub async fn maven_run(
+    state: State<'_, AppState>,
+    directory: String,
+    project: String,
+    goals: String,
+    profiles: Vec<String>,
+    offline: bool,
+    skip_tests: bool,
+) -> HearthResult<String> {
+    let d = root(&directory)?;
+    let d2 = d.clone();
+    let task = blocking(move || hearth_build::maven::goal_task(&d2, &project, &goals, &profiles, offline, skip_tests))
+        .await?
+        .map_err(HearthError::invalid)?;
+    let runner = state.build.clone();
+    blocking(move || runner.start(&d, task, None, None)).await?
+}

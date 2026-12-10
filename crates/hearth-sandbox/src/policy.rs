@@ -63,6 +63,8 @@ pub struct SandboxContext {
     pub git_hosts: Vec<String>,
     pub extra_domains: Vec<String>,
     pub extra_ports: Vec<i64>,
+    /// Folders the process may read on top (agent plugins installed by Hearth).
+    pub extra_read: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -128,6 +130,7 @@ impl SandboxPolicy {
         }
         p.read_write.extend(agent_home.host_read_write.iter().cloned());
         p.read.extend(agent_home.link_targets());
+        p.read.extend(c.extra_read.iter().cloned());
         if spec.keychain && c.settings.agent_keychain {
             p.read_write.push(keychains.clone());
             p.bypass_protection.push(keychains.clone());
@@ -345,6 +348,7 @@ mod tests {
             git_hosts: vec!["gitlab.example.com".into()],
             extra_domains: vec![],
             extra_ports: vec![],
+            extra_read: vec![],
         }
     }
 
@@ -363,6 +367,17 @@ mod tests {
         let profile = p.profile();
         assert_eq!(profile["extends"], "default");
         assert_eq!(profile["network"]["network_profile"], "developer");
+    }
+
+    #[test]
+    fn plugin_folders_are_read_only() {
+        let mut c = ctx();
+        c.extra_read = vec!["/Users/u/Library/Application Support/Hearth/plugins/installed/m/p".into()];
+        c.extra_domains = vec!["mcp.example.com".into()];
+        let p = SandboxPolicy::make(SandboxPurpose::Agent(AgentKind::Claude), &c);
+        assert!(p.read.contains(&c.extra_read[0]));
+        assert!(!p.read_write.contains(&c.extra_read[0]));
+        assert!(p.domains.contains(&"mcp.example.com".to_string()));
     }
 
     #[test]

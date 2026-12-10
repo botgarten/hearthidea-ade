@@ -7,6 +7,7 @@ pub mod build;
 pub mod ci;
 pub mod fs;
 pub mod git;
+pub mod plugins;
 pub mod search;
 pub mod specs;
 
@@ -115,6 +116,8 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         build::build_stop,
         build::build_output,
         build::build_clear,
+        build::maven_projects,
+        build::maven_run,
         search::search_everywhere,
         search::search_text,
         search::find_usages,
@@ -130,5 +133,14 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         specs::spec_set_guided,
         specs::spec_prompt,
         specs::steering_list,
+        plugins::plugin_catalog,
+        plugins::plugin_marketplace_add,
+        plugins::plugin_marketplace_refresh,
+        plugins::plugin_marketplace_remove,
+        plugins::plugin_preview,
+        plugins::plugin_preview_discard,
+        plugins::plugin_install,
+        plugins::plugin_set_agents,
+        plugins::plugin_uninstall,
     ]
 }

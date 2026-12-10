@@ -152,6 +152,8 @@ pub fn generate(kind: AgentKind, root: &str, changes: &[FileChange]) -> HearthRe
         status_hooks: false,
         journal: false,
         dark_background: None,
+        plugin_dirs: vec![],
+        plugin_domains: vec![],
     })?;
     let out = run_with_stdin(&launch, stdin.as_deref(), Duration::from_secs(180));
     let _ = std::fs::remove_dir_all(hearth_core::paths::run_dir(&run_id));

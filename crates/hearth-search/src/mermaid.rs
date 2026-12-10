@@ -78,3 +78,33 @@ pub fn scan(root: &str, index: &[String]) -> Vec<MermaidDiagram> {
     out.sort_by(|a, b| (rank(&a.file), &a.file, a.index).cmp(&(rank(&b.file), &b.file, b.index)));
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn markdown_blocks_take_their_heading_and_line() {
+        let md = "# Overview\ntext\n## Checkout flow\n```mermaid\n%% comment\nsequenceDiagram\n  A->>B: pay\n```\n```js\nnot = 'mermaid'\n```\n```mermaid\nflowchart LR\n  a-->b\n```\n";
+        let d = blocks(md, "docs/arch.md");
+        assert_eq!(d.len(), 2);
+        assert_eq!((d[0].title.as_str(), d[0].line, d[0].kind.as_str()), ("Checkout flow", 4, "sequenceDiagram"));
+        assert_eq!((d[1].index, d[1].kind.as_str(), d[1].id.as_str()), (1, "flowchart", "docs/arch.md#1"));
+        assert!(blocks("```mermaid\ngraph TD\n", "x.md").is_empty(), "an unclosed block is not a diagram");
+    }
+
+    #[test]
+    fn scan_puts_architecture_docs_first() {
+        let t = tempfile::tempdir().unwrap();
+        for (p, text) in [("README.md", "```mermaid\ngraph TD\n```\n"), ("docs/flows.md", "```mermaid\ngraph TD\n```\n"), ("design/architecture.mmd", "classDiagram\n")] {
+            let full = t.path().join(p);
+            std::fs::create_dir_all(full.parent().unwrap()).unwrap();
+            std::fs::write(full, text).unwrap();
+        }
+        let index: Vec<String> = ["README.md", "docs/flows.md", "design/architecture.mmd"].map(String::from).to_vec();
+        let d = scan(t.path().to_str().unwrap(), &index);
+        let files: Vec<&str> = d.iter().map(|x| x.file.as_str()).collect();
+        assert_eq!(files, vec!["design/architecture.mmd", "docs/flows.md", "README.md"]);
+        assert_eq!((d[0].title.as_str(), d[0].kind.as_str()), ("architecture", "classDiagram"));
+    }
+}

@@ -7,6 +7,7 @@ license.workspace = true
 [dependencies]
 hearth-core.workspace = true
 hearth-sandbox.workspace = true
+hearth-plugins.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 regex.workspace = true

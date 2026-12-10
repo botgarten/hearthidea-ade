@@ -3,6 +3,7 @@ import { Icon, IconButton, cx, useMenu, type MenuItem } from "../ui";
 import { get, set, useStore, type Side, type ToolWindowId } from "../lib/store";
 import { chooseProject, closeProject, closeTab, dismiss, hideSide, openProject, showToolWindow, sideOf, toggleToolWindow, refreshGit, isMac } from "../lib/actions";
 import { TOOL_WINDOWS, byId } from "./registry";
+import { useBuildProjects } from "../features/run/buildState";
 import { useT } from "../lib/i18n";
 import { gearMenu } from "../lib/mainMenu";
 import { EditorArea } from "../features/editor/EditorArea";
@@ -71,8 +72,9 @@ function Stripe({ side }: { side: "left" | "right" }) {
   const attention = useStore((s) => s.runs.filter((r) => r.directory === s.project?.root && (r.status === "needsInput" || r.status === "blocked")).length);
   const running = useStore((s) => s.builds.filter((b) => b.root === s.project?.root && b.state.state === "running").length);
   const changes = useStore((s) => s.git?.changes.length ?? 0);
+  const hasMaven = useBuildProjects().projects.some((p) => p.tools.includes("Maven"));
   const buttons = (onSide: Side) =>
-    TOOL_WINDOWS.filter((w) => sideOf(w.id) === onSide && (!w.needsRepo || isRepo)).map((w) => {
+    TOOL_WINDOWS.filter((w) => sideOf(w.id) === onSide && (!w.needsRepo || isRepo) && (!w.needsMaven || hasMaven)).map((w) => {
       const open = layout.open[onSide] === w.id;
       const badge =
         w.id === "agents" && attention ? <span className="badge warn">{attention}</span>

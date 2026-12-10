@@ -1,5 +1,7 @@
-//! Test results and coverage from report files: JUnit XML, JaCoCo, Cobertura, LCOV, Go cover.
+//! Test results and coverage from report files: JUnit XML, JaCoCo, Cobertura, LCOV, Go cover;
+//! each test placed on its level of the test pyramid (`pyramid`).
 
+use crate::pyramid::{self, Level};
 use quick_xml::events::Event;
 use serde::Serialize;
 use std::collections::HashMap;
@@ -25,6 +27,7 @@ pub struct TestCase {
     pub outcome: Outcome,
     pub message: Option<String>,
     pub details: Option<String>,
+    pub level: Level,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -35,6 +38,7 @@ pub struct TestSuite {
     pub file: String,
     pub cases: Vec<TestCase>,
     pub failed: usize,
+    pub level: Level,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -52,6 +56,9 @@ pub struct TestReport {
     pub coverage: Vec<Coverage>,
     /// Newest report file (ms since 1970).
     pub newest: Option<u64>,
+    /// Test sources and their level.
+    pub files: Vec<pyramid::TestFile>,
+    pub pyramid: Option<pyramid::Pyramid>,
 }
 
 fn looks_like_junit(name: &str, rel: &str) -> bool {
@@ -65,7 +72,7 @@ pub fn scan(root: &str, index: &[String]) -> TestReport {
     let mut seen = 0;
     // Report folders are usually gitignored, so walk them directly too.
     let mut paths: Vec<String> = index.to_vec();
-    for dir in ["target", "build", "coverage", "test-results", "reports"] {
+    for dir in ["target", "build", "coverage", "test-results", "reports", "playwright-report", "cypress/results"] {
         let base = Path::new(root).join(dir);
         if base.is_dir() {
             for e in ignore::WalkBuilder::new(&base).standard_filters(false).max_depth(Some(6)).build().flatten() {
@@ -121,8 +128,42 @@ pub fn scan(root: &str, index: &[String]) -> TestReport {
             }
         }
     }
+    classify(root, index, &mut r);
     r.suites.sort_by(|a, b| ((a.failed == 0), &a.name).cmp(&((b.failed == 0), &b.name)));
     r
+}
+
+/// Levels for reported tests and the pyramid from sources and reports.
+fn classify(root: &str, index: &[String], r: &mut TestReport) {
+    let rules = pyramid::Rules::load(root);
+    let files = pyramid::inventory(root, index, &rules);
+    let c = pyramid::Classifier::new(&rules, &files);
+    for s in &mut r.suites {
+        let mut votes = [0usize; 4];
+        for case in &mut s.cases {
+            case.level = c.level(&s.file, &[&s.name, &case.class_name]);
+            votes[case.level as usize] += 1;
+        }
+        s.level = Level::ALL[(0..4).max_by_key(|i| (votes[*i], *i)).unwrap_or(0)];
+    }
+    let mut levels: Vec<pyramid::LevelStats> = Level::ALL.iter().map(|l| pyramid::LevelStats { level: *l, ..Default::default() }).collect();
+    for f in &files {
+        let s = &mut levels[f.level as usize];
+        s.files += 1;
+        s.tests += f.tests;
+    }
+    for case in r.suites.iter().flat_map(|s| &s.cases) {
+        let s = &mut levels[case.level as usize];
+        s.reported += 1;
+        s.time += case.time;
+        match case.outcome {
+            Outcome::Failed | Outcome::Error => s.failed += 1,
+            Outcome::Skipped => s.skipped += 1,
+            Outcome::Passed => {}
+        }
+    }
+    r.pyramid = Some(pyramid::summarize(levels, &files, std::path::Path::new(root).join(".hearth/tests.json").is_file()));
+    r.files = files;
 }
 
 fn attrs(e: &quick_xml::events::BytesStart) -> HashMap<String, String> {
@@ -146,7 +187,7 @@ pub fn parse_junit(text: &str, file: &str) -> Vec<TestSuite> {
     let fname = Path::new(file).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let finish_case = |stack: &mut Vec<TestSuite>, a: HashMap<String, String>, outcome: Outcome, message: Option<String>, body: &str| {
         if stack.is_empty() {
-            stack.push(TestSuite { id: format!("{file}#0"), name: fname.clone(), file: file.into(), cases: vec![], failed: 0 });
+            stack.push(TestSuite { id: format!("{file}#0"), name: fname.clone(), file: file.into(), cases: vec![], failed: 0, level: Level::Unit });
         }
         let s = stack.last_mut().unwrap();
         let details = matches!(outcome, Outcome::Failed | Outcome::Error).then(|| body.trim().to_string()).filter(|d| !d.is_empty());
@@ -162,6 +203,7 @@ pub fn parse_junit(text: &str, file: &str) -> Vec<TestSuite> {
             outcome,
             message,
             details,
+            level: Level::Unit,
         });
     };
     loop {
@@ -175,6 +217,7 @@ pub fn parse_junit(text: &str, file: &str) -> Vec<TestSuite> {
                     file: file.into(),
                     cases: vec![],
                     failed: 0,
+                    level: Level::Unit,
                 });
             }
             Ok(Event::Start(e)) if e.name().as_ref() == b"testcase" => {

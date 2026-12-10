@@ -26,7 +26,7 @@
   <header class="top">
     <a class="mark" href="./" aria-label="HearthIDEA ADE – home">
       <img src="assets/hearth-icon.webp" alt="" width="36" height="36">
-      HearthIDEA ADE <span class="version">v2.0 alpha</span>
+      HearthIDEA ADE <span class="version">v2.0</span>
     </a>
     <nav aria-label="Page sections">
       <a href="#new">What’s new</a>
@@ -56,7 +56,7 @@
         </div>
 
         <ul class="facts" aria-label="Key facts">
-          <li><b>v2.0</b> alpha</li>
+          <li>Version <b>2.0</b></li>
           <li>macOS <b>14+</b></li>
           <li><b>Apple Silicon</b></li>
           <li>License <b>MIT</b></li>
@@ -103,7 +103,10 @@
         <ul class="roster edges">
           <li><span class="who">Agent chat</span><span class="login">Its own tool window on the right (⌘⇧C), one tab per session, with status, time and sandbox badge.</span></li>
           <li><span class="who">Session switcher</span><span class="login">⌃⇥ jumps to any agent in any workspace; the title bar counts who is waiting.</span></li>
-          <li><span class="who">Tool windows</span><span class="login">Project, Commit, Git, Run, Services, CI/CD, Terminal, Find, Tests, Specs, Hooks – left, right or full-width at the bottom.</span></li>
+          <li><span class="who">Tool windows</span><span class="login">Project, Commit, Git, Run, Services, Maven, CI/CD, Terminal, Find, Tests, Specs, Hooks – left, right or full-width at the bottom.</span></li>
+          <li><span class="who">Plugins</span><span class="login">Claude Code plugins from any <code>marketplace.json</code>: slash commands, subagents, skills, hooks and MCP servers. You see every command a plugin runs before you trust it.</span></li>
+          <li><span class="who">Test pyramid</span><span class="login">Unit, component, integration and system tests counted from your sources, by scope and purpose – with a verdict on the shape and an agent to balance it.</span></li>
+          <li><span class="who">Maven</span><span class="login">IntelliJ’s Maven window: lifecycle, plugin goals, dependencies, profiles and “Execute Maven Goal”, run in the sandbox.</span></li>
           <li><span class="who">Settings</span><span class="login">An IntelliJ-style page tree with search; domains, ports and folders of the sandbox typed right into the list.</span></li>
           <li><span class="who">Themes</span><span class="login">Islands Light and Dark, Storm, Solarized Dark and Light.</span></li>
         </ul>
@@ -163,7 +166,7 @@
         <li style="--lift:.5" data-stone="~/Documents"><p>the rest of your home folder</p></li>
         <li style="--lift:1.4" data-stone="example.com"><p>every host you haven’t allowed</p></li>
       </ul>
-      <p class="side-note">Allow more domains, ports and folders in the settings. API keys pass through nono as a placeholder: the agent never sees the real value.</p>
+      <p class="side-note">Allow more domains, ports and folders in the settings. API keys pass through nono as a placeholder: the agent never sees the real value. Plugins stay inside the ring too: read-only, with only the hosts their MCP servers need.</p>
     </section>
 
     <section id="agents" aria-labelledby="agents-h">
@@ -208,7 +211,7 @@
     </section>
 
     <section aria-labelledby="status-h">
-      <h2 id="status-h">Honest status: v2.0 alpha.</h2>
+      <h2 id="status-h">Honest status: v2.0.</h2>
       <p class="section-lede">New foundation, same agents. This is what works today:</p>
       <div class="status">
         <div>
@@ -224,6 +227,9 @@
             <li>A separate settings folder per agent</li>
             <li>English and German</li>
             <li>Search Everywhere with double Shift</li>
+            <li>Plugin marketplace for Claude Code plugins</li>
+            <li>Test pyramid across unit, component, integration and system tests</li>
+            <li>Maven tool window with lifecycle, goals and profiles</li>
             <li>Themes: Islands Light/Dark, Storm, Solarized</li>
           </ul>
         </div>

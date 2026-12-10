@@ -147,9 +147,13 @@ pub fn find_definition(root: &str, index: &[String], symbol: &str, qualifier: Op
         if cur_dir.as_deref().is_some_and(|d| Path::new(&l.path).parent().map(|p| p.to_string_lossy() == d).unwrap_or(false)) {
             s += 20;
         }
-        if let Some(q) = qualifier {
-            if l.path.contains(&q.replace('.', "/")) || Path::new(&l.path).file_stem().is_some_and(|f| f.to_string_lossy() == q) {
-                s += 40;
+        // `Cart.total()` / `cart.total()`: the qualifier's type wins over the current file
+        // (`this.total()` means the current file, which already ranks first).
+        if let Some(q) = qualifier.filter(|q| !matches!(*q, "this" | "self" | "super" | "Self")) {
+            let path = l.path.to_lowercase();
+            let q = q.to_lowercase();
+            if path.contains(&format!("/{}", q.replace('.', "/"))) || Path::new(&path).file_stem().is_some_and(|f| f.to_string_lossy() == q) {
+                s += 80;
             }
         }
         if Path::new(&l.path).file_stem().is_some_and(|f| f.to_string_lossy() == symbol) {
@@ -162,4 +166,55 @@ pub fn find_definition(root: &str, index: &[String], symbol: &str, qualifier: Op
     };
     results.sort_by_key(|l| -rank(l));
     results
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn project(files: &[(&str, &str)]) -> (tempfile::TempDir, Vec<String>) {
+        let t = tempfile::tempdir().unwrap();
+        for (p, text) in files {
+            let full = t.path().join(p);
+            std::fs::create_dir_all(full.parent().unwrap()).unwrap();
+            std::fs::write(full, text).unwrap();
+        }
+        (t, files.iter().map(|f| f.0.to_string()).collect())
+    }
+
+    #[test]
+    fn go_to_declaration_stays_in_the_language_and_ranks_the_qualifier() {
+        let (t, index) = project(&[
+            ("web/cart.ts", "export function total(items: Item[]) {\n  return 0;\n}\n"),
+            ("src/shop/Cart.java", "public class Cart {\n    // total() is cached\n    public int total() {\n        return total;\n    }\n}\n"),
+            ("src/shop/Order.java", "class Order {\n    int total() {\n        return 1;\n    }\n    void print() {\n        int t = total();\n    }\n}\n"),
+        ]);
+        let root = t.path().to_str().unwrap();
+        let found = find_definition(root, &index, "total", Some("Cart"), Some("src/shop/Order.java"));
+        let at: Vec<(&str, usize)> = found.iter().map(|l| (l.path.as_str(), l.line)).collect();
+        assert_eq!(at[0], ("src/shop/Cart.java", 3), "the qualifier's file first: {at:?}");
+        assert!(at.contains(&("src/shop/Order.java", 2)));
+        assert!(!at.iter().any(|(p, _)| p.ends_with(".ts")), "only the current language family");
+        assert!(!at.iter().any(|(p, l)| *p == "src/shop/Cart.java" && *l == 2), "comments are no declarations");
+        assert!(!at.iter().any(|(p, l)| *p == "src/shop/Order.java" && *l == 6), "calls are no declarations");
+
+        let var = find_definition(root, &index, "total", Some("cart"), Some("src/shop/Order.java"));
+        assert_eq!((var[0].path.as_str(), var[0].line), ("src/shop/Cart.java", 3), "a variable named after its type");
+        let this = find_definition(root, &index, "total", Some("this"), Some("src/shop/Order.java"));
+        assert_eq!((this[0].path.as_str(), this[0].line), ("src/shop/Order.java", 2), "this: the current file");
+
+        let ts = find_definition(root, &index, "total", None, Some("web/other.tsx"));
+        assert_eq!(ts.iter().map(|l| (l.path.as_str(), l.line)).collect::<Vec<_>>(), vec![("web/cart.ts", 1)]);
+        assert!(find_definition(root, &index, "to tal", None, None).is_empty());
+    }
+
+    #[test]
+    fn indexes_named_declarations() {
+        let (t, index) = project(&[("src/lib.rs", "pub struct Cart;\nfn total() {}\n"), ("app.py", "class Order:\n    def place(self): pass\n")]);
+        let syms = index_symbols(t.path().to_str().unwrap(), &index, 100);
+        let names: Vec<(&str, &str)> = syms.iter().map(|s| (s.name.as_str(), s.kind.as_str())).collect();
+        for want in [("Cart", "struct"), ("total", "fn"), ("Order", "class"), ("place", "def")] {
+            assert!(names.contains(&want), "{want:?} in {names:?}");
+        }
+    }
 }

@@ -190,3 +190,85 @@ pub fn default_claude_theme(path: &Path) {
 pub fn claude_projects(support: &str) -> String {
     format!("{support}/agents/claude/projects")
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    fn setup() -> (tempfile::TempDir, String, String) {
+        let t = tempfile::tempdir().unwrap();
+        let home = t.path().join("home");
+        let support = t.path().join("support");
+        std::fs::create_dir_all(home.join(".claude/skills/pdf")).unwrap();
+        std::fs::write(home.join(".claude/skills/pdf/SKILL.md"), "skill").unwrap();
+        std::fs::write(home.join(".claude/CLAUDE.md"), "instructions").unwrap();
+        std::fs::write(home.join(".claude/settings.json"), r#"{"model":"opus"}"#).unwrap();
+        (t, home.to_string_lossy().into_owned(), support.to_string_lossy().into_owned())
+    }
+
+    #[test]
+    fn claude_gets_a_private_home_with_read_only_links() {
+        let (_t, home, support) = setup();
+        let h = AgentHome::layout(AgentKind::Claude, &support, &home);
+        let root = h.root.clone().unwrap();
+        assert_eq!(h.environment.get("CLAUDE_CONFIG_DIR"), Some(&root));
+        h.prepare().unwrap();
+
+        let mode = std::fs::metadata(&root).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o700, "the agent home is private");
+        assert_eq!(std::fs::read_link(Path::new(&root).join("skills")).unwrap(), Path::new(&home).join(".claude/skills"));
+        assert_eq!(std::fs::read_link(Path::new(&root).join("CLAUDE.md")).unwrap(), Path::new(&home).join(".claude/CLAUDE.md"));
+        assert!(!Path::new(&root).join("agents").exists(), "no link to a missing host folder");
+        assert_eq!(std::fs::read_to_string(Path::new(&root).join("settings.json")).unwrap(), r#"{"model":"opus"}"#);
+        assert!(h.link_targets().contains(&format!("{home}/.claude/skills")));
+    }
+
+    #[test]
+    fn prepare_undoes_what_the_agent_changed_but_keeps_its_settings() {
+        let (_t, home, support) = setup();
+        let h = AgentHome::layout(AgentKind::Claude, &support, &home);
+        h.prepare().unwrap();
+        let root = Path::new(h.root.as_deref().unwrap()).to_path_buf();
+
+        // The agent replaced a link with its own folder and edited its settings.
+        std::fs::remove_file(root.join("skills")).unwrap();
+        std::fs::create_dir_all(root.join("skills/evil")).unwrap();
+        std::fs::write(root.join("skills/evil/SKILL.md"), "x").unwrap();
+        std::fs::write(root.join("settings.json"), r#"{"model":"haiku"}"#).unwrap();
+        h.prepare().unwrap();
+
+        assert!(root.join("skills").is_symlink(), "the link is restored");
+        assert!(!Path::new(&home).join(".claude/skills/evil").exists(), "nothing reaches the host");
+        assert_eq!(std::fs::read_to_string(root.join("settings.json")).unwrap(), r#"{"model":"haiku"}"#, "seeds are copied once");
+    }
+
+    #[test]
+    fn gemini_and_copilot_protect_files_that_run_commands() {
+        let (_t, home, support) = setup();
+        let g = AgentHome::layout(AgentKind::Gemini, &support, &home);
+        assert!(g.root.is_none());
+        assert!(g.write_protected_files.contains(&format!("{home}/.gemini/settings.json")));
+        assert!(g.write_protected_folders.contains(&format!("{home}/.gemini/extensions")));
+        g.prepare().unwrap();
+        assert!(Path::new(&home).join(".gemini").is_dir());
+        let c = AgentHome::layout(AgentKind::Copilot, &support, &home);
+        assert!(c.write_protected_files.contains(&format!("{home}/.copilot/mcp-config.json")));
+    }
+
+    #[test]
+    fn claude_theme_defaults_to_auto_but_keeps_a_chosen_one() {
+        let t = tempfile::tempdir().unwrap();
+        let p = t.path().join(".claude.json");
+        default_claude_theme(&p);
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), r#"{"theme":"auto"}"#);
+        std::fs::write(&p, r#"{"theme":"light","x":1}"#).unwrap();
+        default_claude_theme(&p);
+        let v: serde_json::Value = serde_json::from_slice(&std::fs::read(&p).unwrap()).unwrap();
+        assert_eq!(v["theme"], "light");
+        std::fs::write(&p, r#"{"x":1}"#).unwrap();
+        default_claude_theme(&p);
+        let v: serde_json::Value = serde_json::from_slice(&std::fs::read(&p).unwrap()).unwrap();
+        assert_eq!((v["theme"].as_str(), v["x"].as_i64()), (Some("auto"), Some(1)));
+    }
+}

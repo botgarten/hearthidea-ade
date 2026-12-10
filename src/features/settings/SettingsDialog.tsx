@@ -7,10 +7,11 @@ import { THEMES, resolveTheme } from "../../lib/themes";
 import { attempt, notify } from "../../lib/actions";
 import { Button, Check, Dialog, Icon, IconButton, SearchField, Toggle, cx, agentIcon, type IconName } from "../../ui";
 import { useT } from "../../lib/i18n";
+import { PluginsPage } from "./PluginsPage";
 
 type Page =
   | "group:appearance" | "appearance" | "notifications" | "general" | "updates"
-  | "keymap"
+  | "keymap" | "plugins"
   | "group:editor" | "editor" | "font"
   | "group:tools" | "terminal" | "agents" | "sandbox" | "credentials";
 
@@ -31,6 +32,7 @@ const TREE: PageDef[] = [
     ],
   },
   { id: "keymap", label: "Keymap", keywords: ["shortcut", "keyboard", "key", "binding"] },
+  { id: "plugins", label: "Plugins", keywords: ["marketplace", "extension", "install", "mcp", "skills", "hooks", "commands", "claude"] },
   {
     id: "group:editor", label: "Editor",
     description: "Configure the code editor: saving, line numbers, wrapping, indentation and fonts.",
@@ -636,13 +638,14 @@ export function SettingsDialog({ initial }: { initial: string }) {
           <IconButton icon="chevron-left" title={t("Back")} disabled={history.at === 0} onClick={() => step(-1)} />
           <IconButton icon="chevron-right" title={t("Forward")} disabled={history.at >= history.list.length - 1} onClick={() => step(1)} />
         </div>
-        <div className="settings-content">
+        <div className={cx("settings-content", page === "plugins" && "flush")}>
           {page.startsWith("group:") && node && <GroupPage node={node} go={go} />}
           {page === "appearance" && <AppearancePage />}
           {page === "notifications" && <NotificationsPage />}
           {page === "general" && <GeneralPage />}
           {page === "updates" && <UpdatesPage />}
           {page === "keymap" && <KeymapPage />}
+          {page === "plugins" && <PluginsPage />}
           {page === "editor" && <EditorGeneralPage />}
           {page === "font" && <FontPage />}
           {page === "terminal" && <TerminalPage />}

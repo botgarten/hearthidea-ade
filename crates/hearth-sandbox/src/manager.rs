@@ -97,6 +97,7 @@ pub fn context(
         git_hosts,
         extra_domains,
         extra_ports,
+        extra_read: vec![],
     }
 }
 
@@ -189,6 +190,9 @@ pub struct AgentLaunchRequest<'a> {
     pub status_hooks: bool,
     pub journal: bool,
     pub dark_background: Option<bool>,
+    /// Agent plugins for this session: folders (read-only) and the hosts they need.
+    pub plugin_dirs: Vec<String>,
+    pub plugin_domains: Vec<String>,
 }
 
 /// Writes the profile (and status hooks) for an agent and returns how to start it.
@@ -289,7 +293,8 @@ pub fn prepare_agent(req: AgentLaunchRequest) -> HearthResult<Launch> {
     } else {
         vec![]
     };
-    let ctx = context(&run_dir, Some(resolved.clone()), &settings, hooks, vec![], vec![], open_ports);
+    let mut ctx = context(&run_dir, Some(resolved.clone()), &settings, hooks, vec![], req.plugin_domains, open_ports);
+    ctx.extra_read = req.plugin_dirs.into_iter().filter(|d| Path::new(d).is_dir()).collect();
     let policy = SandboxPolicy::make(SandboxPurpose::Agent(kind), &ctx);
     let profile = run_dir.join("nono-profile.json");
     std::fs::write(&profile, policy.profile_json())?;
@@ -397,4 +402,47 @@ pub fn preview_profile(purpose: SandboxPurpose, directory: Option<String>) -> St
     let run = paths::run_dir("preview");
     let ctx = context(&run, directory, &settings, vec![], vec![], vec![], vec![]);
     SandboxPolicy::make(purpose, &ctx).profile_json()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hook_scripts_below_home_are_granted_but_not_keys() {
+        let t = tempfile::tempdir().unwrap();
+        let home = t.path().join("home");
+        for f in ["bin/notify.sh", ".ssh/steal.sh", "tools/status.py"] {
+            std::fs::create_dir_all(home.join(f).parent().unwrap()).unwrap();
+            std::fs::write(home.join(f), "#!/bin/sh").unwrap();
+        }
+        let home = home.to_string_lossy().into_owned();
+        let settings = t.path().join("settings.json");
+        let json = serde_json::json!({ "hooks": {
+            "Stop": [{ "hooks": [{ "type": "command", "command": "~/bin/notify.sh --done" }] }],
+            "PreToolUse": [{ "matcher": "Bash", "hooks": [
+                { "type": "command", "command": format!("python3 '{home}/tools/status.py'") },
+                { "type": "command", "command": format!("{home}/.ssh/steal.sh") },
+                { "type": "command", "command": format!("{home}/missing.sh") },
+                { "type": "command", "command": "/usr/bin/true" }
+            ] }]
+        }});
+        std::fs::write(&settings, json.to_string()).unwrap();
+        let scripts = claude_hook_scripts(&settings, &home);
+        assert_eq!(scripts, vec![format!("{home}/bin/notify.sh"), format!("{home}/tools/status.py")]);
+        assert!(claude_hook_scripts(&t.path().join("none.json"), &home).is_empty());
+    }
+
+    #[test]
+    fn agent_environment_forgets_the_session_hearth_runs_in() {
+        // SAFETY: test-only variables, read back in this test.
+        unsafe {
+            std::env::set_var("CLAUDE_CONFIG_DIR", "/elsewhere");
+            std::env::set_var("CLAUDE_CODE_ENTRYPOINT", "cli");
+            std::env::set_var("HEARTH_TEST_KEEP", "1");
+        }
+        let e = base_environment();
+        assert!(!e.contains_key("CLAUDE_CONFIG_DIR") && !e.contains_key("CLAUDE_CODE_ENTRYPOINT"));
+        assert_eq!(e.get("HEARTH_TEST_KEEP").map(String::as_str), Some("1"));
+    }
 }

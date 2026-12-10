@@ -198,6 +198,34 @@ export interface BuildTask {
   healthPath?: string | null;
   acceptsProfile: boolean;
 }
+export interface MavenPlugin {
+  groupId: string;
+  artifactId: string;
+  version?: string | null;
+  prefix: string;
+  goals: string[];
+  implicit: boolean;
+}
+export interface MavenDependency {
+  groupId: string;
+  artifactId: string;
+  version?: string | null;
+  scope: string;
+  optional: boolean;
+}
+export interface MavenProject {
+  path: string;
+  name: string;
+  groupId: string;
+  artifactId: string;
+  version: string;
+  packaging: string;
+  plugins: MavenPlugin[];
+  dependencies: MavenDependency[];
+  profiles: string[];
+  modules: MavenProject[];
+}
+
 export interface BuildProject {
   path: string;
   name: string;
@@ -266,11 +294,30 @@ export interface TestCase {
   outcome: "passed" | "failed" | "error" | "skipped";
   message?: string | null;
   details?: string | null;
+  level: TestLevel;
+}
+export type TestLevel = "unit" | "component" | "integration" | "system";
+export type TestPurpose = "functional" | "performance" | "reliability" | "security" | "usability";
+export type TestKind = "smoke" | "acceptance" | "contract" | "snapshot" | "property";
+export interface TestFile { path: string; level: TestLevel; purpose: TestPurpose; kinds: TestKind[]; tests: number; reason: string }
+export interface LevelStats { level: TestLevel; files: number; tests: number; reported: number; failed: number; skipped: number; time: number }
+export type PyramidShape = "empty" | "pyramid" | "unitOnly" | "hourglass" | "trophy" | "iceCreamCone";
+export type PyramidHint =
+  | { code: "noUnit" | "noIntegration" | "noSystem" | "topHeavy" | "onlyFunctional" }
+  | { code: "notRun"; level: TestLevel }
+  | { code: "failing"; level: TestLevel; count: number };
+export interface TestPyramid {
+  levels: LevelStats[];
+  matrix: { level: TestLevel; purpose: TestPurpose; files: number; tests: number }[];
+  kinds: { kind: TestKind; files: number; tests: number }[];
+  shape: PyramidShape; hints: PyramidHint[]; configured: boolean;
 }
 export interface TestReport {
-  suites: { id: string; name: string; file: string; cases: TestCase[]; failed: number }[];
+  suites: { id: string; name: string; file: string; cases: TestCase[]; failed: number; level: TestLevel }[];
   coverage: { source: string; covered: number; total: number }[];
   newest?: number | null;
+  files?: TestFile[];
+  pyramid?: TestPyramid | null;
 }
 export interface MermaidDiagram {
   id: string;
@@ -456,6 +503,41 @@ export interface FileContent {
 
 // ---------- Commands ----------
 
+
+// ---------- Agent plugins (crates/hearth-plugins) ----------
+
+export type PluginSource =
+  | { kind: "relative"; path: string }
+  | { kind: "git"; url: string; path?: string; ref?: string; sha?: string }
+  | { kind: "unsupported"; description: string };
+export interface PluginHook { event: string; matcher?: string | null; command: string }
+export interface PluginServer { name: string; transport: string; target: string }
+export interface PluginCapabilities {
+  name?: string | null; version?: string | null; description?: string | null;
+  commands: string[]; agents: string[]; skills: string[]; outputStyles: string[];
+  hooks: PluginHook[]; mcpServers: PluginServer[]; lspServers: PluginServer[];
+  domains: string[]; hash: string; executes: boolean;
+}
+export interface PluginMarketplace {
+  name: string; source: string; description?: string | null; owner?: string | null;
+  pluginCount: number; refreshed?: number | null; error?: string | null; local: boolean;
+}
+export interface PluginEntry {
+  id: string; marketplace: string; name: string; displayName?: string | null; description: string;
+  version?: string | null; author?: string | null; category?: string | null; tags: string[]; homepage?: string | null;
+  source: PluginSource; supported: boolean; installed: boolean; installedVersion?: string | null; updateAvailable: boolean;
+}
+export interface InstalledPlugin {
+  id: string; name: string; marketplace: string; description: string; version?: string | null; commit?: string | null;
+  installedAt: number; agents: AgentKind[]; capabilities: PluginCapabilities; dir: string; updateAvailable: boolean; tampered: boolean;
+}
+export interface PluginCatalog { marketplaces: PluginMarketplace[]; plugins: PluginEntry[]; installed: InstalledPlugin[]; supportedAgents: AgentKind[] }
+export interface PluginPreview {
+  stagingId: string; id: string; name: string; marketplace: string; description: string; version?: string | null; commit?: string | null;
+  files: number; bytes: number; capabilities: PluginCapabilities; readme?: string | null;
+  previouslyApproved: boolean; installedVersion?: string | null; installedAgents: AgentKind[];
+}
+
 const d = (directory: string, rest: Record<string, unknown> = {}) => ({ directory, ...rest });
 
 export const api = {
@@ -551,6 +633,9 @@ export const api = {
   buildStop: (id: string) => call<void>("build_stop", { id }),
   buildOutput: (id: string) => call<string>("build_output", { id }),
   buildClear: (directory: string) => call<void>("build_clear", d(directory)),
+  mavenProjects: (directory: string) => call<MavenProject[]>("maven_projects", d(directory)),
+  mavenRun: (directory: string, project: string, goals: string, opts: { profiles: string[]; offline: boolean; skipTests: boolean }) =>
+    call<string>("maven_run", d(directory, { project, goals, ...opts })),
 
   searchEverywhere: (directory: string, query: string, scope: "all" | "files" | "symbols") => call<SearchItem[]>("search_everywhere", d(directory, { query, scope })),
   searchText: (directory: string, query: { text: string; caseSensitive: boolean; wholeWords: boolean; regex: boolean; mask?: string }) =>
@@ -559,6 +644,16 @@ export const api = {
     call<UsageResult>("find_usages", d(directory, { query, overrides })),
   findDefinition: (directory: string, symbol: string, qualifier?: string, current?: string) => call<SymbolLocation[]>("find_definition", d(directory, { symbol, qualifier, current })),
   testReport: (directory: string) => call<TestReport>("test_report", d(directory)),
+
+  plugins: (fetchMissing = true) => call<PluginCatalog>("plugin_catalog", { fetchMissing }),
+  pluginMarketplaceAdd: (source: string) => call<PluginCatalog>("plugin_marketplace_add", { source }),
+  pluginMarketplaceRefresh: (name?: string) => call<PluginCatalog>("plugin_marketplace_refresh", { name: name ?? null }),
+  pluginMarketplaceRemove: (name: string) => call<PluginCatalog>("plugin_marketplace_remove", { name }),
+  pluginPreview: (marketplace: string, name: string) => call<PluginPreview>("plugin_preview", { marketplace, name }),
+  pluginPreviewDiscard: (stagingId: string) => call<void>("plugin_preview_discard", { stagingId }),
+  pluginInstall: (stagingId: string, agents: AgentKind[]) => call<PluginCatalog>("plugin_install", { stagingId, agents }),
+  pluginSetAgents: (id: string, agents: AgentKind[]) => call<PluginCatalog>("plugin_set_agents", { id, agents }),
+  pluginUninstall: (id: string) => call<PluginCatalog>("plugin_uninstall", { id }),
   mermaid: (directory: string) => call<MermaidDiagram[]>("mermaid_scan", d(directory)),
 
   specs: (directory: string) => call<SpecView[]>("specs_list", d(directory)),

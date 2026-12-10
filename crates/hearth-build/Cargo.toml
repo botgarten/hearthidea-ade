@@ -13,6 +13,7 @@ regex.workspace = true
 once_cell.workspace = true
 parking_lot.workspace = true
 uuid.workspace = true
+quick-xml.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

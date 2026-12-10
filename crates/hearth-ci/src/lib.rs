@@ -187,3 +187,18 @@ pub fn strip_ansi(s: &str) -> String {
         once_cell::sync::Lazy::new(|| regex::Regex::new(r"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*\x07").unwrap());
     RE.replace_all(s, "").into_owned()
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn job_logs_lose_colours_and_titles() {
+        let log = "\x1b[32;1mRunning\x1b[0m tests\x1b]0;job title\x07 \x1b[?25ldone\x1b[K";
+        assert_eq!(super::strip_ansi(log), "Running tests done");
+    }
+
+    #[test]
+    fn diff_counts_ignore_file_headers() {
+        let diff = "--- a/x.rs\n+++ b/x.rs\n@@ -1,3 +1,3 @@\n-old\n+new\n+more\n context\n";
+        assert_eq!(super::model::CRFile::counts(diff), (2, 1));
+    }
+}

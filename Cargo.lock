@@ -1530,6 +1530,7 @@ version = "2.0.0-alpha.2"
 dependencies = [
  "base64 0.22.1",
  "hearth-core",
+ "hearth-plugins",
  "hearth-sandbox",
  "hex",
  "notify",
@@ -1552,6 +1553,7 @@ dependencies = [
  "hearth-sandbox",
  "once_cell",
  "parking_lot",
+ "quick-xml 0.37.5",
  "regex",
  "serde",
  "serde_json",
@@ -1611,6 +1613,7 @@ dependencies = [
  "hearth-ci",
  "hearth-core",
  "hearth-git",
+ "hearth-plugins",
  "hearth-sandbox",
  "hearth-search",
  "hearth-specs",
@@ -1625,6 +1628,23 @@ dependencies = [
  "tauri-plugin-notification",
  "tauri-plugin-opener",
  "tokio",
+]
+
+[[package]]
+name = "hearth-plugins"
+version = "2.0.0-alpha.2"
+dependencies = [
+ "hearth-core",
+ "hearth-sandbox",
+ "hex",
+ "once_cell",
+ "parking_lot",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "uuid",
 ]
 
 [[package]]

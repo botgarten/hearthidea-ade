@@ -7,7 +7,7 @@ import type { BuildRunView, ProjectInfo, RunView, Snapshot, UsageResult, TextHit
 export type ToolWindowId =
   | "project" | "agents" | "commit" | "specs" | "hooks"
   | "chat" | "journal" | "architecture" | "notifications" | "ci"
-  | "run" | "services" | "git" | "terminal" | "find" | "tests";
+  | "run" | "services" | "git" | "terminal" | "find" | "tests" | "maven";
 export type Side = "left" | "right" | "bottom";
 
 export type EditorTab =

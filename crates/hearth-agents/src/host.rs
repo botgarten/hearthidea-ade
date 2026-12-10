@@ -505,14 +505,21 @@ impl AgentHost {
             };
             (r.kind, r.directory.clone(), r.purpose, args, journal, dark, r.launch_count > 0)
         };
+        // Enabled agent plugins: loaded through the command line, read-only in the sandbox.
+        let plugins = if purpose == Purpose::Session { hearth_plugins::mounts(kind) } else { vec![] };
+        let mut args = args;
+        let mut front = hearth_plugins::arguments(kind, &plugins);
+        front.append(&mut args);
         let launch = hearth_sandbox::manager::prepare_agent(AgentLaunchRequest {
             kind,
             run_id: id,
             directory: &directory,
-            arguments: args,
+            arguments: front,
             status_hooks: purpose == Purpose::Session,
             journal,
             dark_background: Some(dark),
+            plugin_dirs: plugins.iter().map(|m| m.dir.clone()).collect(),
+            plugin_domains: plugins.iter().flat_map(|m| m.domains.iter().cloned()).collect(),
         });
         let launch = match launch {
             Ok(l) => l,
@@ -1194,6 +1201,8 @@ impl AgentHost {
                 status_hooks: false,
                 journal: false,
                 dark_background: Some(self.inner.lock().dark),
+                plugin_dirs: vec![],
+                plugin_domains: vec![],
             })?
         };
         let (pty, reader, child) = spawn_pty(&launch.executable, &launch.arguments, &launch.environment, &launch.directory)?;

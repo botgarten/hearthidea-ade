@@ -1,5 +1,16 @@
 # HearthIDEA ADE – Änderungen
 
+## Unveröffentlicht
+
+Erstes offizielles Release von HearthIDEA ADE 2.0.
+
+- **Plugin-Marketplace** (Einstellungen › Plugins): Claude-Code-Plugins aus jeder `marketplace.json` – Git-Repository, GitHub `owner/repo` oder lokaler Ordner; der offizielle Anthropic-Marketplace ist vorbelegt. Vor der Installation zeigt HearthIDEA alles, was ein Plugin mitbringt: Slash-Commands, Subagents, Skills, Hooks, MCP- und LSP-Server samt ihrer Befehle und Hosts. Plugins liegen in HearthIDEAs eigenem Speicher (nie in `~/.claude`), laufen nur lesend in der Sandbox des Agenten und werden nach einer Änderung ihrer Dateien erst nach erneuter Freigabe wieder geladen. Vorerst für Claude Code.
+- **Testpyramide im Tests-Toolfenster:** Unit-, Komponenten-, Integrations- und Systemtests werden aus den Quellen gezählt (Namen, Ordner, Playwright/Cypress, Imports) und als Pyramide mit Rollen-Achse dargestellt. Dazu eine Matrix Ebene × Zweck (Korrektheit, Performance, Zuverlässigkeit, Security, Usability), Testarten (Smoke, Akzeptanz, Contract, Snapshot, Property-based), ein Urteil über die Form (Pyramide, Sanduhr, Eistüte, Trophy …) mit konkreten Hinweisen und „Agent die Pyramide ausbalancieren lassen“. Eigene Konventionen in `.hearth/tests.json`; Testergebnisse lassen sich nach Ebene filtern.
+- **Maven-Toolfenster** (rechts) wie in IntelliJ: Profile, Lifecycle, Plugins mit ihren Goals, Run-Konfigurationen, Abhängigkeiten und Module; Offline- und „Tests überspringen“-Modus sowie „Maven-Goal ausführen…“ mit Verlauf. Goals laufen in der Build-Sandbox.
+- **Neues App-Icon**, das sich klar von Hearth IDE abhebt – auch auf der Website.
+- **Go to Declaration:** `cart.total()` springt zur Klasse `Cart`, auch wenn die Variable kleingeschrieben ist; `this.`/`self.` bleiben in der aktuellen Datei.
+- Mehr Tests für Sandbox, Suche und CI.
+
 ## 2.0.0-alpha.2 · 2026-12-10
 
 - **Vorschau-Tabs wie in IntelliJ:** Ein Einzelklick auf eine Datei im Projekt-Baum öffnet sie in einem Vorschau-Tab (kursiv), der beim nächsten Klick auf eine andere Datei wiederverwendet wird. Ein Doppelklick auf die Datei oder den Tab – oder eine Änderung in der Datei – heftet den Tab fest an.

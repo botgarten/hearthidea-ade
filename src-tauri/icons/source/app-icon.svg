@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- HearthIDEA ADE app icon. Rendered by scripts/make-icon.sh. -->
+  <defs>
+    <linearGradient id="bg" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#1d1f3f"/>
+      <stop offset="0.55" stop-color="#11122a"/>
+      <stop offset="1" stop-color="#090a17"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ff7a3d" stop-opacity="0.55"/>
+      <stop offset="0.45" stop-color="#ff4f7a" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#7c5cff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="core" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffc46b"/>
+      <stop offset="0.45" stop-color="#ff6a3d"/>
+      <stop offset="1" stop-color="#e0356f"/>
+    </linearGradient>
+    <linearGradient id="pillar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f4f2ff"/>
+      <stop offset="1" stop-color="#a9a6d9"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.03"/>
+    </linearGradient>
+    <filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="18"/></filter>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#000" flood-opacity="0.35"/>
+    </filter>
+    <clipPath id="tile"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+  </defs>
+
+  <!-- Tile (macOS grid: 824 px squircle-ish, 100 px margin) -->
+  <g filter="url(#shadow)">
+    <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+  </g>
+  <g clip-path="url(#tile)">
+    <circle cx="512" cy="512" r="380" fill="url(#glow)"/>
+    <!-- Orbit: the agents around the hearth -->
+    <ellipse cx="512" cy="512" rx="300" ry="300" fill="none" stroke="#8f88ff" stroke-opacity="0.22" stroke-width="6" stroke-dasharray="2 26" stroke-linecap="round"/>
+  </g>
+  <rect x="101.5" y="101.5" width="821" height="821" rx="183.5" fill="none" stroke="url(#rim)" stroke-width="3"/>
+
+  <!-- H: two pillars, the crossbar is the ember core -->
+  <rect x="292" y="270" width="108" height="484" rx="54" fill="url(#pillar)"/>
+  <rect x="624" y="270" width="108" height="484" rx="54" fill="url(#pillar)"/>
+  <g transform="translate(512 512) rotate(45)">
+    <rect x="-118" y="-118" width="236" height="236" rx="58" fill="url(#core)" filter="url(#blur)" opacity="0.85"/>
+    <rect x="-100" y="-100" width="200" height="200" rx="52" fill="url(#core)"/>
+    <rect x="-46" y="-46" width="92" height="92" rx="26" fill="#fff4e0" opacity="0.92"/>
+  </g>
+
+  <!-- Agents on the orbit (surface ring keeps them apart from the glow) -->
+  <circle cx="512" cy="212" r="27" fill="#9a8cff" stroke="#11122a" stroke-width="9"/>
+  <circle cx="772" cy="662" r="22" fill="#5ad1c4" stroke="#0d0e21" stroke-width="8"/>
+  <circle cx="252" cy="362" r="17" fill="#ffb35c" stroke="#15163a" stroke-width="7"/>
+</svg>

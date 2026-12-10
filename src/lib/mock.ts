@@ -27,6 +27,76 @@ const agents = ["claude:Claude Code", "codex:Codex", "copilot:GitHub Copilot", "
   return { kind, displayName, executable: kind, installHint: `npm i -g ${kind}`, loginHint: "", canLogin: true, statusSource: "", modelChoices: i === 0 ? ["opus", "sonnet", "haiku"] : [], effortChoices: i === 0 ? ["low", "medium", "high"] : [], installed: i !== 2, path: `/opt/homebrew/bin/${kind}` };
 });
 
+
+// Test pyramid demo: sources and reports of a shop with a web front end.
+const tf = (path: string, level: string, tests: number, purpose = "functional", kinds: string[] = [], reason = "default") => ({ path, level, purpose, kinds, tests, reason });
+const testFiles = [
+  tf("src/test/java/shop/CartTest.java", "unit", 14), tf("src/test/java/shop/VoucherTest.java", "unit", 22, "functional", ["property"]),
+  tf("src/test/java/shop/PriceCalculatorTest.java", "unit", 31), tf("src/test/java/shop/CheckoutServiceTest.java", "unit", 18),
+  tf("web/src/cart/cart.test.ts", "unit", 12, "functional", ["snapshot"]), tf("web/src/format.test.ts", "unit", 9),
+  tf("web/src/cart/CartView.test.tsx", "component", 11, "functional", [], "@testing-library/react"),
+  tf("src/test/java/shop/CartControllerTest.java", "component", 7, "functional", [], "@WebMvcTest"),
+  tf("src/test/java/shop/CheckoutApiIT.java", "integration", 6, "functional", [], "integration naming"),
+  tf("src/test/java/shop/OrderPactTest.java", "integration", 3, "functional", ["contract"]),
+  tf("src/jmh/java/shop/PriceBenchmark.java", "unit", 2, "performance"),
+  tf("web/e2e/checkout.spec.ts", "system", 5, "functional", ["smoke"], "Playwright test folder"),
+  tf("web/e2e/a11y.spec.ts", "system", 3, "usability", [], "Playwright test folder"),
+  tf("load/k6/checkout.js", "system", 1, "performance"),
+];
+const lv = (level: string, files: number, tests: number, reported: number, failed: number, time: number) => ({ level, files, tests, reported, failed, skipped: 0, time });
+const matrix = ["unit", "component", "integration", "system"].flatMap((level) => ["functional", "performance", "reliability", "security", "usability"].map((purpose) => {
+  const fs = testFiles.filter((f) => f.level === level && f.purpose === purpose);
+  return { level, purpose, files: fs.length, tests: fs.reduce((a, f) => a + f.tests, 0) };
+}));
+const tcase = (suite: string, name: string, level: string, outcome = "passed", time = 0.012) => ({ id: `${suite}#${name}`, suite, className: suite, name, time, outcome, level, message: outcome === "failed" ? "expected 90.00 but was 100.00" : null, details: null });
+const testReport = {
+  suites: [
+    { id: "s1", name: "shop.VoucherTest", file: "target/surefire-reports/TEST-shop.VoucherTest.xml", failed: 1, level: "unit", cases: [tcase("shop.VoucherTest", "appliesPercentage", "unit", "failed"), tcase("shop.VoucherTest", "rejectsExpired", "unit")] },
+    { id: "s2", name: "shop.CartTest", file: "target/surefire-reports/TEST-shop.CartTest.xml", failed: 0, level: "unit", cases: [tcase("shop.CartTest", "addsItem", "unit"), tcase("shop.CartTest", "removesItem", "unit")] },
+    { id: "s3", name: "shop.CartControllerTest", file: "target/surefire-reports/TEST-shop.CartControllerTest.xml", failed: 0, level: "component", cases: [tcase("shop.CartControllerTest", "returnsCart", "component", "passed", 0.4)] },
+    { id: "s4", name: "shop.CheckoutApiIT", file: "target/failsafe-reports/TEST-shop.CheckoutApiIT.xml", failed: 0, level: "integration", cases: [tcase("shop.CheckoutApiIT", "placesOrder", "integration", "passed", 3.2)] },
+  ],
+  coverage: [{ source: "target/site/jacoco/jacoco.xml", covered: 812, total: 1040 }],
+  files: testFiles,
+  pyramid: {
+    levels: [lv("unit", 7, 108, 4, 1, 0.05), lv("component", 2, 18, 1, 0, 0.4), lv("integration", 2, 9, 1, 0, 3.2), lv("system", 3, 9, 0, 0, 0)],
+    matrix,
+    kinds: [{ kind: "smoke", files: 1, tests: 5 }, { kind: "acceptance", files: 0, tests: 0 }, { kind: "contract", files: 1, tests: 3 }, { kind: "snapshot", files: 1, tests: 12 }, { kind: "property", files: 1, tests: 22 }],
+    shape: "pyramid",
+    hints: [{ code: "failing", level: "unit", count: 1 }, { code: "notRun", level: "system" }],
+    configured: false,
+  },
+};
+
+// Agent plugin marketplace demo.
+const caps = (o: any = {}) => ({ name: null, version: null, description: null, commands: [], agents: [], skills: [], outputStyles: [], hooks: [], mcpServers: [], lspServers: [], domains: [], hash: "h", executes: false, ...o });
+const entry = (name: string, description: string, o: any = {}) => ({ id: `${name}@claude-plugins-official`, marketplace: "claude-plugins-official", name, displayName: null, description, version: null, author: "Anthropic", category: "development", tags: [], homepage: "https://github.com/anthropics/claude-plugins-official", source: { kind: "relative", path: `./plugins/${name}` }, supported: true, installed: false, installedVersion: null, updateAvailable: false, ...o });
+const pluginCatalog = {
+  marketplaces: [
+    { name: "claude-plugins-official", source: "anthropics/claude-plugins-official", description: "Directory of popular Claude Code extensions", owner: "Anthropic", pluginCount: 316, refreshed: now - 3_600_000, error: null, local: false },
+    { name: "team-tools", source: "~/work/team-plugins", description: "Our internal plugins", owner: "Platform team", pluginCount: 4, refreshed: now - 600_000, error: null, local: true },
+  ],
+  plugins: [
+    entry("agent-sdk-dev", "Development kit for working with the Claude Agent SDK", { installed: true, installedVersion: "1.0.0" }),
+    entry("code-review", "Automated code review for pull requests using multiple specialized agents", { category: "productivity", updateAvailable: true, installed: true, installedVersion: "0.9.0", version: "1.0.0" }),
+    entry("security-guidance", "Security reminder hook that warns about potential security issues when editing files", { category: "security" }),
+    entry("playwright", "Browser automation and end-to-end testing MCP server by Microsoft", { category: "testing", author: "Microsoft", source: { kind: "git", url: "https://github.com/microsoft/playwright-mcp.git", sha: "4f1c2d9e0a" } }),
+    entry("aikido", "Aikido Security scanning for Claude Code — SAST, secrets, and IaC vulnerability detection powered by the Aikido MCP server.", { category: "security", author: "Aikido" }),
+    entry("npm-only", "Published as an npm package", { supported: false, source: { kind: "unsupported", description: "source type “npm”" } }),
+  ],
+  installed: [
+    { id: "agent-sdk-dev@claude-plugins-official", name: "agent-sdk-dev", marketplace: "claude-plugins-official", description: "Development kit for working with the Claude Agent SDK", version: "1.0.0", commit: "a1b2c3d4e5f6", installedAt: now - 86_400_000, agents: ["claude"], capabilities: caps({ commands: ["new-sdk-app"], agents: ["agent-sdk-verifier-py", "agent-sdk-verifier-ts"] }), dir: "~/Library/Application Support/Hearth/plugins/installed/claude-plugins-official/agent-sdk-dev", updateAvailable: false, tampered: false },
+    { id: "code-review@claude-plugins-official", name: "code-review", marketplace: "claude-plugins-official", description: "Automated code review", version: "0.9.0", commit: null, installedAt: now - 5 * 86_400_000, agents: ["claude"], capabilities: caps({ commands: ["code-review"] }), dir: "…/code-review", updateAvailable: true, tampered: false },
+  ],
+  supportedAgents: ["claude"],
+};
+const pluginPreview = (a: any) => ({
+  stagingId: "0".repeat(32), id: `${a.name}@${a.marketplace}`, name: a.name, marketplace: a.marketplace, description: "Security reminder hook", version: "1.2.0", commit: "9f8e7d6c5b4a", files: 6, bytes: 14_200,
+  capabilities: caps({ commands: ["security-check"], skills: ["owasp-top-10"], executes: true, hooks: [{ event: "PreToolUse", matcher: "Edit|Write", command: "python3 ${CLAUDE_PLUGIN_ROOT}/hooks/security_reminder.py" }], mcpServers: [{ name: "advisories", transport: "http", target: "https://mcp.example.com/advisories" }], domains: ["mcp.example.com"] }),
+  readme: "# Security Guidance\n\nWarns about **injection**, unsafe deserialisation and secrets before Claude edits a file.\n\n```bash\n/security-check src/\n```",
+  previouslyApproved: false, installedVersion: null, installedAgents: [],
+});
+
 const handlers: Record<string, (a: any) => any> = {
   app_info: () => ({ version: "2.0.0-alpha.1", home: "", support: "", nono: "/opt/homebrew/bin/nono", nonoVersion: "0.9", agents }),
   check_update: () => ({ current: "2.0.0", available: false, download: "" }),
@@ -110,6 +180,23 @@ const handlers: Record<string, (a: any) => any> = {
   git_diff: () => "@@ -1,3 +1,4 @@\n package shop;\n+import java.util.*;\n public class X {}\n",
   git_head_content: () => "",
   build_scan: () => [{ path: "", name: "shop", tools: ["Maven"], tasks: [task("spring-boot:run", "service", 8080), task("test"), task("package")], profiles: ["dev", "prod"] }],
+  maven_projects: () => {
+    const plug = (prefix: string, goals: string[], implicit = true, groupId = "org.apache.maven.plugins", artifactId = `maven-${prefix}-plugin`, version?: string) => ({ groupId, artifactId, version, prefix, goals, implicit });
+    const base = [plug("clean", ["clean"]), plug("compiler", ["compile", "testCompile"]), plug("deploy", ["deploy", "deploy-file"]), plug("install", ["install", "install-file"]), plug("jar", ["jar", "test-jar"]), plug("resources", ["copy-resources", "resources", "testResources"]), plug("site", ["deploy", "site"]), plug("surefire", ["test"], false, undefined, undefined, "3.2.5")];
+    const dep = (groupId: string, artifactId: string, version: string | null, scope = "compile") => ({ groupId, artifactId, version, scope, optional: false });
+    const module = (name: string, deps: ReturnType<typeof dep>[], extra: ReturnType<typeof plug>[] = []) => ({ path: name, name: `shop-${name}`, groupId: "com.demo", artifactId: `shop-${name}`, version: "1.4.0-SNAPSHOT", packaging: "jar", plugins: [...base, ...extra].sort((a, b) => a.prefix.localeCompare(b.prefix)), dependencies: deps, profiles: [], modules: [] });
+    return [{
+      path: "", name: "Demo Shop", groupId: "com.demo", artifactId: "shop", version: "1.4.0-SNAPSHOT", packaging: "pom",
+      plugins: [plug("clean", ["clean"]), plug("deploy", ["deploy"]), plug("install", ["install"]), plug("site", ["site"])],
+      dependencies: [], profiles: ["dev", "prod"],
+      modules: [
+        module("api", [dep("org.springframework.boot", "spring-boot-starter-web", "3.3.1"), dep("com.demo", "shop-core", "1.4.0-SNAPSHOT"), dep("org.junit.jupiter", "junit-jupiter", null, "test")],
+          [plug("spring-boot", ["build-image", "repackage", "run", "start", "stop"], false, "org.springframework.boot", "spring-boot-maven-plugin", "3.3.1")]),
+        module("core", [dep("jakarta.validation", "jakarta.validation-api", "3.1.0"), dep("org.assertj", "assertj-core", "3.26.0", "test")]),
+      ],
+    }];
+  },
+  maven_run: () => "b1",
   build_runs: () => [
     { id: "b1", root: SHOP, task: task("spring-boot:run", "service", 8080), command: "mvn spring-boot:run", state: { state: "running" }, started: now - 120_000, port: 8080, health: 200, sandboxed: true },
     { id: "b2", root: SHOP, task: task("test"), command: "mvn test", state: { state: "failed", detail: "exit 1" }, started: now - 600_000, finished: now - 540_000, sandboxed: true },
@@ -133,7 +220,16 @@ const handlers: Record<string, (a: any) => any> = {
   hooks_load: () => ({ hooks: [], problems: [], hashes: {} }),
   hook_activity: () => [],
   hook_templates: () => [],
-  test_report: () => ({ suites: [], coverage: [] }),
+  test_report: () => testReport,
+  plugin_catalog: () => pluginCatalog,
+  plugin_marketplace_refresh: () => pluginCatalog,
+  plugin_marketplace_add: () => pluginCatalog,
+  plugin_marketplace_remove: () => pluginCatalog,
+  plugin_preview: (a) => pluginPreview(a),
+  plugin_preview_discard: () => null,
+  plugin_install: () => pluginCatalog,
+  plugin_set_agents: () => pluginCatalog,
+  plugin_uninstall: () => pluginCatalog,
   mermaid_scan: () => [],
   search_everywhere: () => [],
   search_text: () => [],
