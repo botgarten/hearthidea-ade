@@ -1,6 +1,6 @@
 # HearthIDEA ADE – Änderungen
 
-## Unveröffentlicht
+## 2.3.1 · 2026-12-10
 
 - **Commit-Fenster:** Lange Dateinamen erzeugen kein seitliches Scrollen mehr; Zeilen passen in die Fensterbreite, gekürzt wird zuerst die Statistik, dann der Ordner, zuletzt der Name (voller Pfad im Tooltip).
 - **Überall suchen (Doppel-⇧):** Der aktive Suchmodus ist deutlich markiert – auch beim Wechseln mit Tab –, und das Suchfeld nennt ihn („Dateien suchen“, „Aktionen suchen“ …).
