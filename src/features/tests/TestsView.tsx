@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
-import { api, type LevelStats, type PyramidHint, type PyramidShape, type TestCase, type TestKind, type TestLevel, type TestPurpose, type TestPyramid, type TestReport } from "../../lib/ipc";
-import { useStore } from "../../lib/store";
-import { attempt, onFiles, openFile, sendToAgent } from "../../lib/actions";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { api, type BuildRunView, type BuildTask, type LevelStats, type PyramidHint, type PyramidShape, type TestCase, type TestKind, type TestLevel, type TestPurpose, type TestPyramid, type TestReport } from "../../lib/ipc";
+import { set, useStore } from "../../lib/store";
+import { attempt, notify, onFiles, openFile, sendToAgent, showToolWindow } from "../../lib/actions";
+import { lastProfile, useBuildProjects } from "../run/buildState";
 import { ToolWindow } from "../../workbench/ToolWindow";
-import { Empty, Icon, IconButton, Split, cx, type IconName } from "../../ui";
+import { Empty, Icon, IconButton, Split, cx, useMenu, type IconName } from "../../ui";
 import { useT } from "../../lib/i18n";
 
 const ICON = { passed: "test-passed", failed: "test-failed", error: "test-error", skipped: "test-ignored" } as const;
@@ -231,6 +232,16 @@ function PyramidPane({ report, root }: { report: TestReport; root: string }) {
   );
 }
 
+/** A test task: Maven/Gradle/Go/npm/make tasks named "test". */
+const isTestTask = (task: BuildTask) => task.kind === "task" && /:test$/.test(task.id);
+/** A build run that runs tests (a test task, or a Maven goal line with `test`/`verify`). */
+const isTestRun = (r: BuildRunView) => isTestTask(r.task) || (r.task.tool === "Maven" && r.task.argv.some((a) => a === "test" || a === "verify"));
+/** Maven module of a Surefire report (`module/target/surefire-reports/TEST-….xml` → `module`). */
+function surefireModule(file: string): string | null {
+  const m = /^(?:(.*)\/)?target\/surefire-reports\//.exec(file);
+  return m ? (m[1] ?? "") : null;
+}
+
 /** Tests tool window: test pyramid (unit, integration, end-to-end), JUnit-style reports and coverage. */
 export default function TestsView() {
   const t = useT();
@@ -259,8 +270,58 @@ export default function TestsView() {
     if (m) openFile(m[1].includes("/") ? m[1] : `${c.className.replace(/\./g, "/").replace(/\/[^/]+$/, "")}/${m[1]}`, Number(m[2]));
   };
   const failing = cases.filter((c) => c.outcome === "failed" || c.outcome === "error");
+
+  // ---------- Running tests (in the build sandbox, console in Run) ----------
+  const menu = useMenu();
+  const { projects } = useBuildProjects();
+  const testTasks = useMemo(() => projects.flatMap((p) => p.tasks.filter(isTestTask).map((task) => ({ task, project: p }))), [projects]);
+  const running = useStore((s) => s.builds.filter((b) => b.root === root && b.state.state === "running" && isTestRun(b)));
+  const wasRunning = useRef(false);
+  useEffect(() => {
+    // Reports can land after the file watcher's batch; reload once the run ends.
+    if (wasRunning.current && !running.length) load();
+    wasRunning.current = running.length > 0;
+  }, [running.length]);
+  const started = (id: string | undefined | null) => {
+    if (!id) return;
+    set({ activeBuild: id });
+    setTab("results");
+  };
+  const startTask = async (task: BuildTask) => started(await attempt(() => api.buildStart(root, task.id, lastProfile(task.id)), t("Can't start the tests")));
+  const runTests = (e: React.MouseEvent) => {
+    if (!testTasks.length) return notify("info", t("No test task found"), t("HearthIDEA runs the test task of Maven, Gradle, Go, npm (\"test\" script) or make."));
+    if (testTasks.length === 1) return startTask(testTasks[0].task);
+    menu(e, testTasks.map(({ task, project }) => ({ label: `${project.name || project.path || "/"} · ${task.title}`, icon: "run-play" as IconName, run: () => startTask(task) })));
+  };
+  // Failed Surefire classes per Maven module: `mvn test -Dtest=A,B`.
+  const failedMaven = useMemo(() => {
+    const byModule = new Map<string, Set<string>>();
+    for (const s of report?.suites ?? []) {
+      const mod = surefireModule(s.file);
+      if (mod === null) continue;
+      for (const c of s.cases) {
+        if (c.outcome !== "failed" && c.outcome !== "error") continue;
+        if (!/^[\w$.]+$/.test(c.className)) continue;
+        byModule.set(mod, (byModule.get(mod) ?? new Set()).add(c.className));
+      }
+    }
+    return [...byModule.entries()];
+  }, [report]);
+  const rerunFailed = async () => {
+    for (const [mod, classes] of failedMaven) {
+      const goals = `test -Dtest=${[...classes].join(",")} -Dsurefire.failIfNoSpecifiedTests=false`;
+      started(await attempt(() => api.mavenRun(root, mod, goals, { profiles: [], offline: false, skipTests: false }), t("Can't start the tests")));
+    }
+  };
+
   const actions = (
     <>
+      {running.length ? (
+        <IconButton icon="stop" tone="danger" title={t("Stop Tests")} onClick={() => running.forEach((r) => api.buildStop(r.id).catch(() => {}))} />
+      ) : (
+        <IconButton icon="run-all" tone="success" title={testTasks.length > 1 ? t("Run Tests…") : t("Run Tests")} onClick={runTests} />
+      )}
+      <IconButton icon="rerun" title={t("Rerun Failed Tests")} disabled={!failedMaven.length || running.length > 0} onClick={rerunFailed} />
       <IconButton icon="refresh" title={t("Reload Reports")} onClick={load} />
       <IconButton icon="show-passed" title={t("Show Passed")} pressed={showPassed} onClick={() => setShowPassed(!showPassed)} />
       <IconButton icon="ai" title={t("Fix Failing Tests with Agent")} disabled={!failing.length} onClick={() => {
@@ -279,10 +340,20 @@ export default function TestsView() {
         report.pyramid ? <PyramidPane report={report} root={root} /> : <Empty title={t("No test sources found")} />
       ) : current === "results" ? (
         !report.suites.length ? (
-          <Empty title={t("No test reports found")}><span className="subtle">{t("Run your tests (Maven, Gradle, Go, Jest/Vitest/Playwright with JUnit reporter); reports are picked up automatically.")}</span></Empty>
+          <Empty title={running.length ? t("Running tests…") : t("No test reports found")}>
+            <span className="subtle">{t("Run your tests (Maven, Gradle, Go, Jest/Vitest/Playwright with JUnit reporter); reports are picked up automatically.")}</span>
+            {!running.length && testTasks.length > 0 && <button className="btn" style={{ marginTop: 8 }} onClick={runTests}>{t("Run Tests")}</button>}
+          </Empty>
         ) : (
           <Split dir="h" initial={420} min={240} storageKey="tests">
             <div className="col fill">
+              {running.length > 0 && (
+                <div className="banner">
+                  <Icon name="refresh" className="spin" />
+                  <span className="grow ellipsis">{t("Running tests…")} {running.map((r) => r.task.title).join(", ")}</span>
+                  <button className="link" onClick={() => showToolWindow("run")}>{t("Show Console")}</button>
+                </div>
+              )}
               <div className={cx("banner", totals.failed ? "error" : undefined)}>
                 <Icon name={totals.failed ? "test-failed" : "test-passed"} />
                 <span className="grow">

@@ -197,6 +197,7 @@ const handlers: Record<string, (a: any) => any> = {
     }];
   },
   maven_run: () => "b1",
+  build_start: () => "b1",
   build_runs: () => [
     { id: "b1", root: SHOP, task: task("spring-boot:run", "service", 8080), command: "mvn spring-boot:run", state: { state: "running" }, started: now - 120_000, port: 8080, health: 200, sandboxed: true },
     { id: "b2", root: SHOP, task: task("test"), command: "mvn test", state: { state: "failed", detail: "exit 1" }, started: now - 600_000, finished: now - 540_000, sandboxed: true },

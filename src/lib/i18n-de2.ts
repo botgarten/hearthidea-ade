@@ -368,4 +368,13 @@ export const DE2: Record<string, string> = {
   "Actual Size": "Originalgröße",
   "Fit to Window": "An Fenster anpassen",
   "Drag to move, ⌘-scroll or pinch to zoom, double-click to fit": "Ziehen zum Verschieben, ⌘-Scrollen oder Pinch zum Zoomen, Doppelklick zum Einpassen",
+  "Run Tests": "Tests ausführen",
+  "Run Tests…": "Tests ausführen…",
+  "Stop Tests": "Tests stoppen",
+  "Rerun Failed Tests": "Fehlgeschlagene Tests erneut ausführen",
+  "Running tests…": "Tests laufen…",
+  "Show Console": "Konsole zeigen",
+  "Can't start the tests": "Tests können nicht gestartet werden",
+  "No test task found": "Kein Test-Task gefunden",
+  "HearthIDEA runs the test task of Maven, Gradle, Go, npm (\"test\" script) or make.": "HearthIDEA führt den Test-Task von Maven, Gradle, Go, npm (Skript \"test\") oder make aus.",
 };
