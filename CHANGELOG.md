@@ -1,6 +1,6 @@
 # HearthIDEA ADE – Änderungen
 
-## Unveröffentlicht
+## 2.4.1 · 2026-12-10
 
 - **Spring Tools startet wieder:** Der Spring-Boot-Sprachserver brach beim Start mit „Internal error“ ab, weil HearthIDEA `workspace.executeCommand` nicht als Client-Fähigkeit meldete. jdtls lädt außerdem nur noch die fünf Spring-Bundles, die dafür gedacht sind.
 
