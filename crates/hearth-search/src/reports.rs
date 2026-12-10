@@ -169,7 +169,7 @@ fn classify(root: &str, index: &[String], r: &mut TestReport) {
 fn attrs(e: &quick_xml::events::BytesStart) -> HashMap<String, String> {
     e.attributes()
         .flatten()
-        .map(|a| (String::from_utf8_lossy(a.key.as_ref()).into_owned(), a.unescape_value().map(|v| v.into_owned()).unwrap_or_default()))
+        .map(|a| (a.key.as_ref().to_string(), a.normalized_value(quick_xml::XmlVersion::Implicit1_0).map(|v| v.into_owned()).unwrap_or_default()))
         .collect()
 }
 
@@ -208,7 +208,7 @@ pub fn parse_junit(text: &str, file: &str) -> Vec<TestSuite> {
     };
     loop {
         match reader.read_event() {
-            Ok(Event::Start(e)) | Ok(Event::Empty(e)) if e.name().as_ref() == b"testsuite" => {
+            Ok(Event::Start(e)) | Ok(Event::Empty(e)) if e.name().as_ref() == "testsuite" => {
                 counter += 1;
                 let a = attrs(&e);
                 stack.push(TestSuite {
@@ -220,33 +220,34 @@ pub fn parse_junit(text: &str, file: &str) -> Vec<TestSuite> {
                     level: Level::Unit,
                 });
             }
-            Ok(Event::Start(e)) if e.name().as_ref() == b"testcase" => {
+            Ok(Event::Start(e)) if e.name().as_ref() == "testcase" => {
                 current = Some(attrs(&e));
                 outcome = Outcome::Passed;
                 message = None;
                 body.clear();
             }
-            Ok(Event::Empty(e)) if e.name().as_ref() == b"testcase" => {
+            Ok(Event::Empty(e)) if e.name().as_ref() == "testcase" => {
                 finish_case(&mut stack, attrs(&e), Outcome::Passed, None, "");
             }
-            Ok(Event::Start(e)) | Ok(Event::Empty(e)) if matches!(e.name().as_ref(), b"failure" | b"error") => {
+            Ok(Event::Start(e)) | Ok(Event::Empty(e)) if matches!(e.name().as_ref(), "failure" | "error") => {
                 let a = attrs(&e);
-                outcome = if e.name().as_ref() == b"failure" { Outcome::Failed } else { Outcome::Error };
+                outcome = if e.name().as_ref() == "failure" { Outcome::Failed } else { Outcome::Error };
                 message = a.get("message").or(a.get("type")).cloned();
                 body.clear();
             }
-            Ok(Event::Start(e)) | Ok(Event::Empty(e)) if matches!(e.name().as_ref(), b"skipped" | b"ignored" | b"disabled") => {
+            Ok(Event::Start(e)) | Ok(Event::Empty(e)) if matches!(e.name().as_ref(), "skipped" | "ignored" | "disabled") => {
                 outcome = Outcome::Skipped;
                 message = attrs(&e).get("message").cloned();
             }
-            Ok(Event::Text(t)) => body.push_str(&t.unescape().unwrap_or_default()),
-            Ok(Event::CData(t)) => body.push_str(&String::from_utf8_lossy(&t)),
-            Ok(Event::End(e)) if e.name().as_ref() == b"testcase" => {
+            Ok(Event::Text(t)) => body.push_str(&t.xml10_content()),
+            Ok(Event::GeneralRef(r)) => body.push_str(&quick_xml::escape::unescape(&format!("&{};", &*r)).map(|s| s.into_owned()).unwrap_or_default()),
+            Ok(Event::CData(t)) => body.push_str(&t),
+            Ok(Event::End(e)) if e.name().as_ref() == "testcase" => {
                 if let Some(a) = current.take() {
                     finish_case(&mut stack, a, outcome, message.take(), &body);
                 }
             }
-            Ok(Event::End(e)) if e.name().as_ref() == b"testsuite" => {
+            Ok(Event::End(e)) if e.name().as_ref() == "testsuite" => {
                 if let Some(s) = stack.pop() {
                     suites.push(s);
                 }

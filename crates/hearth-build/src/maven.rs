@@ -87,19 +87,25 @@ fn parse(xml: &str) -> Option<El> {
     let mut stack: Vec<El> = vec![El::default()];
     loop {
         match reader.read_event().ok()? {
-            Event::Start(e) => stack.push(El { name: String::from_utf8_lossy(e.local_name().as_ref()).into_owned(), ..Default::default() }),
+            Event::Start(e) => stack.push(El { name: e.local_name().as_ref().to_string(), ..Default::default() }),
             Event::Empty(e) => {
-                let el = El { name: String::from_utf8_lossy(e.local_name().as_ref()).into_owned(), ..Default::default() };
+                let el = El { name: e.local_name().as_ref().to_string(), ..Default::default() };
                 stack.last_mut()?.children.push(el);
             }
             Event::Text(t) => {
                 if let Some(top) = stack.last_mut() {
-                    top.text.push_str(&t.unescape().map(|s| s.into_owned()).unwrap_or_default());
+                    top.text.push_str(&t.xml10_content());
+                }
+            }
+            // Entity and character references (`&amp;`, `&#64;`) arrive on their own.
+            Event::GeneralRef(r) => {
+                if let Some(top) = stack.last_mut() {
+                    top.text.push_str(&crate::xml_ref(&r));
                 }
             }
             Event::CData(t) => {
                 if let Some(top) = stack.last_mut() {
-                    top.text.push_str(&String::from_utf8_lossy(&t));
+                    top.text.push_str(&t);
                 }
             }
             Event::End(_) => {
@@ -452,6 +458,13 @@ pub fn goal_task(root: &str, project: &str, line: &str, profiles: &[String], off
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn xml_text_keeps_entities_and_cdata() {
+        let p = super::parse("<project><d>Tom &amp; Jerry &#64;home &lt;3</d><c><![CDATA[a<b]]></c></project>").unwrap();
+        assert_eq!(p.children[0].text, "Tom & Jerry @home <3");
+        assert_eq!(p.children[1].text, "a<b");
+    }
+
     use super::*;
 
     const PARENT: &str = r#"<?xml version="1.0"?>

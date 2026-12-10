@@ -447,8 +447,10 @@ kbd, .kbd { font-family: var(--font-keys, var(--font-ui)); font-size: var(--fs-s
 .term-host { flex: 1; min-height: 0; min-width: 0; padding: 4px 0 0 8px; background: var(--bg-island); display: flex; }
 .term-host .xterm { flex: 1; height: 100%; }
 .term-host .xterm-viewport { background: transparent !important; }
-.term-host .xterm-viewport::-webkit-scrollbar { width: 10px; }
-.term-host .xterm-viewport::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border: 2px solid transparent; border-radius: 5px; background-clip: content-box; }
+/* xterm 6 draws its own scrollbar (VS Code's). */
+.term-host .xterm .scrollbar.vertical { width: 10px !important; }
+.term-host .xterm .scrollbar .slider { background: var(--scrollbar-thumb) !important; border-radius: 5px; left: 2px !important; width: 6px !important; }
+.term-host .xterm .scrollbar .slider:hover, .term-host .xterm .scrollbar .slider.active { background: var(--scrollbar-thumb-hover, var(--scrollbar-thumb)) !important; }
 
 /* ---------- Tables (Git log, CI, tests) ---------- */
 .table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--fs-ui); }
