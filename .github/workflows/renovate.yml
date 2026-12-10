@@ -1,0 +1,57 @@
+name: Renovate
+
+# Self-hosted Renovate, once a day: security fixes right away, other updates grouped weekly
+# (see .github/renovate.json5). Renovate opens the pull requests; CI tests them; people merge.
+#
+# Needs the repository secret RENOVATE_TOKEN: a fine-grained personal access token (or a
+# GitHub App token) for this repository with
+#   Contents: read & write, Pull requests: read & write, Issues: read & write,
+#   Workflows: read & write (to update actions in .github/workflows),
+#   Dependabot alerts: read (security fixes from GitHub's advisories),
+#   Metadata: read.
+# The default GITHUB_TOKEN is not enough: pull requests it opens don't start CI.
+on:
+  schedule:
+    - cron: "23 4 * * *" # daily, 05:23 / 06:23 in Berlin
+  workflow_dispatch:
+    inputs:
+      logLevel:
+        description: Renovate log level
+        type: choice
+        options: [info, debug]
+        default: info
+
+permissions:
+  contents: read
+
+concurrency:
+  group: renovate
+  cancel-in-progress: false
+
+jobs:
+  renovate:
+    name: Renovate
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    if: github.repository == 'botgarten/hearthidea-ade'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the token
+        env:
+          RENOVATE_TOKEN: ${{ secrets.RENOVATE_TOKEN }}
+        run: |
+          if [ -z "$RENOVATE_TOKEN" ]; then
+            echo "::error::Repository secret RENOVATE_TOKEN is missing – see the comment at the top of .github/workflows/renovate.yml."
+            exit 1
+          fi
+      - uses: renovatebot/github-action@v48.0.2
+        with:
+          token: ${{ secrets.RENOVATE_TOKEN }}
+        env:
+          RENOVATE_REPOSITORIES: ${{ github.repository }}
+          # The repository config lives in .github/renovate.json5; no onboarding PR.
+          RENOVATE_ONBOARDING: "false"
+          RENOVATE_REQUIRE_CONFIG: required
+          # The only command a Renovate branch may run: re-pin nono's checksum after a bump.
+          RENOVATE_ALLOWED_COMMANDS: '["^scripts/update-nono-checksum\\.sh$"]'
+          LOG_LEVEL: ${{ inputs.logLevel || 'info' }}

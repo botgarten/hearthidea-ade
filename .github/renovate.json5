@@ -1,0 +1,113 @@
+// Renovate (runs daily via .github/workflows/renovate.yml).
+// Security fixes: a PR right away, any day. Everything else: grouped, at most weekly, after
+// the release had a few days to prove itself. Major versions wait for approval on the
+// Dependency Dashboard issue. Nothing is merged automatically.
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: [
+    "config:recommended",
+    ":dependencyDashboard",
+    // Actions pinned to commit SHAs (with the version as a comment): supply-chain hygiene.
+    "helpers:pinGitHubActionDigests",
+  ],
+  timezone: "Europe/Berlin",
+  labels: ["dependencies"],
+  commitMessagePrefix: "Deps:",
+  prConcurrentLimit: 5,
+  prHourlyLimit: 3,
+
+  // Regular updates: Monday morning, and only versions that are at least 3 days old
+  // (protects against freshly published, compromised packages).
+  schedule: ["before 9am on monday"],
+  minimumReleaseAge: "3 days",
+
+  // Security: GitHub's Dependabot alerts plus the OSV database (npm, crates).
+  vulnerabilityAlerts: {
+    enabled: true,
+    labels: ["security", "dependencies"],
+    schedule: ["at any time"],
+    minimumReleaseAge: null,
+    prConcurrentLimit: 10,
+  },
+  osvVulnerabilityAlerts: true,
+
+  // Refreshes package-lock.json and Cargo.lock monthly: transitive security patches.
+  lockFileMaintenance: {
+    enabled: true,
+    schedule: ["before 9am on the first day of the month"],
+  },
+
+  packageRules: [
+    {
+      description: "Majors need a click on the Dependency Dashboard",
+      matchUpdateTypes: ["major"],
+      dependencyDashboardApproval: true,
+    },
+    {
+      description: "Tauri: the npm packages and crates move together",
+      matchPackageNames: ["/^@tauri-apps\\//", "tauri", "tauri-build", "/^tauri-plugin-/"],
+      groupName: "Tauri",
+      groupSlug: "tauri",
+    },
+    {
+      description: "CodeMirror and Lezer",
+      matchPackageNames: ["/^@codemirror\\//", "/^@lezer\\//"],
+      groupName: "CodeMirror",
+      groupSlug: "codemirror",
+    },
+    {
+      description: "Other npm minor and patch updates in one PR",
+      matchManagers: ["npm"],
+      matchUpdateTypes: ["minor", "patch"],
+      matchPackageNames: ["!/^@tauri-apps\\//", "!/^@codemirror\\//", "!/^@lezer\\//"],
+      groupName: "npm (non-major)",
+      groupSlug: "npm-non-major",
+    },
+    {
+      description: "Rust crates minor and patch updates in one PR",
+      matchManagers: ["cargo"],
+      matchUpdateTypes: ["minor", "patch"],
+      matchPackageNames: ["!tauri", "!tauri-build", "!/^tauri-plugin-/"],
+      groupName: "Rust crates (non-major)",
+      groupSlug: "rust-non-major",
+    },
+    {
+      description: "GitHub Actions in one PR",
+      matchManagers: ["github-actions"],
+      groupName: "GitHub Actions",
+      groupSlug: "github-actions",
+    },
+    {
+      description: "nono is the sandbox: its own PR, label it, re-pin the checksum",
+      matchDepNames: ["nolabs-ai/nono"],
+      labels: ["dependencies", "sandbox"],
+      minimumReleaseAge: "2 days",
+      postUpgradeTasks: {
+        commands: ["scripts/update-nono-checksum.sh"],
+        fileFilters: ["scripts/fetch-nono.sh"],
+        executionMode: "branch",
+      },
+    },
+  ],
+
+  // nono is pinned in three places (download script, sandbox lookup, app bundle).
+  customManagers: [
+    {
+      customType: "regex",
+      description: "nono release used as the sandbox",
+      managerFilePatterns: [
+        "/^scripts/fetch-nono\\.sh$/",
+        "/^crates/hearth-sandbox/src/manager\\.rs$/",
+        "/^src-tauri/tauri\\.conf\\.json$/",
+      ],
+      matchStrings: [
+        '\\nVERSION="(?<currentValue>v[0-9][^"]*)"',
+        'NONO_VERSION: &str = "(?<currentValue>v[0-9][^"]*)"',
+        "Vendor/nono/(?<currentValue>v[0-9][^/]*)/nono",
+      ],
+      depNameTemplate: "nolabs-ai/nono",
+      datasourceTemplate: "github-releases",
+      versioningTemplate: "semver",
+    },
+  ],
+}
