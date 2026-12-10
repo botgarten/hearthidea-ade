@@ -1,6 +1,6 @@
 # HearthIDEA ADE – Änderungen
 
-## Unveröffentlicht
+## 2.0.0 · 2026-12-10
 
 Erstes offizielles Release von HearthIDEA ADE 2.0.
 
