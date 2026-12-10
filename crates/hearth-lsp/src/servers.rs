@@ -147,12 +147,23 @@ fn jars_in(dir: &Path) -> Vec<PathBuf> {
     v
 }
 
+/// The jdtls bundles of Spring Tools (its `contributes.javaExtensions`; `jars/` also holds
+/// bundles for other servers, such as the XML one).
+const SPRING_JDTLS_BUNDLES: [&str; 5] = [
+    "io.projectreactor.reactor-core.jar",
+    "org.reactivestreams.reactive-streams.jar",
+    "jdt-ls-commons.jar",
+    "jdt-ls-extension.jar",
+    "sts-gradle-tooling.jar",
+];
+
 /// The jdtls bundles that come with Spring Tools (classpath, type search …), if installed.
 pub fn spring_jdtls_bundles() -> Vec<PathBuf> {
     if managed_entry(ServerId::Spring).is_none() {
         return vec![];
     }
-    jars_in(&install_dir(ServerId::Spring).join("jars"))
+    let dir = install_dir(ServerId::Spring).join("jars");
+    SPRING_JDTLS_BUNDLES.iter().map(|n| dir.join(n)).filter(|p| p.is_file()).collect()
 }
 
 fn launcher_jar(dir: &Path) -> Option<PathBuf> {

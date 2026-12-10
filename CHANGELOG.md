@@ -1,5 +1,9 @@
 # HearthIDEA ADE – Änderungen
 
+## Unveröffentlicht
+
+- **Spring Tools startet wieder:** Der Spring-Boot-Sprachserver brach beim Start mit „Internal error“ ab, weil HearthIDEA `workspace.executeCommand` nicht als Client-Fähigkeit meldete. jdtls lädt außerdem nur noch die fünf Spring-Bundles, die dafür gedacht sind.
+
 ## 2.4.0 · 2026-12-10
 
 - **Spring Tools (Spring Boot Language Server):** Neu unter Einstellungen › Language Servers oder direkt im Spring-Fenster installierbar (etwa 81 MB, Open VSX, EPL; braucht Java 25 und jdtls). Das Spring-Fenster zeigt damit Beans und Endpunkte auch **aus dem Code**, ohne laufende App: Annotation, Injection Points mit der passenden Bean, „Injiziert in“, Sprung zur Deklaration und zur Handler-Methode. Umschalter „Code / Laufende App“. `application*.properties` und – wenn installiert – `application*.yml` bekommen Vervollständigung von Spring Tools.

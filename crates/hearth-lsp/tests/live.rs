@@ -173,3 +173,57 @@ async fn jdtls_completes_java() {
     );
     lsp.kill_all();
 }
+
+/// Spring Tools with jdtls on a small Spring Boot project, using the servers installed in the
+/// real support folder: `cargo test -p hearth-lsp --test live spring -- --ignored --nocapture`.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore]
+async fn spring_tools_indexes_beans_and_completes_properties() {
+    if servers::status(ServerId::Spring).path.is_none() || servers::status(ServerId::Java).path.is_none() {
+        eprintln!("Spring Tools or jdtls isn't installed – skipped");
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap().to_string_lossy().into_owned();
+    let w = |p: &str, s: &str| {
+        let f = dir.path().join(p);
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        std::fs::write(f, s).unwrap();
+    };
+    w("pom.xml", r#"<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion>
+<parent><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-parent</artifactId><version>3.4.0</version></parent>
+<groupId>demo</groupId><artifactId>demo</artifactId><version>1</version>
+<dependencies><dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-web</artifactId></dependency></dependencies></project>"#);
+    w("src/main/java/demo/App.java", "package demo;\n@org.springframework.boot.autoconfigure.SpringBootApplication\npublic class App {}\n");
+    w("src/main/java/demo/Greeter.java", "package demo;\n@org.springframework.stereotype.Service\npublic class Greeter {}\n");
+    w("src/main/java/demo/Hello.java", "package demo;\nimport org.springframework.web.bind.annotation.*;\n@RestController\npublic class Hello {\n  private final Greeter greeter;\n  public Hello(Greeter greeter) { this.greeter = greeter; }\n  @GetMapping(\"/hello\")\n  public String hello() { return \"hi\"; }\n}\n");
+    w("src/main/resources/application.properties", "server.p\n");
+
+    let lsp = Lsp::new(|e| eprintln!("lsp: {:?} {} {:?}", e.server, e.state, e.message));
+    let mut beans = serde_json::Value::Null;
+    for i in 0..90 {
+        match lsp.spring_index(&root).await {
+            Ok(projects) => {
+                eprintln!("[{i}] projects: {:?}", projects.iter().map(|p| (&p.name, p.indexed, p.beans.as_array().map(Vec::len))).collect::<Vec<_>>());
+                if let Some(p) = projects.iter().find(|p| p.beans.as_array().is_some_and(|b| b.len() >= 3)) {
+                    beans = p.beans.clone();
+                    break;
+                }
+            }
+            Err(e) => eprintln!("[{i}] {e}"),
+        }
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    }
+    let names: Vec<&str> = beans.as_array().map(|a| a.iter().filter_map(|b| b["name"].as_str()).collect()).unwrap_or_default();
+    eprintln!("beans: {names:?}");
+    assert!(names.contains(&"greeter") && names.contains(&"hello"), "beans: {names:?}");
+    let hello = beans.as_array().unwrap().iter().find(|b| b["name"] == "hello").unwrap();
+    eprintln!("hello: {}", serde_json::to_string(hello).unwrap().chars().take(1500).collect::<String>());
+    assert_eq!(hello["injectionPoints"][0]["type"], "demo.Greeter");
+
+    let props = format!("{root}/src/main/resources/application.properties");
+    let got = complete_eventually(&lsp, &root, &props, "server.p\n", 0, 8, None, "server.port").await;
+    eprintln!("completions: {:?}", got.iter().take(8).collect::<Vec<_>>());
+    assert!(got.iter().any(|l| l.starts_with("server.port")));
+    lsp.kill_all();
+}

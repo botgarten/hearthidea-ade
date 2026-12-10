@@ -166,7 +166,14 @@ fn init_params(root: &str, id: ServerId) -> Value {
         "initializationOptions": init_options,
         "capabilities": {
             "general": {"positionEncodings": ["utf-16"]},
-            "workspace": {"configuration": true, "workspaceFolders": true, "applyEdit": false},
+            // Spring Tools needs executeCommand (it registers its classpath callbacks there).
+            "workspace": {
+                "configuration": true,
+                "workspaceFolders": true,
+                "applyEdit": false,
+                "executeCommand": {"dynamicRegistration": true},
+                "didChangeConfiguration": {"dynamicRegistration": true},
+            },
             "window": {"workDoneProgress": false},
             "textDocument": {
                 "synchronization": {"didSave": true, "willSave": false, "dynamicRegistration": false},

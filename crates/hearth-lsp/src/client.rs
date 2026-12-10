@@ -261,6 +261,10 @@ impl Client {
                         json!([{"uri": self.root_uri, "name": self.root_uri.rsplit('/').next().unwrap_or("")}]),
                     ),
                     "window/workDoneProgress/create"
+                    | "workspace/inlayHint/refresh"
+                    | "workspace/semanticTokens/refresh"
+                    | "workspace/codeLens/refresh"
+                    | "workspace/diagnostic/refresh"
                     | "client/registerCapability"
                     | "client/unregisterCapability"
                     | "window/showMessageRequest" => Ok(Value::Null),
