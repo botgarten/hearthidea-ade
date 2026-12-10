@@ -1,7 +1,7 @@
 {
   "name": "hearth2",
   "private": true,
-  "version": "2.0.0-alpha.1",
+  "version": "2.0.0-alpha.2",
   "description": "HearthIDEA ADE 2.0 – agents in a sandbox, IntelliJ-style workbench, Rust core",
   "license": "MIT",
   "type": "module",

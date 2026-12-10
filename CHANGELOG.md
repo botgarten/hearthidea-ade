@@ -1,6 +1,6 @@
 # HearthIDEA ADE – Änderungen
 
-## Unveröffentlicht
+## 2.0.0-alpha.2 · 2026-12-10
 
 - **Vorschau-Tabs wie in IntelliJ:** Ein Einzelklick auf eine Datei im Projekt-Baum öffnet sie in einem Vorschau-Tab (kursiv), der beim nächsten Klick auf eine andere Datei wiederverwendet wird. Ein Doppelklick auf die Datei oder den Tab – oder eine Änderung in der Datei – heftet den Tab fest an.
 
