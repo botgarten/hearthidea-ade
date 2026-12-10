@@ -9,10 +9,12 @@ const run = (id: string, kind: string, kindName: string, dir: string, title: str
   isRunning: status !== "inactive", exitCode: null, error: null, restartPending: false, sandboxed: true, ...extra,
 });
 const SHOP = "/Users/demo/shop";
+// Design fixtures follow ?lang=en (screenshots for the English website).
+const EN = typeof location !== "undefined" && new URLSearchParams(location.search).get("lang") === "en";
 const runs = [
-  run("a1", "claude", "Claude Code", SHOP, "Checkout: Gutscheine", "running", { detail: "Editing CheckoutService.java" }),
-  run("a2", "codex", "Codex", SHOP, "Flaky Tests fixen", "needsInput", { detail: "Allow npm install?" }),
-  run("a3", "claude", "Claude Code", "/Users/demo/landing", "Hero-Section neu", "done"),
+  run("a1", "claude", "Claude Code", SHOP, EN ? "Checkout: vouchers" : "Checkout: Gutscheine", "running", { detail: "Editing CheckoutService.java" }),
+  run("a2", "codex", "Codex", SHOP, EN ? "Fix flaky tests" : "Flaky Tests fixen", "needsInput", { detail: "Allow npm install?" }),
+  run("a3", "claude", "Claude Code", "/Users/demo/landing", EN ? "New hero section" : "Hero-Section neu", "done"),
   run("a4", "gemini", "Gemini CLI", "/Users/demo/api-gateway", "Rate Limiting", "idle"),
 ];
 const task = (name: string, kind = "task", port?: number) => ({ id: `Maven::${name}`, tool: "Maven", project: "", title: name, kind, argv: ["mvn", name], script: null, port: port ?? null, healthPath: port ? "/actuator/health" : null, acceptsProfile: true, debuggable: name === "spring-boot:run" || name === "test" });
@@ -110,9 +112,9 @@ const handlers: Record<string, (a: any) => any> = {
     "",
     "\x1b[2m  cwd: /Users/demo/shop   sandbox: nono\x1b[0m",
     "",
-    "> Implementiere Gutscheine im Checkout: Code prüfen, Rabatt abziehen, abgelaufene ablehnen.",
+    EN ? "> Add vouchers to the checkout: check the code, apply the discount, reject expired ones." : "> Implementiere Gutscheine im Checkout: Code prüfen, Rabatt abziehen, abgelaufene ablehnen.",
     "",
-    "\x1b[38;5;114m●\x1b[0m Ich sehe mir zuerst den Checkout an.",
+    EN ? "\x1b[38;5;114m●\x1b[0m Let me look at the checkout first." : "\x1b[38;5;114m●\x1b[0m Ich sehe mir zuerst den Checkout an.",
     "",
     "\x1b[38;5;114m●\x1b[0m \x1b[1mRead\x1b[0m(src/main/java/shop/CheckoutService.java)",
     "  \x1b[2m⎿  Read 48 lines\x1b[0m",
@@ -229,15 +231,15 @@ const handlers: Record<string, (a: any) => any> = {
   debug_request: ({ command }) => ({
     threads: { threads: [{ id: 1, name: "http-nio-8080-exec-1" }, { id: 2, name: "main" }] },
     stackTrace: { stackFrames: [
-      { id: 11, name: "CheckoutService.pay(Order)", line: 3, column: 1, source: { name: "App.java", path: "/demo/shop/src/main/java/shop/App.java" } },
+      { id: 11, name: "CheckoutService.checkout(Cart, Optional)", line: 18, column: 1, source: { name: "App.java", path: "/demo/shop/src/main/java/shop/App.java" } },
       { id: 12, name: "CheckoutController.checkout(Long)", line: 31, column: 1, source: { name: "CheckoutController.java", path: "/demo/shop/src/main/java/shop/CheckoutController.java" } },
       { id: 13, name: "DirectMethodHandleAccessor.invoke(Object, Object[])", line: 103, column: 1, source: { name: "DirectMethodHandleAccessor.java" } },
     ] },
     scopes: { scopes: [{ name: "Local", variablesReference: 100 }] },
     variables: { variables: [
       { name: "this", value: "CheckoutService@4211", type: "shop.CheckoutService", variablesReference: 101 },
-      { name: "order", value: "Order@4302 \"id=17, total=49.90\"", type: "shop.Order", variablesReference: 102 },
-      { name: "discount", value: "0.1", type: "double", variablesReference: 0 },
+      { name: "cart", value: "Cart@4302 \"3 items, total=49.90\"", type: "shop.Cart", variablesReference: 102 },
+      { name: "code", value: "Optional[SPRING10]", type: "java.util.Optional", variablesReference: 103 },
     ] },
     evaluate: { result: "44.91", type: "double" },
   } as Record<string, unknown>)[command] ?? {},

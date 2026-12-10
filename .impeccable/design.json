@@ -1,0 +1,548 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-10T00:00:00Z",
+  "title": "Design System: HearthIDEA ADE",
+  "extensions": {
+    "colorMeta": {
+      "ink-0": {
+        "role": "neutral",
+        "displayName": "Night",
+        "canonical": "#090a17",
+        "tonalRamp": [
+          "#0a0b0f",
+          "#23242d",
+          "#3f414f",
+          "#5d6071",
+          "#7e8193",
+          "#a1a4b7",
+          "#c5c8d9",
+          "#eceefa"
+        ]
+      },
+      "ink-1": {
+        "role": "neutral",
+        "displayName": "Tile",
+        "canonical": "#11122a",
+        "tonalRamp": [
+          "#0a0a12",
+          "#222433",
+          "#3d4058",
+          "#5b5f7c",
+          "#7c809f",
+          "#9ea2c3",
+          "#c3c7e4",
+          "#eaedff"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Lifted Tile",
+        "canonical": "#1d1f3f",
+        "tonalRamp": [
+          "#090a14",
+          "#212337",
+          "#3c3f5e",
+          "#595e83",
+          "#7a7fa6",
+          "#9ca2cb",
+          "#c1c7eb",
+          "#e9edff"
+        ]
+      },
+      "ink-3": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#2a2d57",
+        "tonalRamp": [
+          "#090a16",
+          "#20233b",
+          "#3a3e64",
+          "#575d8b",
+          "#787eaf",
+          "#9aa1d4",
+          "#bfc6f3",
+          "#e7ecff"
+        ]
+      },
+      "pillar-hi": {
+        "role": "secondary",
+        "displayName": "Pillar White",
+        "canonical": "#f4f2ff",
+        "tonalRamp": [
+          "#0b0a12",
+          "#25242d",
+          "#42404b",
+          "#61606a",
+          "#82818c",
+          "#a5a3af",
+          "#c9c7d4",
+          "#efedf9"
+        ]
+      },
+      "pillar-lo": {
+        "role": "secondary",
+        "displayName": "Pillar Foot",
+        "canonical": "#a9a6d9",
+        "tonalRamp": [
+          "#0a0915",
+          "#24213a",
+          "#403c62",
+          "#5e5b89",
+          "#7f7cac",
+          "#a29ed1",
+          "#c6c4f0",
+          "#ecebff"
+        ]
+      },
+      "pillar-ink": {
+        "role": "neutral",
+        "displayName": "Pillar Ink",
+        "canonical": "#15163a",
+        "tonalRamp": [
+          "#090a15",
+          "#202339",
+          "#3b3f62",
+          "#585d88",
+          "#787fab",
+          "#9ba1d0",
+          "#c0c6ef",
+          "#e8edff"
+        ]
+      },
+      "text-2": {
+        "role": "neutral",
+        "displayName": "Moon Text",
+        "canonical": "#c3c0ea",
+        "tonalRamp": [
+          "#0b0a13",
+          "#242236",
+          "#413e5c",
+          "#5f5c81",
+          "#807da4",
+          "#a3a0c8",
+          "#c7c5e8",
+          "#edebff"
+        ]
+      },
+      "text-3": {
+        "role": "neutral",
+        "displayName": "Dusk Text",
+        "canonical": "#9793c9",
+        "tonalRamp": [
+          "#0b0916",
+          "#24213b",
+          "#403c65",
+          "#5f5a8c",
+          "#7f7baf",
+          "#a29ed4",
+          "#c6c3f3",
+          "#eceaff"
+        ]
+      },
+      "orbit": {
+        "role": "secondary",
+        "displayName": "Orbit Lavender",
+        "canonical": "#8f88ff",
+        "tonalRamp": [
+          "#090523",
+          "#211855",
+          "#3c2e8d",
+          "#594cbd",
+          "#786fe3",
+          "#9993ff",
+          "#bdbbff",
+          "#e5e6ff"
+        ]
+      },
+      "core-hi": {
+        "role": "primary",
+        "displayName": "Ember Glow",
+        "canonical": "#ffc46b",
+        "tonalRamp": [
+          "#150800",
+          "#3a1e00",
+          "#623600",
+          "#895400",
+          "#ad7606",
+          "#d2993d",
+          "#f1c077",
+          "#ffe9b8"
+        ]
+      },
+      "core": {
+        "role": "primary",
+        "displayName": "Ember Core",
+        "canonical": "#ff6a3d",
+        "tonalRamp": [
+          "#200000",
+          "#500000",
+          "#850000",
+          "#b41d00",
+          "#dc4917",
+          "#ff7043",
+          "#ffa07a",
+          "#ffd4b9"
+        ]
+      },
+      "core-lo": {
+        "role": "primary",
+        "displayName": "Ember Root",
+        "canonical": "#e0356f",
+        "tonalRamp": [
+          "#210007",
+          "#51001b",
+          "#870033",
+          "#b7004f",
+          "#e0356f",
+          "#ff5f91",
+          "#ff93b7",
+          "#ffcce2"
+        ]
+      },
+      "cream": {
+        "role": "primary",
+        "displayName": "Hearth Cream",
+        "canonical": "#fff4e0",
+        "tonalRamp": [
+          "#0d0b07",
+          "#29241b",
+          "#494133",
+          "#69604f",
+          "#8b816f",
+          "#aea491",
+          "#d1c8b8",
+          "#f4eee2"
+        ]
+      },
+      "violet": {
+        "role": "tertiary",
+        "displayName": "Agent Violet",
+        "canonical": "#9a8cff",
+        "tonalRamp": [
+          "#0b0522",
+          "#241852",
+          "#412d89",
+          "#5f4bb8",
+          "#7e6ede",
+          "#a092ff",
+          "#c3baff",
+          "#e9e5ff"
+        ]
+      },
+      "teal": {
+        "role": "tertiary",
+        "displayName": "Agent Teal",
+        "canonical": "#5ad1c4",
+        "tonalRamp": [
+          "#00100d",
+          "#002f2a",
+          "#005149",
+          "#00746a",
+          "#00978b",
+          "#40bbae",
+          "#7eddd1",
+          "#bffdf4"
+        ]
+      },
+      "amber": {
+        "role": "tertiary",
+        "displayName": "Agent Amber",
+        "canonical": "#ffb35c",
+        "tonalRamp": [
+          "#180600",
+          "#3e1a00",
+          "#6a3000",
+          "#924e00",
+          "#b77000",
+          "#dd9339",
+          "#fbbb74",
+          "#ffe5b6"
+        ]
+      },
+      "rose": {
+        "role": "tertiary",
+        "displayName": "Agent Rose",
+        "canonical": "#ff8fb0",
+        "tonalRamp": [
+          "#1a020a",
+          "#440d22",
+          "#721c3d",
+          "#9d375b",
+          "#c45a7c",
+          "#eb7d9e",
+          "#ffa8c3",
+          "#ffd8ea"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Hero h1 only; second sentence lit in core-hi."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section h2, at most 20ch, one lit closing phrase."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Spread headings, subheads, pillar headings."
+      },
+      "title-sm": {
+        "displayName": "Title small",
+        "purpose": "Default h3, journey steps, roster names, bolded point leads."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running copy; section ledes 1.12rem at 60ch."
+      },
+      "lede": {
+        "displayName": "Hero lede",
+        "purpose": "Hero lede only, 38ch."
+      },
+      "label": {
+        "displayName": "Label (mono)",
+        "purpose": "Commands, paths, hosts, versions, file names, chips, orbit targets."
+      }
+    },
+    "gradients": [
+      {
+        "name": "core-grad",
+        "value": "linear-gradient(135deg, #ffc46b, #ff6a3d 45%, #e0356f)",
+        "purpose": "Ember fill: primary action, core diamond, final journey node."
+      },
+      {
+        "name": "pillar-grad",
+        "value": "linear-gradient(180deg, #f4f2ff, #a9a6d9)",
+        "purpose": "Pillar cards and canvas pillars."
+      },
+      {
+        "name": "page-ground",
+        "value": "radial-gradient(60rem 44rem at 72% 18rem, rgba(255,106,61,.16), rgba(224,53,111,.06) 45%, transparent 70%), radial-gradient(70rem 50rem at 10% 160rem, rgba(124,92,255,.12), transparent 70%), linear-gradient(170deg, #1d1f3f, #11122a 50rem, #090a17 140rem, #11122a 260rem, #090a17)",
+        "purpose": "Body background: ember bloom behind the hero, violet bloom lower, indigo wash."
+      },
+      {
+        "name": "orbit-dots",
+        "value": "radial-gradient(circle, rgba(143,136,255,.5) 1.6px, transparent 2px) 0 50% / 18px 6px repeat-x",
+        "purpose": "Dotted orbit rule and journey connector (16px pitch there)."
+      }
+    ],
+    "shadows": [
+      {
+        "name": "field-drop",
+        "value": "0 18px 40px -18px rgba(0,0,0,.85), inset 0 1px 0 rgba(244,242,255,.06)",
+        "purpose": "Install field."
+      },
+      {
+        "name": "button-lift",
+        "value": "0 8px 18px -10px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,244,224,.55)",
+        "purpose": "Ember copy button at rest."
+      },
+      {
+        "name": "button-lift-hover",
+        "value": "0 12px 22px -10px rgba(0,0,0,.95), inset 0 1px 0 rgba(255,244,224,.55)",
+        "purpose": "Ember copy button on hover."
+      },
+      {
+        "name": "pillar-drop",
+        "value": "0 30px 60px -30px rgba(0,0,0,.9), inset 0 2px 0 rgba(255,255,255,.6)",
+        "purpose": "Pillar cards."
+      },
+      {
+        "name": "frame-drop",
+        "value": "0 40px 80px -40px rgba(0,0,0,.95), 0 0 0 6px rgba(29,31,63,.6)",
+        "purpose": "Screenshot frames with lifted-tile halo."
+      },
+      {
+        "name": "core-glow",
+        "value": "0 0 60px 10px rgba(255,106,61,.45), 0 0 120px 30px rgba(224,53,111,.25)",
+        "purpose": "Crossbar core diamond only."
+      },
+      {
+        "name": "dot-halo",
+        "value": "0 0 0 4px color-mix(in srgb, var(--dot) 20%, transparent)",
+        "purpose": "Agent and bullet dots."
+      },
+      {
+        "name": "focus-ring",
+        "value": "outline: 2px solid #ffc46b; outline-offset: 3px; border-radius: 6px",
+        "purpose": "Global :focus-visible."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(.16, 1, .3, 1)",
+        "purpose": "House ease for lifts, target state, emblem flare."
+      },
+      {
+        "name": "button",
+        "value": ".25s",
+        "purpose": "Copy button transform, shadow, filter."
+      },
+      {
+        "name": "link",
+        "value": ".2s",
+        "purpose": "Link colour and underline."
+      },
+      {
+        "name": "target-state",
+        "value": ".3s colour / .5s label reveal",
+        "purpose": "Orbit target resolving to allowed or blocked."
+      },
+      {
+        "name": "orbit",
+        "value": "one revolution per ~56s (phase += t/9000); core breathes ±3.5%",
+        "purpose": "Hero canvas; frozen under prefers-reduced-motion."
+      },
+      {
+        "name": "emblem-flare",
+        "value": "scale(1.06) rotate(-3deg) over .6s",
+        "purpose": "Closing icon reacts to a successful copy."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "stack",
+        "value": "1080px"
+      },
+      {
+        "name": "single",
+        "value": "860px"
+      },
+      {
+        "name": "narrow",
+        "value": "560px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button (Copy)",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The single ember action: copy the install command.",
+      "html": "<button class=\"ds-copy\" type=\"button\"><svg viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" aria-hidden=\"true\"><rect x=\"6.5\" y=\"6.5\" width=\"10\" height=\"10\" rx=\"2\"/><path d=\"M13.5 6.5V5a1.5 1.5 0 0 0-1.5-1.5H5A1.5 1.5 0 0 0 3.5 5v7A1.5 1.5 0 0 0 5 13.5h1.5\"/></svg><span>Copy</span></button>",
+      "css": ":host{--ink-0:#090a17;--ink-1:#11122a;--ink-2:#1d1f3f;--ink-3:#2a2d57;--pillar-hi:#f4f2ff;--pillar-lo:#a9a6d9;--text-2:#c3c0ea;--text-3:#9793c9;--orbit:#8f88ff;--violet:#9a8cff;--teal:#5ad1c4;--amber:#ffb35c;--core-hi:#ffc46b;--core:#ff6a3d;--core-lo:#e0356f;--cream:#fff4e0;--core-grad:linear-gradient(135deg,var(--core-hi),var(--core) 45%,var(--core-lo));--pillar-grad:linear-gradient(180deg,var(--pillar-hi),var(--pillar-lo));--display:'Bricolage Grotesque','Avenir Next',sans-serif;--body:'Hanken Grotesk','Avenir Next',sans-serif;--mono:'Azeret Mono',ui-monospace,'SF Mono',monospace;--ease:cubic-bezier(.16,1,.3,1);--pill:999px} .ds-copy{display:inline-flex;align-items:center;gap:.5rem;cursor:pointer;border:0;border-radius:13px;padding:.8rem 1.15rem;font:700 .92rem var(--body);color:#2a0b10;background:var(--core-grad);box-shadow:0 8px 18px -10px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,244,224,.55);transition:transform .25s var(--ease),box-shadow .25s var(--ease),filter .25s}.ds-copy svg{width:1.05em;height:1.05em}.ds-copy:hover{transform:translateY(-1px);filter:brightness(1.06);box-shadow:0 12px 22px -10px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,244,224,.55)}.ds-copy:active{transform:translateY(0)}.ds-copy:focus-visible{outline:2px solid var(--core-hi);outline-offset:3px}"
+    },
+    {
+      "name": "Primary Button, done",
+      "kind": "button",
+      "refersTo": "button-primary-done",
+      "description": "Copy confirmed: teal means done.",
+      "html": "<button class=\"ds-copy-done\" type=\"button\"><svg viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" aria-hidden=\"true\"><rect x=\"6.5\" y=\"6.5\" width=\"10\" height=\"10\" rx=\"2\"/><path d=\"M13.5 6.5V5a1.5 1.5 0 0 0-1.5-1.5H5A1.5 1.5 0 0 0 3.5 5v7A1.5 1.5 0 0 0 5 13.5h1.5\"/></svg><span>Copied</span></button>",
+      "css": ":host{--ink-0:#090a17;--ink-1:#11122a;--ink-2:#1d1f3f;--ink-3:#2a2d57;--pillar-hi:#f4f2ff;--pillar-lo:#a9a6d9;--text-2:#c3c0ea;--text-3:#9793c9;--orbit:#8f88ff;--violet:#9a8cff;--teal:#5ad1c4;--amber:#ffb35c;--core-hi:#ffc46b;--core:#ff6a3d;--core-lo:#e0356f;--cream:#fff4e0;--core-grad:linear-gradient(135deg,var(--core-hi),var(--core) 45%,var(--core-lo));--pillar-grad:linear-gradient(180deg,var(--pillar-hi),var(--pillar-lo));--display:'Bricolage Grotesque','Avenir Next',sans-serif;--body:'Hanken Grotesk','Avenir Next',sans-serif;--mono:'Azeret Mono',ui-monospace,'SF Mono',monospace;--ease:cubic-bezier(.16,1,.3,1);--pill:999px} .ds-copy-done{display:inline-flex;align-items:center;gap:.5rem;border:0;border-radius:13px;padding:.8rem 1.15rem;font:700 .92rem var(--body);color:#06231f;background:linear-gradient(135deg,#b8f1e8,var(--teal));box-shadow:0 8px 18px -10px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,244,224,.55)}.ds-copy-done svg{width:1.05em;height:1.05em}"
+    },
+    {
+      "name": "Install Field",
+      "kind": "input",
+      "refersTo": "install-field",
+      "description": "Command in mono with an ember prompt and the copy action set inside.",
+      "html": "<div class=\"ds-install\"><code><span class=\"ds-prompt\">$</span>brew install --cask botgarten/tap/hearthidea-ade</code><button class=\"ds-install-btn\" type=\"button\">Copy</button></div>",
+      "css": ":host{--ink-0:#090a17;--ink-1:#11122a;--ink-2:#1d1f3f;--ink-3:#2a2d57;--pillar-hi:#f4f2ff;--pillar-lo:#a9a6d9;--text-2:#c3c0ea;--text-3:#9793c9;--orbit:#8f88ff;--violet:#9a8cff;--teal:#5ad1c4;--amber:#ffb35c;--core-hi:#ffc46b;--core:#ff6a3d;--core-lo:#e0356f;--cream:#fff4e0;--core-grad:linear-gradient(135deg,var(--core-hi),var(--core) 45%,var(--core-lo));--pillar-grad:linear-gradient(180deg,var(--pillar-hi),var(--pillar-lo));--display:'Bricolage Grotesque','Avenir Next',sans-serif;--body:'Hanken Grotesk','Avenir Next',sans-serif;--mono:'Azeret Mono',ui-monospace,'SF Mono',monospace;--ease:cubic-bezier(.16,1,.3,1);--pill:999px} .ds-install{display:flex;align-items:stretch;max-width:37rem;border-radius:18px;background:rgba(9,10,23,.72);border:1px solid var(--ink-3);box-shadow:0 18px 40px -18px rgba(0,0,0,.85),inset 0 1px 0 rgba(244,242,255,.06)}.ds-install code{flex:1;min-width:0;padding:1rem 1.15rem;font:400 .82rem/1.6 var(--mono);color:var(--pillar-hi);font-variant-ligatures:none}.ds-prompt{color:var(--core-hi);margin-right:.7ch;user-select:none}.ds-install-btn{margin:.4rem;border:0;border-radius:13px;padding:0 1.15rem;font:700 .92rem var(--body);color:#2a0b10;background:var(--core-grad);cursor:pointer;transition:transform .25s var(--ease),filter .25s}.ds-install-btn:hover{transform:translateY(-1px);filter:brightness(1.06)}.ds-install-btn:focus-visible{outline:2px solid var(--core-hi);outline-offset:3px}"
+    },
+    {
+      "name": "Navigation",
+      "kind": "nav",
+      "refersTo": "nav-link",
+      "description": "Wordmark with mono version pill, quiet section links, pill language switch.",
+      "html": "<header class=\"ds-top\"><a class=\"ds-mark\" href=\"#\">HearthIDEA ADE <span class=\"ds-version\">v2.4</span></a><nav class=\"ds-nav\"><a href=\"#\">Sandbox</a><a href=\"#\">Specs</a><a href=\"#\">GitHub</a><a class=\"ds-lang\" href=\"#\">Deutsch</a></nav></header>",
+      "css": ":host{--ink-0:#090a17;--ink-1:#11122a;--ink-2:#1d1f3f;--ink-3:#2a2d57;--pillar-hi:#f4f2ff;--pillar-lo:#a9a6d9;--text-2:#c3c0ea;--text-3:#9793c9;--orbit:#8f88ff;--violet:#9a8cff;--teal:#5ad1c4;--amber:#ffb35c;--core-hi:#ffc46b;--core:#ff6a3d;--core-lo:#e0356f;--cream:#fff4e0;--core-grad:linear-gradient(135deg,var(--core-hi),var(--core) 45%,var(--core-lo));--pillar-grad:linear-gradient(180deg,var(--pillar-hi),var(--pillar-lo));--display:'Bricolage Grotesque','Avenir Next',sans-serif;--body:'Hanken Grotesk','Avenir Next',sans-serif;--mono:'Azeret Mono',ui-monospace,'SF Mono',monospace;--ease:cubic-bezier(.16,1,.3,1);--pill:999px} .ds-top{display:flex;align-items:center;justify-content:space-between;gap:1.5rem;padding:1rem 1.2rem;background:var(--ink-1)}.ds-mark{display:flex;align-items:center;gap:.7rem;color:var(--pillar-hi);text-decoration:none;font:700 1.12rem/1 var(--display);letter-spacing:-.01em}.ds-version{font:500 .7rem/1 var(--mono);color:var(--core-hi);border:1px solid rgba(255,196,107,.4);padding:.32rem .5rem;border-radius:var(--pill)}.ds-nav{display:flex;align-items:center;gap:1.3rem;font:400 .93rem var(--body)}.ds-nav a{color:var(--text-2);text-decoration:none;transition:color .2s}.ds-nav a:hover{color:var(--pillar-hi)}.ds-nav a:focus-visible{outline:2px solid var(--core-hi);outline-offset:3px;border-radius:6px}.ds-lang{border:1px solid var(--ink-3);padding:.35rem .7rem;border-radius:var(--pill)}"
+    },
+    {
+      "name": "Fact and Goal Chips",
+      "kind": "chip",
+      "refersTo": "chip-fact",
+      "description": "Hairline pills; selected goals take the ember tint.",
+      "html": "<ul class=\"ds-chips\"><li class=\"ds-fact\">macOS <b>14+</b></li><li class=\"ds-goal\">validate</li><li class=\"ds-goal ds-on\">clean</li><li class=\"ds-goal ds-on\">install</li></ul>",
+      "css": ":host{--ink-0:#090a17;--ink-1:#11122a;--ink-2:#1d1f3f;--ink-3:#2a2d57;--pillar-hi:#f4f2ff;--pillar-lo:#a9a6d9;--text-2:#c3c0ea;--text-3:#9793c9;--orbit:#8f88ff;--violet:#9a8cff;--teal:#5ad1c4;--amber:#ffb35c;--core-hi:#ffc46b;--core:#ff6a3d;--core-lo:#e0356f;--cream:#fff4e0;--core-grad:linear-gradient(135deg,var(--core-hi),var(--core) 45%,var(--core-lo));--pillar-grad:linear-gradient(180deg,var(--pillar-hi),var(--pillar-lo));--display:'Bricolage Grotesque','Avenir Next',sans-serif;--body:'Hanken Grotesk','Avenir Next',sans-serif;--mono:'Azeret Mono',ui-monospace,'SF Mono',monospace;--ease:cubic-bezier(.16,1,.3,1);--pill:999px} .ds-chips{display:flex;flex-wrap:wrap;gap:.5rem;list-style:none;margin:0;padding:0}.ds-fact{font:400 .82rem/1 var(--body);color:var(--text-3);padding:.5rem .8rem;border-radius:var(--pill);border:1px solid var(--ink-3);background:rgba(29,31,63,.45)}.ds-fact b{font:500 .78rem/1 var(--mono);color:var(--pillar-hi)}.ds-goal{font:500 .8rem/1 var(--mono);padding:.5rem .8rem;border-radius:var(--pill);border:1px solid var(--ink-3);color:var(--text-2)}.ds-goal.ds-on{border-color:rgba(255,196,107,.6);color:var(--core-hi);background:rgba(255,106,61,.1)}"
+    },
+    {
+      "name": "Pillar Card",
+      "kind": "card",
+      "refersTo": "pillar-card",
+      "description": "The icon's pillar as a card: lavender-white gradient, 64px radius, dashed row rules.",
+      "html": "<div class=\"ds-pillar\"><h3>The IDE you know</h3><p>IntelliJ look, tool windows and shortcuts.</p><ul><li><b>Editor</b><span>Completion from language servers</span></li><li><b>Git</b><span>Commit, log, branches, review</span></li></ul></div>",
+      "css": ":host{--ink-0:#090a17;--ink-1:#11122a;--ink-2:#1d1f3f;--ink-3:#2a2d57;--pillar-hi:#f4f2ff;--pillar-lo:#a9a6d9;--text-2:#c3c0ea;--text-3:#9793c9;--orbit:#8f88ff;--violet:#9a8cff;--teal:#5ad1c4;--amber:#ffb35c;--core-hi:#ffc46b;--core:#ff6a3d;--core-lo:#e0356f;--cream:#fff4e0;--core-grad:linear-gradient(135deg,var(--core-hi),var(--core) 45%,var(--core-lo));--pillar-grad:linear-gradient(180deg,var(--pillar-hi),var(--pillar-lo));--display:'Bricolage Grotesque','Avenir Next',sans-serif;--body:'Hanken Grotesk','Avenir Next',sans-serif;--mono:'Azeret Mono',ui-monospace,'SF Mono',monospace;--ease:cubic-bezier(.16,1,.3,1);--pill:999px} .ds-pillar{padding:2.4rem 1.8rem;border-radius:64px;background:var(--pillar-grad);color:#15163a;box-shadow:0 30px 60px -30px rgba(0,0,0,.9),inset 0 2px 0 rgba(255,255,255,.6);font:400 .95rem/1.6 var(--body)}.ds-pillar h3{font:700 1.6rem/1.25 var(--display);letter-spacing:-.02em;margin:0 0 .6rem}.ds-pillar p{color:#3a3b6b;margin:0 0 1.4rem}.ds-pillar ul{list-style:none;margin:0;padding:0}.ds-pillar li{display:grid;grid-template-columns:6rem 1fr;gap:.8rem;padding:.6rem 0;border-top:1px dashed rgba(21,22,58,.2);color:#2b2c58}.ds-pillar b{color:#15163a}"
+    },
+    {
+      "name": "Ring Panel",
+      "kind": "card",
+      "refersTo": "ring-panel",
+      "description": "Inside (dashed orbit border) versus outside (solid hairline) the sandbox ring, with state marks.",
+      "html": "<div class=\"ds-rings\"><div class=\"ds-ring\"><h3><span class=\"ds-mk-in\"></span>Inside the ring</h3><p>read and write your project <code>~/your-project</code></p></div><div class=\"ds-ring ds-out\"><h3><span class=\"ds-mk-out\"></span>Kept outside</h3><p>cloud credentials <code>~/.aws</code></p></div></div>",
+      "css": ":host{--ink-0:#090a17;--ink-1:#11122a;--ink-2:#1d1f3f;--ink-3:#2a2d57;--pillar-hi:#f4f2ff;--pillar-lo:#a9a6d9;--text-2:#c3c0ea;--text-3:#9793c9;--orbit:#8f88ff;--violet:#9a8cff;--teal:#5ad1c4;--amber:#ffb35c;--core-hi:#ffc46b;--core:#ff6a3d;--core-lo:#e0356f;--cream:#fff4e0;--core-grad:linear-gradient(135deg,var(--core-hi),var(--core) 45%,var(--core-lo));--pillar-grad:linear-gradient(180deg,var(--pillar-hi),var(--pillar-lo));--display:'Bricolage Grotesque','Avenir Next',sans-serif;--body:'Hanken Grotesk','Avenir Next',sans-serif;--mono:'Azeret Mono',ui-monospace,'SF Mono',monospace;--ease:cubic-bezier(.16,1,.3,1);--pill:999px} .ds-rings{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem}.ds-ring{padding:1.8rem;border-radius:40px;border:1px dashed rgba(143,136,255,.4);background:rgba(17,18,42,.55);color:var(--text-2);font:400 .97rem/1.6 var(--body)}.ds-ring.ds-out{border-style:solid;border-color:var(--ink-3);background:rgba(9,10,23,.6)}.ds-ring h3{display:flex;align-items:center;gap:.7rem;margin:0 0 .8rem;font:700 1.3rem/1.25 var(--display);color:var(--pillar-hi)}.ds-ring code{font:400 .8rem var(--mono);color:var(--text-3)}.ds-mk-in,.ds-mk-out{position:relative;display:inline-block;width:.9rem;height:.9rem;border-radius:50%;flex:none}.ds-mk-in{background:var(--teal);box-shadow:0 0 0 4px rgba(90,209,196,.2)}.ds-mk-out{border:2px solid var(--core)}.ds-mk-out::after{content:'';position:absolute;left:50%;top:-2px;bottom:-2px;width:2px;margin-left:-1px;background:var(--core);transform:rotate(45deg)}"
+    },
+    {
+      "name": "Orbit Target",
+      "kind": "custom",
+      "refersTo": "orbit-target",
+      "description": "Mono pill over the orbit canvas; resolves to allowed (teal) or blocked (ember).",
+      "html": "<div class=\"ds-targets\"><button class=\"ds-target\" type=\"button\"><span class=\"ds-mk\"></span>~/.ssh</button><button class=\"ds-target ds-hit\" type=\"button\"><span class=\"ds-mk\"></span>~/.aws<span class=\"ds-st\">blocked</span></button><button class=\"ds-target ds-ok\" type=\"button\"><span class=\"ds-mk ds-in\"></span>repo.maven.apache.org<span class=\"ds-st\">allowed</span></button></div>",
+      "css": ":host{--ink-0:#090a17;--ink-1:#11122a;--ink-2:#1d1f3f;--ink-3:#2a2d57;--pillar-hi:#f4f2ff;--pillar-lo:#a9a6d9;--text-2:#c3c0ea;--text-3:#9793c9;--orbit:#8f88ff;--violet:#9a8cff;--teal:#5ad1c4;--amber:#ffb35c;--core-hi:#ffc46b;--core:#ff6a3d;--core-lo:#e0356f;--cream:#fff4e0;--core-grad:linear-gradient(135deg,var(--core-hi),var(--core) 45%,var(--core-lo));--pillar-grad:linear-gradient(180deg,var(--pillar-hi),var(--pillar-lo));--display:'Bricolage Grotesque','Avenir Next',sans-serif;--body:'Hanken Grotesk','Avenir Next',sans-serif;--mono:'Azeret Mono',ui-monospace,'SF Mono',monospace;--ease:cubic-bezier(.16,1,.3,1);--pill:999px} .ds-targets{display:flex;flex-wrap:wrap;gap:.6rem;padding:1rem;background:var(--ink-1)}.ds-target{display:inline-flex;align-items:center;gap:.45rem;padding:.38rem .72rem .38rem .55rem;font:500 .76rem/1 var(--mono);color:var(--text-2);cursor:pointer;border-radius:var(--pill);border:1px solid rgba(143,136,255,.28);background:rgba(13,14,33,.82);transition:color .3s,border-color .3s,background .3s}.ds-target:hover,.ds-target:focus-visible{color:var(--pillar-hi);border-color:rgba(143,136,255,.7);outline:none}.ds-mk{position:relative;width:.7rem;height:.7rem;border-radius:50%;border:1.6px solid var(--text-3)}.ds-mk::after{content:'';position:absolute;left:50%;top:-1px;bottom:-1px;width:1.6px;margin-left:-.8px;background:var(--text-3);transform:rotate(45deg)}.ds-mk.ds-in{border:0;background:var(--teal);box-shadow:0 0 0 3px rgba(90,209,196,.18)}.ds-mk.ds-in::after{display:none}.ds-st{font:600 .66rem/1 var(--body);letter-spacing:.02em}.ds-hit{color:#ffd9cf;border-color:rgba(255,106,61,.8);background:rgba(60,18,24,.9)}.ds-hit .ds-st{color:var(--core-hi)}.ds-hit .ds-mk{border-color:var(--core)}.ds-hit .ds-mk::after{background:var(--core)}.ds-ok{color:#d6fff9;border-color:rgba(90,209,196,.8);background:rgba(10,44,44,.9)}.ds-ok .ds-st{color:var(--teal)}"
+    },
+    {
+      "name": "Dotted Orbit Rule",
+      "kind": "custom",
+      "description": "The line language: round dots, wide gaps, orbit lavender.",
+      "html": "<div class=\"ds-ground\"><hr class=\"ds-orbit-rule\"></div>",
+      "css": ":host{--ink-0:#090a17;--ink-1:#11122a;--ink-2:#1d1f3f;--ink-3:#2a2d57;--pillar-hi:#f4f2ff;--pillar-lo:#a9a6d9;--text-2:#c3c0ea;--text-3:#9793c9;--orbit:#8f88ff;--violet:#9a8cff;--teal:#5ad1c4;--amber:#ffb35c;--core-hi:#ffc46b;--core:#ff6a3d;--core-lo:#e0356f;--cream:#fff4e0;--core-grad:linear-gradient(135deg,var(--core-hi),var(--core) 45%,var(--core-lo));--pillar-grad:linear-gradient(180deg,var(--pillar-hi),var(--pillar-lo));--display:'Bricolage Grotesque','Avenir Next',sans-serif;--body:'Hanken Grotesk','Avenir Next',sans-serif;--mono:'Azeret Mono',ui-monospace,'SF Mono',monospace;--ease:cubic-bezier(.16,1,.3,1);--pill:999px} .ds-ground{padding:2rem;background:var(--ink-1)}.ds-orbit-rule{height:6px;margin:0;border:0;background:radial-gradient(circle,rgba(143,136,255,.5) 1.6px,transparent 2px) 0 50%/18px 6px repeat-x}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Hearth in Orbit",
+    "overview": "The system is the app icon at room scale. A glowing ember core sits between two lavender-white pillars, agents circle it on a dotted ring, and the dark is a deep midnight indigo that runs from a lifted tile tone at the top of the page to near-black at the edges. Each device on the page comes from that icon: pill-shaped pillars become cards, the core becomes the primary action and the highlighted phrase, and the dotted orbit becomes the system's line language. The ring is also the sandbox, so \"inside\" and \"outside\" are spatial ideas the page draws rather than only labels.\n\nDensity is moderate and editorial. Large heavy display type sits above calm body copy on generous section spacing. Proof comes from real screenshots in quiet frames, and the one live device is the orbit canvas in the hero. The ember is rare. Most of the surface is indigo and lavender, and the warm gradient marks the one thing in view that is lit: the core, the copy action, or the active state. Fire stays quiet. The core glows but nothing burns.",
+    "keyCharacteristics": [
+      "Midnight indigo ground with tonal lifts, built from layered radial and linear gradients rather than flat fills.",
+      "Lavender pillar white for type and structure, with a three-step text ramp (pillar-hi, text-2, text-3).",
+      "A single ember gradient (core-hi to core to core-lo) kept for what is lit or active.",
+      "Agent dots (violet, teal, amber, rose) used only as data colours that identify an agent or a state.",
+      "Dotted orbit strokes with round dots and wide gaps as dividers and connectors.",
+      "Generous radii, from fully rounded pills down to soft 16px frames, and no sharp corners on containers."
+    ],
+    "rules": [
+      {
+        "name": "The One Ember Rule",
+        "body": "The ember gradient and core-hi mark what is lit or actionable. That means the core, the primary action, the current state, and one highlighted phrase per heading. Never use them for decoration, section backgrounds or secondary buttons.",
+        "section": "colors"
+      },
+      {
+        "name": "The Data-Colour Rule",
+        "body": "Violet, teal, amber and rose identify an agent or a state. They do not decorate, and they never fill large surfaces. Teal always means allowed or done.",
+        "section": "colors"
+      },
+      {
+        "name": "The Lit Phrase Rule",
+        "body": "A headline may light exactly one closing phrase in core-hi. No other colour is used inside headings.",
+        "section": "typography"
+      },
+      {
+        "name": "The Terminal Truth Rule",
+        "body": "Anything a user would type or see in a shell is set in Azeret Mono. Prose is never set in mono.",
+        "section": "typography"
+      },
+      {
+        "name": "The Only Fire Glows Rule",
+        "body": "Coloured glow belongs to the ember core alone. Every other shadow is a dark, diffuse drop.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep the ground indigo and layered: a tile-to-night linear wash with at most one ember bloom and one violet bloom behind content.",
+      "Do keep the ember gradient and core-hi for the one lit thing in view: the core, the primary action, the current state or the lit headline phrase.",
+      "Do draw state as a mark plus colour: a solid teal dot for allowed, a crossed ring for blocked, a dashed ring for not yet.",
+      "Do use dotted orbit rules (round dots, 16 to 18px pitch, orbit lavender at about 0.5 alpha) to separate sections and connect sequences.",
+      "Do set commands, paths, hosts, versions and file names in Azeret Mono with ligatures off.",
+      "Do frame real product screenshots in the 16px frame with its 6px lifted-tile halo, and caption them in text-3.",
+      "Do let radius grow with container size, with full pills for chips and targets.",
+      "Do honour reduced motion: freeze the orbit, drop smooth scroll and keep transitions near zero."
+    ],
+    "donts": [
+      "Don't spread the ember onto section backgrounds, borders of ordinary cards, secondary buttons or decorative icons.",
+      "Don't use agent data colours (violet, teal, amber, rose) as decoration or as large fills. Teal must keep meaning allowed or done.",
+      "Don't put coloured glows on anything but the ember core. Other shadows are dark, long and diffuse.",
+      "Don't use square-cornered containers or solid black (#000) grounds.",
+      "Don't add uppercase tracked labels or kicker lines above headings. Headings open their sections directly."
+    ]
+  }
+}

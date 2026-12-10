@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "site/assets/site.css"
+        ],
+        "createdAt": "2026-12-10T21:14:16.487Z",
+        "reason": "Brand core: the app icon (src-tauri/icons/source/app-icon.svg) blurs a glow around its ember core; the page reserves this glow for the crossbar core only (direction contract)"
+      }
+    ]
+  }
+}
