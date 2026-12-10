@@ -198,6 +198,7 @@ const handlers: Record<string, (a: any) => any> = {
     { name: "main", isRemote: false, isCurrent: false, upstream: "origin/main", track: "", subject: "Release 1.4", date: new Date(now - 86400e3).toISOString() },
   ],
   git_log: () => Array.from({ length: 30 }, (_, i) => ({ hash: (i * 7919).toString(16).padStart(40, "a"), subject: i === 0 ? "Add voucher model" : `Commit number ${30 - i}`, author: i % 2 ? "Alex" : "Sam", date: new Date(now - i * 3600e3).toISOString(), refs: i === 0 ? "HEAD -> feature/vouchers" : i === 3 ? "origin/main, main" : "" })),
+  git_ignore: ({ directory }) => `${directory}/.gitignore`,
   git_show: () => "diff --git a/x b/x\n@@ -1,2 +1,2 @@\n-old\n+new\n context",
   git_diff: () => "@@ -1,3 +1,4 @@\n package shop;\n+import java.util.*;\n public class X {}\n",
   git_head_content: () => "",

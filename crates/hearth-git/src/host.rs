@@ -495,6 +495,45 @@ pub fn discard(paths: &[String], untracked: &[String], dir: &str) -> OpResult {
     out
 }
 
+/// Appends `patterns` to the repository's top-level `.gitignore` (created if missing), skipping
+/// lines that are already there. Returns the file's path.
+pub fn add_to_gitignore(patterns: &[String], dir: &str) -> Result<String, String> {
+    let top = toplevel(dir).ok_or("Not a Git repository.")?;
+    let path = Path::new(&top).join(".gitignore");
+    let existing = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(format!("Can't read .gitignore: {e}")),
+    };
+    let updated = with_ignore_patterns(&existing, patterns)?;
+    if updated != existing {
+        std::fs::write(&path, updated).map_err(|e| format!("Can't write .gitignore: {e}"))?;
+    }
+    Ok(path.to_string_lossy().into_owned())
+}
+
+/// `existing` with the missing `patterns` appended, one per line. One pattern per line only:
+/// no line breaks, no NUL, not blank.
+pub fn with_ignore_patterns(existing: &str, patterns: &[String]) -> Result<String, String> {
+    if patterns.iter().any(|p| p.trim().is_empty() || p.contains(['\n', '\r', '\0'])) {
+        return Err("Invalid .gitignore pattern.".into());
+    }
+    let present: std::collections::HashSet<&str> = existing.lines().map(str::trim_end).collect();
+    let mut out = existing.to_string();
+    let mut added = std::collections::HashSet::new();
+    for p in patterns {
+        if present.contains(p.as_str()) || !added.insert(p.as_str()) {
+            continue;
+        }
+        if !out.is_empty() && !out.ends_with('\n') {
+            out.push('\n');
+        }
+        out.push_str(p);
+        out.push('\n');
+    }
+    Ok(out)
+}
+
 pub fn show(commit: &str, dir: &str) -> String {
     if !commit.chars().all(|c| c.is_ascii_hexdigit()) || commit.is_empty() {
         return String::new();
@@ -646,5 +685,31 @@ mod tests {
         assert!(safe_read_arguments(&["stash", "pop"]).is_none());
         assert!(safe_read_arguments(&["config", "user.name", "x"]).is_none());
         assert_eq!(safe_read_arguments(&["diff", "HEAD"]).unwrap(), vec!["diff", "--no-ext-diff", "--no-textconv", "HEAD"]);
+    }
+
+    #[test]
+    fn ignored_files_leave_the_unversioned_list() {
+        let repo = tempfile::tempdir().unwrap();
+        let dir = repo.path().canonicalize().unwrap().to_string_lossy().into_owned();
+        assert!(Command::new("/usr/bin/git").args(["init", "-q", &dir]).status().unwrap().success());
+        std::fs::create_dir_all(format!("{dir}/$MAVEN_REPOSITORY$/org")).unwrap();
+        std::fs::write(format!("{dir}/$MAVEN_REPOSITORY$/org/a.pom"), "x").unwrap();
+        std::fs::write(format!("{dir}/.project"), "x").unwrap();
+        std::fs::write(format!("{dir}/keep.txt"), "x").unwrap();
+        assert_eq!(snapshot(&dir).changes.len(), 3);
+        let file = add_to_gitignore(&["/$MAVEN_REPOSITORY$/".into(), "/.project".into()], &dir).unwrap();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "/$MAVEN_REPOSITORY$/\n/.project\n");
+        let left: Vec<String> = snapshot(&dir).changes.into_iter().map(|c| c.path).collect();
+        assert_eq!(left, vec![".gitignore", "keep.txt"]);
+    }
+
+    #[test]
+    fn gitignore_patterns_are_appended_once() {
+        let p = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(with_ignore_patterns("", &p(&["/.project"])).unwrap(), "/.project\n");
+        assert_eq!(with_ignore_patterns("target/", &p(&["/.project", "/.project"])).unwrap(), "target/\n/.project\n");
+        assert_eq!(with_ignore_patterns("/.project\n", &p(&["/.project"])).unwrap(), "/.project\n");
+        assert!(with_ignore_patterns("", &p(&["a\nb"])).is_err());
+        assert!(with_ignore_patterns("", &p(&["  "])).is_err());
     }
 }

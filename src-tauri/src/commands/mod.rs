@@ -89,6 +89,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         git::git_stage_all,
         git::git_unstage_all,
         git::git_discard,
+        git::git_ignore,
         git::git_show,
         git::git_log,
         git::git_stash_diff,

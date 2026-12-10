@@ -16,6 +16,7 @@ const ICONS = {
   // tool windows
   project: "expui/toolwindows/project",
   commit: "expui/toolwindows/commit",
+  gitignore: "expui/fileTypes/gitignore",
   vcs: "expui/toolwindows/vcs",
   changes: "expui/toolwindows/changes",
   run: "expui/toolwindows/run",

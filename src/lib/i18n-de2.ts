@@ -584,4 +584,11 @@ export const DE2: Record<string, string> = {
   "Provided by a library or auto-configuration": "Kommt aus einer Bibliothek oder Auto-Konfiguration",
   "external": "extern",
   "No request mappings in the code": "Keine Request-Mappings im Code",
+  "Add to .gitignore": "Zu .gitignore hinzufügen",
+  "this file": "diese Datei",
+  "folder": "Ordner",
+  "all files with this extension": "alle Dateien mit dieser Endung",
+  "Added to .gitignore": "Zu .gitignore hinzugefügt",
+  "Open .gitignore": ".gitignore öffnen",
+  "Can't update .gitignore": ".gitignore konnte nicht geändert werden",
 };

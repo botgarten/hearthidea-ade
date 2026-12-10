@@ -123,9 +123,12 @@ fn settings(id: ServerId) -> Value {
             },
             "redhat": {"telemetry": {"enabled": false}},
         }),
-        ServerId::Java => {
-            json!({"java": {"completion": {"maxResults": 500, "importOrder": ["java", "javax", "org", "com"]}}})
-        }
+        // Eclipse metadata (.project, .classpath, .settings) goes into jdtls' own workspace,
+        // not into the user's project, where it would show up as unversioned files.
+        ServerId::Java => json!({"java": {
+            "completion": {"maxResults": 500, "importOrder": ["java", "javax", "org", "com"]},
+            "import": {"generatesMetadataFilesAtProjectRoot": false},
+        }}),
         ServerId::Spring => json!({"boot-java": {"java": {"reconcilers": true}}, "spring-boot": {}, "http": {}}),
         _ => json!({}),
     }
@@ -544,6 +547,11 @@ fn rpc_error(message: &str) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn jdtls_keeps_metadata_out_of_the_project() {
+        assert_eq!(settings(ServerId::Java)["java"]["import"]["generatesMetadataFilesAtProjectRoot"], json!(false));
+    }
 
     #[test]
     fn spring_requests_map_to_jdtls_commands() {

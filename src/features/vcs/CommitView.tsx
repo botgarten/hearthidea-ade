@@ -6,6 +6,7 @@ import { ToolWindow } from "../../workbench/ToolWindow";
 import { Check, Empty, Icon, IconButton, Button, cx, fileIcon, useMenu } from "../../ui";
 import { useT } from "../../lib/i18n";
 import { confirmDialog } from "../../lib/prompt";
+import { ignoreChoices } from "./gitignore";
 
 export function vcsClass(c: FileChange): string {
   if (c.conflict) return "vcs-C";
@@ -109,7 +110,29 @@ export default function CommitView() {
         ? { label: t("Unstage"), icon: "remove", run: () => attempt(() => api.gitUnstage(root, [c.path])).then(refreshGit) }
         : { label: t("Stage"), icon: "add", run: () => attempt(() => api.gitStage(root, [c.path])).then(refreshGit) },
       { label: t("Rollback…"), icon: "rollback", shortcut: "⌥⌘Z", run: () => rollback([c]) },
+      ...(untracked
+        ? [
+            { separator: true },
+            {
+              label: t("Add to .gitignore"),
+              icon: "gitignore" as const,
+              children: ignoreChoices(c.path).map((o) => ({
+                label: o.pattern,
+                shortcut: o.kind === "file" ? t("this file") : o.kind === "folder" ? t("folder") : t("all files with this extension"),
+                run: () => ignore(o.pattern),
+              })),
+            },
+          ]
+        : []),
     ]);
+  };
+
+  const ignore = async (pattern: string) => {
+    const file = await attempt(() => api.gitIgnore(root, [pattern]), "Can't update .gitignore");
+    if (!file) return;
+    refreshGit();
+    const rel = file.startsWith(root + "/") ? file.slice(root.length + 1) : null;
+    notify("success", t("Added to .gitignore"), pattern, rel ? { label: t("Open .gitignore"), run: () => openFile(rel) } : undefined);
   };
 
   const rollback = async (items: FileChange[]) => {

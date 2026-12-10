@@ -225,5 +225,9 @@ async fn spring_tools_indexes_beans_and_completes_properties() {
     let got = complete_eventually(&lsp, &root, &props, "server.p\n", 0, 8, None, "server.port").await;
     eprintln!("completions: {:?}", got.iter().take(8).collect::<Vec<_>>());
     assert!(got.iter().any(|l| l.starts_with("server.port")));
+    // jdtls keeps its Eclipse metadata out of the project (no unversioned files for Git).
+    for f in [".project", ".classpath", ".settings", ".factorypath"] {
+        assert!(!std::path::Path::new(&format!("{root}/{f}")).exists(), "{f} written into the project");
+    }
     lsp.kill_all();
 }

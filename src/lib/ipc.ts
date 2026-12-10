@@ -661,6 +661,8 @@ export const api = {
   gitStageAll: (directory: string) => call<string>("git_stage_all", d(directory)),
   gitUnstageAll: (directory: string) => call<string>("git_unstage_all", d(directory)),
   gitDiscard: (directory: string, paths: string[], untracked: string[]) => call<string>("git_discard", d(directory, { paths, untracked })),
+  /** Appends patterns to the repository's top-level .gitignore; returns its path. */
+  gitIgnore: (directory: string, patterns: string[]) => call<string>("git_ignore", d(directory, { patterns })),
   gitShow: (directory: string, commit: string) => call<string>("git_show", d(directory, { commit })),
   gitLog: (directory: string, ref?: string, limit?: number) => call<Commit[]>("git_log", d(directory, { ref, limit })),
   gitStashDiff: (directory: string, index: number) => call<string>("git_stash_diff", d(directory, { index })),

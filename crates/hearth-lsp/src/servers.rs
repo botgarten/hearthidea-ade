@@ -357,6 +357,8 @@ pub fn launch(id: ServerId, root: &str) -> HearthResult<LaunchSpec> {
                         "-Declipse.product=org.eclipse.jdt.ls.core.product".into(),
                         "-Dosgi.checkConfiguration=true".into(),
                         "-Dlog.level=WARNING".into(),
+                        // Eclipse metadata into jdtls' workspace, not the user's project.
+                        "-Djava.import.generatesMetadataFilesAtProjectRoot=false".into(),
                         "-Xms256m".into(),
                         "-Xmx2G".into(),
                         "--add-modules=ALL-SYSTEM".into(),

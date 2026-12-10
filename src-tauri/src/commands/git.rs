@@ -80,6 +80,12 @@ pub async fn git_discard(directory: String, paths: Vec<String>, untracked: Vec<S
 }
 
 #[tauri::command]
+pub async fn git_ignore(directory: String, patterns: Vec<String>) -> HearthResult<String> {
+    let d = root(&directory)?;
+    blocking(move || host::add_to_gitignore(&patterns, &d).map_err(HearthError::Git)).await?
+}
+
+#[tauri::command]
 pub async fn git_show(directory: String, commit: String) -> HearthResult<String> {
     let d = root(&directory)?;
     blocking(move || host::show(&commit, &d)).await
