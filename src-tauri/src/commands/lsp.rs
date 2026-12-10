@@ -84,12 +84,19 @@ pub async fn lsp_servers() -> HearthResult<Vec<ServerStatus>> {
 pub async fn lsp_install(state: State<'_, AppState>, id: ServerId) -> HearthResult<ServerStatus> {
     blocking(move || servers::install(id)).await??;
     state.lsp.stop(Some(id));
+    // jdtls loads Spring Tools' bundles at start.
+    if id == ServerId::Spring {
+        state.lsp.stop(Some(ServerId::Java));
+    }
     blocking(move || servers::status(id)).await
 }
 
 #[tauri::command]
 pub async fn lsp_uninstall(state: State<'_, AppState>, id: ServerId) -> HearthResult<ServerStatus> {
     state.lsp.stop(Some(id));
+    if id == ServerId::Spring {
+        state.lsp.stop(Some(ServerId::Java));
+    }
     blocking(move || servers::uninstall(id)).await??;
     blocking(move || servers::status(id)).await
 }
@@ -98,4 +105,11 @@ pub async fn lsp_uninstall(state: State<'_, AppState>, id: ServerId) -> HearthRe
 #[tauri::command]
 pub fn lsp_restart(state: State<'_, AppState>) {
     state.lsp.stop(None);
+}
+
+/// Spring Tools' index (beans, injection points, request mappings) of the project's source.
+#[tauri::command]
+pub async fn spring_index(state: State<'_, AppState>, directory: String) -> HearthResult<Vec<hearth_lsp::SpringProjectIndex>> {
+    let d = root(&directory)?;
+    state.lsp.spring_index(&d).await
 }

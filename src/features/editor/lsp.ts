@@ -15,7 +15,10 @@ import { t } from "../../lib/i18n";
 
 /** The server for a file (mirrors `ServerId::for_path` in Rust). */
 export function lspServerFor(path: string): LspServerId | null {
-  const m = /\.([^./]+)$/.exec(path.toLowerCase());
+  const name = path.toLowerCase().split("/").pop() ?? "";
+  // Spring Boot config: Spring Tools (YAML falls back to the YAML server in Rust when it's missing).
+  if (/^(application|bootstrap)(-[^.]+)?\.properties$/.test(name)) return "spring";
+  const m = /\.([^./]+)$/.exec(name);
   switch (m?.[1]) {
     case "java": return "java";
     case "js": case "mjs": case "cjs": case "jsx": case "ts": case "mts": case "cts": case "tsx": return "typescript";

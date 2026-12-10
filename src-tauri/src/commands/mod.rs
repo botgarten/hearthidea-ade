@@ -118,6 +118,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         build::build_runs,
         build::build_start,
         build::spring_actuator,
+        lsp::spring_index,
         build::build_stop,
         build::build_output,
         build::build_clear,

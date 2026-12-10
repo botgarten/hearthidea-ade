@@ -991,3 +991,7 @@ mark, .hl { background: var(--bg-search-match); color: inherit; border-radius: 2
 .http-method.put, .http-method.patch { color: var(--warning); }
 .http-method.delete { color: var(--danger); }
 .spring-snippet { text-align: left; background: var(--bg-elev); padding: 8px 10px; border-radius: var(--radius-toolbar-button); margin: 8px 0; user-select: text; }
+.segmented { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius-toolbar-button); overflow: hidden; margin-right: 6px; flex: none; }
+.segmented .btn.small { border: 0; border-radius: 0; height: 20px; padding: 0 8px; background: transparent; color: var(--fg-secondary); }
+.segmented .btn.small + .btn.small { border-left: 1px solid var(--border); }
+.segmented .btn.small.pressed { background: var(--bg-selected, var(--bg-elev)); color: var(--fg); font-weight: 600; }

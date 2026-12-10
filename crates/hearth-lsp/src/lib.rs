@@ -10,8 +10,8 @@ use parking_lot::Mutex;
 use serde::Serialize;
 use serde_json::{Value, json};
 pub use servers::{ServerId, ServerStatus};
-use std::collections::HashMap;
-use std::sync::Arc;
+use std::collections::{BTreeMap, HashMap};
+use std::sync::{Arc, Weak};
 use std::time::Duration;
 use tokio::sync::OnceCell;
 
@@ -31,6 +31,65 @@ type Slot = Arc<OnceCell<Result<Arc<Client>, String>>>;
 pub struct Lsp {
     servers: Mutex<HashMap<(String, ServerId), Slot>>,
     sink: Box<dyn Fn(LspEvent) + Send + Sync>,
+    me: Weak<Lsp>,
+    /// Spring servers by project root, from the moment they are spawned (jdtls calls them
+    /// back with classpath events while they are still initializing).
+    spring: Mutex<HashMap<String, Weak<Client>>>,
+    /// Java projects jdtls reported to Spring Tools: root → project URI → project name.
+    spring_projects: Mutex<HashMap<String, BTreeMap<String, String>>>,
+}
+
+/// Spring Tools' index of one Java project (`spring/index/beans`).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpringProjectIndex {
+    pub name: String,
+    pub uri: String,
+    /// `false` while the project is still being indexed.
+    pub indexed: bool,
+    pub beans: Value,
+}
+
+/// Requests Spring Tools sends its client, answered by jdtls (`sts.java.*` commands of the
+/// Spring Tools bundles in jdtls).
+fn sts_java_command(method: &str) -> Option<&'static str> {
+    Some(match method {
+        "sts/addClasspathListener" => "sts.java.addClasspathListener",
+        "sts/removeClasspathListener" => "sts.java.removeClasspathListener",
+        "sts/javaType" => "sts.java.type",
+        "sts/javadoc" => "sts.java.javadoc",
+        "sts/javadocHoverLink" => "sts.java.javadocHoverLink",
+        "sts/javaLocation" => "sts.java.location",
+        "sts/javaSearchTypes" => "sts.java.search.types",
+        "sts/javaSearchPackages" => "sts.java.search.packages",
+        "sts/javaSubTypes" => "sts.java.hierarchy.subtypes",
+        "sts/javaSuperTypes" => "sts.java.hierarchy.supertypes",
+        "sts/javaCodeComplete" => "sts.java.code.completions",
+        "sts/project/gav" => "sts.project.gav",
+        _ => return None,
+    })
+}
+
+/// The arguments jdtls gets: the classpath listener takes the bare callback id, the rest the params.
+fn sts_java_arguments(method: &str, params: Value) -> Value {
+    match method {
+        "sts/addClasspathListener" | "sts/removeClasspathListener" => json!([params.get("callbackCommandId").cloned().unwrap_or(Value::Null)]),
+        _ => json!([params]),
+    }
+}
+
+/// Projects in a classpath callback: positional `[uri, name, deleted, …]`, or batched
+/// (each argument such a list). Returns (uri, name, deleted).
+fn classpath_events(arguments: &Value) -> Vec<(String, String, bool)> {
+    let Some(args) = arguments.as_array() else { return vec![] };
+    let one = |a: &[Value]| -> Option<(String, String, bool)> {
+        Some((a.first()?.as_str()?.to_string(), a.get(1)?.as_str()?.to_string(), a.get(2)?.as_bool().unwrap_or(false)))
+    };
+    if args.first().is_some_and(Value::is_array) {
+        args.iter().filter_map(|e| e.as_array().and_then(|a| one(a))).collect()
+    } else {
+        one(args).into_iter().collect()
+    }
 }
 
 /// Completion results, normalized from `CompletionItem[]` or `CompletionList`.
@@ -67,6 +126,7 @@ fn settings(id: ServerId) -> Value {
         ServerId::Java => {
             json!({"java": {"completion": {"maxResults": 500, "importOrder": ["java", "javax", "org", "com"]}}})
         }
+        ServerId::Spring => json!({"boot-java": {"java": {"reconcilers": true}}, "spring-boot": {}, "http": {}}),
         _ => json!({}),
     }
 }
@@ -85,10 +145,16 @@ fn init_params(root: &str, id: ServerId) -> Value {
             o
         }
         ServerId::Java => {
-            // java-debug only loads at start: installing it restarts jdtls.
-            let bundles: Vec<String> = servers::java_debug_jar().map(|p| p.to_string_lossy().into_owned()).into_iter().collect();
+            // Bundles only load at start: installing java-debug or Spring Tools restarts jdtls.
+            let bundles: Vec<String> = servers::java_debug_jar()
+                .into_iter()
+                .chain(servers::spring_jdtls_bundles())
+                .map(|p| p.to_string_lossy().into_owned())
+                .collect();
             json!({"settings": settings(id), "bundles": bundles})
         }
+        // Classpaths come from jdtls (see `Lsp::bridge`).
+        ServerId::Spring => json!({"workspaceFolders": [uri], "enableJdtClasspath": true}),
         _ => Value::Null,
     };
     json!({
@@ -123,9 +189,12 @@ fn init_params(root: &str, id: ServerId) -> Value {
 
 impl Lsp {
     pub fn new(sink: impl Fn(LspEvent) + Send + Sync + 'static) -> Arc<Self> {
-        Arc::new(Self {
+        Arc::new_cyclic(|me| Self {
             servers: Mutex::new(HashMap::new()),
             sink: Box::new(sink),
+            me: me.clone(),
+            spring: Mutex::new(HashMap::new()),
+            spring_projects: Mutex::new(HashMap::new()),
         })
     }
 
@@ -173,6 +242,7 @@ impl Lsp {
         self.emit(root, id, "starting", None);
         let result = async {
             let c = Client::spawn(&spec, root, file_uri(root))?;
+            self.bridge(root, id, &c);
             let init = c
                 .request("initialize", init_params(root, id), START_TIMEOUT)
                 .await;
@@ -203,6 +273,80 @@ impl Lsp {
                 Err(e.to_string())
             }
         }
+    }
+
+    /// Spring Tools gets its Java data from jdtls: its `sts/*` requests become jdtls commands,
+    /// and jdtls' classpath callbacks (`workspace/executeClientCommand`) go back to it.
+    fn bridge(&self, root: &str, id: ServerId, c: &Arc<Client>) {
+        let me = self.me.clone();
+        let root = root.to_string();
+        let handler: client::RequestHandler = match id {
+            ServerId::Spring => {
+                self.spring.lock().insert(root.clone(), Arc::downgrade(c));
+                Arc::new(move |method, params| {
+                    if method == "sts/moveCursor" {
+                        return Some(Box::pin(async { Ok(json!({"applied": false})) }));
+                    }
+                    let command = sts_java_command(method)?;
+                    let arguments = sts_java_arguments(method, params);
+                    let (me, root) = (me.clone(), root.clone());
+                    Some(Box::pin(async move {
+                        let lsp = me.upgrade().ok_or_else(|| rpc_error("Shutting down"))?;
+                        let java = lsp.client(&root, ServerId::Java).await.map_err(|e| rpc_error(&e.to_string()))?;
+                        java.request("workspace/executeCommand", json!({"command": command, "arguments": arguments}), START_TIMEOUT)
+                            .await
+                            .map_err(|e| rpc_error(&e.to_string()))
+                    }))
+                })
+            }
+            ServerId::Java => Arc::new(move |method, params| {
+                if method != "workspace/executeClientCommand" {
+                    return None;
+                }
+                let command = params.get("command").and_then(Value::as_str)?.to_string();
+                if !command.starts_with("sts4.") {
+                    return None;
+                }
+                let arguments = params.get("arguments").cloned().unwrap_or(json!([]));
+                let lsp = me.upgrade()?;
+                if command.starts_with("sts4.classpath.") {
+                    let mut all = lsp.spring_projects.lock();
+                    let projects = all.entry(root.clone()).or_default();
+                    for (uri, name, deleted) in classpath_events(&arguments) {
+                        if deleted { projects.remove(&uri) } else { projects.insert(uri, name) };
+                    }
+                }
+                let spring = lsp.spring.lock().get(&root).and_then(Weak::upgrade);
+                Some(Box::pin(async move {
+                    let spring = spring.ok_or_else(|| rpc_error("Spring Tools isn't running"))?;
+                    spring
+                        .request("workspace/executeCommand", json!({"command": command, "arguments": arguments}), START_TIMEOUT)
+                        .await
+                        .map_err(|e| rpc_error(&e.to_string()))
+                }))
+            }),
+            _ => return,
+        };
+        *c.handler.lock() = Some(handler);
+    }
+
+    /// Beans (with their injection points and request mappings) of every Java project in the
+    /// workspace, from Spring Tools' index of the source. Starts Spring Tools and jdtls.
+    pub async fn spring_index(&self, root: &str) -> HearthResult<Vec<SpringProjectIndex>> {
+        if servers::status(ServerId::Spring).path.is_none() {
+            return Err(HearthError::not_found("Spring Tools is not installed."));
+        }
+        let spring = self.client(root, ServerId::Spring).await?;
+        self.client(root, ServerId::Java).await?;
+        let projects = self.spring_projects.lock().get(root).cloned().unwrap_or_default();
+        let mut out = vec![];
+        for (uri, name) in projects {
+            let beans = spring
+                .request("spring/index/beans", json!({"projectName": name}), Duration::from_secs(60))
+                .await?;
+            out.push(SpringProjectIndex { indexed: !beans.is_null(), beans, name, uri });
+        }
+        Ok(out)
     }
 
     /// Brings the server's copy of a document up to `version`.
@@ -386,9 +530,30 @@ impl Lsp {
     }
 }
 
+fn rpc_error(message: &str) -> Value {
+    json!({"code": -32603, "message": message})
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn spring_requests_map_to_jdtls_commands() {
+        assert_eq!(sts_java_command("sts/javaType"), Some("sts.java.type"));
+        assert_eq!(sts_java_command("sts/highlight"), None);
+        assert_eq!(sts_java_arguments("sts/addClasspathListener", json!({"callbackCommandId": "sts4.classpath.ab", "batched": true})), json!(["sts4.classpath.ab"]));
+        assert_eq!(sts_java_arguments("sts/javaType", json!({"bindingKey": "Lx;"})), json!([{"bindingKey": "Lx;"}]));
+    }
+
+    #[test]
+    fn classpath_events_positional_and_batched() {
+        let one = json!(["file:///p/shop", "shop", false, {"entries": []}, {}, {}]);
+        assert_eq!(classpath_events(&one), vec![("file:///p/shop".into(), "shop".into(), false)]);
+        let batched = json!([["file:///p/a", "a", false, {}, {}, {}], ["file:///p/b", "b", true, {}, {}, {}]]);
+        assert_eq!(classpath_events(&batched), vec![("file:///p/a".into(), "a".into(), false), ("file:///p/b".into(), "b".into(), true)]);
+        assert!(classpath_events(&json!(null)).is_empty());
+    }
 
     #[test]
     fn uris_are_percent_encoded() {

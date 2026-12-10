@@ -7,6 +7,7 @@ import { ToolWindow } from "../../workbench/ToolWindow";
 import { isSpringRun, runTask, useBuildProjects } from "../run/buildState";
 import { debugTask } from "../debug/debugState";
 import { classesOf, openClass, ownPackages, shortType } from "./springModel";
+import { CodeBeansPane, CodeBody, CodeMappingsPane, useSpringIndex } from "./SpringCode";
 
 type Tab = "beans" | "mappings" | "health" | "env";
 
@@ -60,9 +61,13 @@ export default function SpringView() {
   useEffect(refresh, [run?.health, !!run, refresh]);
 
   const endpoint: ActuatorEndpoint = tab;
-  const { reply, loading } = useActuator<unknown>(app, port, endpoint, version);
   const health = useActuator<Health>(app, port, "health", version).reply;
   const status = health?.status === "ok" ? health.data.status : undefined;
+  // Beans and endpoints: from the running app (Actuator) or from the code (Spring Tools).
+  const [picked, setSource] = useState<"app" | "code" | null>(null);
+  const source = tab === "health" || tab === "env" ? "app" : picked ?? (status ? "app" : "code");
+  const { reply, loading } = useActuator<unknown>(source === "app" ? app : undefined, port, endpoint, version);
+  const index = useSpringIndex(source === "code", version);
 
   if (!app) {
     return (
@@ -94,17 +99,27 @@ export default function SpringView() {
         <span className="subtle small mono">:{port}</span>
         {status && <span className={cx("chip", status === "UP" ? "success" : "warning")}>{status}</span>}
         <span className="grow" />
+        {(tab === "beans" || tab === "mappings") && (
+          <span className="segmented" role="group" aria-label={t("Source")}>
+            <button className={cx("btn small", source === "code" && "pressed")} aria-pressed={source === "code"} onClick={() => setSource("code")} title={t("From the source code (Spring Tools)")}>{t("Code")}</button>
+            <button className={cx("btn small", source === "app" && "pressed")} aria-pressed={source === "app"} onClick={() => setSource("app")} title={t("From the running app (Actuator)")}>{t("Running App")}</button>
+          </span>
+        )}
         {!run && !status && <IconButton icon="run-play" size="small" tone="success" title={t("Start Spring Boot")} onClick={() => runTask(app)} />}
         {!run && !status && app.debuggable && <IconButton icon="debug" size="small" tone="success" title={t("Debug")} onClick={() => debugTask(app)} />}
         <IconButton icon="refresh" size="small" title={t("Refresh")} disabled={loading} onClick={refresh} />
       </div>
-      <Body reply={reply} running={!!run} app={app}>
+      {source === "code" ? (
+        <CodeBody state={index.state} reload={index.reload}>
+          {(beans) => (tab === "beans" ? <CodeBeansPane beans={beans} /> : <CodeMappingsPane beans={beans} />)}
+        </CodeBody>
+      ) : <Body reply={reply} running={!!run} app={app}>
         {(data) =>
           tab === "beans" ? <BeansPane data={data as Beans} /> :
           tab === "mappings" ? <MappingsPane data={data as Mappings} /> :
           tab === "health" ? <HealthPane data={data as Health} /> :
           <EnvPane data={data as Env} />}
-      </Body>
+      </Body>}
     </ToolWindow>
   );
 }

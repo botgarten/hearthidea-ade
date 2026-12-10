@@ -15,10 +15,12 @@ pub enum ServerId {
     Go,
     Rust,
     Yaml,
+    /// Spring Tools' Spring Boot language server (with jdtls for Java data).
+    Spring,
 }
 
 impl ServerId {
-    pub const ALL: [ServerId; 5] = [Self::Java, Self::Typescript, Self::Go, Self::Rust, Self::Yaml];
+    pub const ALL: [ServerId; 6] = [Self::Java, Self::Typescript, Self::Go, Self::Rust, Self::Yaml, Self::Spring];
 
     pub fn key(self) -> &'static str {
         match self {
@@ -27,6 +29,7 @@ impl ServerId {
             Self::Go => "go",
             Self::Rust => "rust",
             Self::Yaml => "yaml",
+            Self::Spring => "spring",
         }
     }
 
@@ -37,6 +40,7 @@ impl ServerId {
             Self::Go => "gopls",
             Self::Rust => "rust-analyzer",
             Self::Yaml => "YAML Language Server",
+            Self::Spring => "Spring Boot Language Server (Spring Tools)",
         }
     }
 
@@ -47,6 +51,7 @@ impl ServerId {
             Self::Go => "Go",
             Self::Rust => "Rust",
             Self::Yaml => "YAML",
+            Self::Spring => "Spring Boot: application.properties/.yml, beans and endpoints from the code",
         }
     }
 
@@ -54,6 +59,14 @@ impl ServerId {
     pub fn for_path(path: &str) -> Option<(ServerId, &'static str)> {
         let name = path.rsplit('/').next().unwrap_or(path).to_ascii_lowercase();
         let ext = name.rsplit_once('.').map(|(_, e)| e)?;
+        // Spring Boot config files: Spring Tools when installed (YAML stays with the YAML server otherwise).
+        if is_spring_config(&name) {
+            match ext {
+                "properties" => return Some((Self::Spring, "spring-boot-properties")),
+                "yml" | "yaml" if managed_entry(Self::Spring).is_some() => return Some((Self::Spring, "spring-boot-properties-yaml")),
+                _ => {}
+            }
+        }
         Some(match ext {
             "java" => (Self::Java, "java"),
             "js" | "mjs" | "cjs" => (Self::Typescript, "javascript"),
@@ -75,6 +88,7 @@ impl ServerId {
             Self::Go => &["gopls"],
             Self::Rust => &["rust-analyzer"],
             Self::Yaml => &["yaml-language-server"],
+            Self::Spring => &[],
         }
     }
 
@@ -87,6 +101,7 @@ impl ServerId {
             Self::Go => "Needs Go. Or: go install golang.org/x/tools/gopls@latest",
             Self::Rust => "Downloads the latest release from GitHub. Or: rustup component add rust-analyzer",
             Self::Yaml => "Needs Node.js (npm). Or: npm install -g yaml-language-server",
+            Self::Spring => "Downloads Spring Tools 2.5.0 (VMware, EPL-1.0, about 81 MB) from Open VSX. Needs Java 25 and the Java language server.",
         }
     }
 }
@@ -105,8 +120,39 @@ fn managed_entry(id: ServerId) -> Option<PathBuf> {
         ServerId::Yaml => dir.join("node_modules/.bin/yaml-language-server"),
         ServerId::Go => dir.join("bin/gopls"),
         ServerId::Rust => dir.join("rust-analyzer"),
+        ServerId::Spring => return spring_server_jar(&dir),
     };
     p.exists().then_some(p)
+}
+
+/// `application.properties`, `application-dev.yml`, `bootstrap.yaml` … (lower-case file name).
+pub fn is_spring_config(name: &str) -> bool {
+    let Some((stem, ext)) = name.rsplit_once('.') else { return false };
+    matches!(ext, "properties" | "yml" | "yaml")
+        && ["application", "bootstrap"].iter().any(|b| stem == *b || stem.strip_prefix(b).is_some_and(|r| r.starts_with('-') && r.len() > 1))
+}
+
+/// Spring Tools' server: the one `*language-server*.jar` in `language-server/` (as VS Code looks it up).
+fn spring_server_jar(dir: &Path) -> Option<PathBuf> {
+    let mut jars = jars_in(&dir.join("language-server")).into_iter().filter(|p| p.to_string_lossy().contains("language-server"));
+    let first = jars.next();
+    if jars.next().is_some() { None } else { first }
+}
+
+fn jars_in(dir: &Path) -> Vec<PathBuf> {
+    let mut v: Vec<PathBuf> = std::fs::read_dir(dir)
+        .map(|rd| rd.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "jar")).collect())
+        .unwrap_or_default();
+    v.sort();
+    v
+}
+
+/// The jdtls bundles that come with Spring Tools (classpath, type search …), if installed.
+pub fn spring_jdtls_bundles() -> Vec<PathBuf> {
+    if managed_entry(ServerId::Spring).is_none() {
+        return vec![];
+    }
+    jars_in(&install_dir(ServerId::Spring).join("jars"))
 }
 
 fn launcher_jar(dir: &Path) -> Option<PathBuf> {
@@ -224,7 +270,7 @@ pub fn status(id: ServerId) -> ServerStatus {
     let managed = managed_entry(id);
     let path = managed.clone().or_else(|| on_path(id));
     let problem = match id {
-        ServerId::Java if java_runtime().is_none() => {
+        ServerId::Java | ServerId::Spring if java_runtime().is_none() => {
             Some(format!("Java {JDTLS_MIN_JAVA} or newer was not found."))
         }
         ServerId::Typescript | ServerId::Yaml if path.is_none() && env::which("npm").is_none() => {
@@ -316,6 +362,26 @@ pub fn launch(id: ServerId, root: &str) -> HearthResult<LaunchSpec> {
                     ],
                 }
             }
+            ServerId::Spring => {
+                let java = java_runtime().ok_or_else(|| {
+                    HearthError::not_found(format!("The Spring Boot language server needs Java {JDTLS_MIN_JAVA} or newer."))
+                })?;
+                // As the VS Code extension launches it (stdio, no web server of its own).
+                LaunchSpec {
+                    program: java,
+                    args: vec![
+                        "-Dspring.config.location=classpath:/application.properties".into(),
+                        "-Djdk.util.zip.disableZip64ExtraFieldValidation=true".into(),
+                        "-Dspring.main.web-application-type=NONE".into(),
+                        "-Xmx1024m".into(),
+                        "-Dsts.lsp.client=vscode".into(),
+                        "-Dlogging.level.root=WARN".into(),
+                        "-Xlog:jni+resolve=off".into(),
+                        "-jar".into(),
+                        entry.to_string_lossy().into_owned(),
+                    ],
+                }
+            }
             ServerId::Typescript | ServerId::Yaml => LaunchSpec {
                 program: entry,
                 args: vec!["--stdio".into()],
@@ -336,7 +402,7 @@ pub fn launch(id: ServerId, root: &str) -> HearthResult<LaunchSpec> {
             program: exe,
             args: vec!["--stdio".into()],
         },
-        ServerId::Go | ServerId::Rust => LaunchSpec {
+        ServerId::Go | ServerId::Rust | ServerId::Spring => LaunchSpec {
             program: exe,
             args: vec![],
         },
@@ -451,6 +517,32 @@ pub fn install(id: ServerId) -> HearthResult<()> {
                 )?;
                 Ok(())
             }
+            ServerId::Spring => {
+                let vsix = staging.join("spring-tools.vsix");
+                download(SPRING_TOOLS_URL, &vsix)?;
+                let out = Command::new("/usr/bin/shasum").args(["-a", "256"]).arg(&vsix).output()?;
+                if String::from_utf8_lossy(&out.stdout).split_whitespace().next() != Some(SPRING_TOOLS_SHA256) {
+                    return Err(HearthError::Io("The Spring Tools download doesn't match its checksum.".into()));
+                }
+                // Only the server and its jdtls bundles (the rest is VS Code UI).
+                run(
+                    Command::new("/usr/bin/unzip")
+                        .args(["-q", "-o"])
+                        .arg(&vsix)
+                        .args(["extension/language-server/*", "extension/jars/*", "-d"])
+                        .arg(&staging),
+                    "Unpacking",
+                )?;
+                std::fs::remove_file(&vsix)?;
+                for d in ["language-server", "jars"] {
+                    std::fs::rename(staging.join("extension").join(d), staging.join(d))?;
+                }
+                let _ = std::fs::remove_dir_all(staging.join("extension"));
+                if spring_server_jar(&staging).is_none() || jars_in(&staging.join("jars")).is_empty() {
+                    return Err(HearthError::Io("The download doesn't contain the Spring Boot language server.".into()));
+                }
+                Ok(())
+            }
             ServerId::Java => {
                 let tgz = staging.join("jdtls.tar.gz");
                 download(JDTLS_URL, &tgz)?;
@@ -480,6 +572,12 @@ pub fn install(id: ServerId) -> HearthResult<()> {
     std::fs::rename(&staging, &dir)?;
     Ok(())
 }
+
+// ---------- Spring Tools (VMware, EPL-1.0) ----------
+
+/// The VS Code extension from Open VSX, pinned to a release and its SHA-256.
+const SPRING_TOOLS_URL: &str = "https://open-vsx.org/api/VMware/vscode-spring-boot/2.5.0/file/VMware.vscode-spring-boot-2.5.0.vsix";
+const SPRING_TOOLS_SHA256: &str = "afb237375fe2ed73734c49af2378c3b47c718f7694b6e381c5e523c70f38fa5d";
 
 // ---------- java-debug (debug adapter bundle for jdtls) ----------
 
@@ -555,6 +653,30 @@ mod tests {
         );
         assert_eq!(ServerId::for_path("README.md"), None);
         assert_eq!(ServerId::for_path("Makefile"), None);
+    }
+
+    #[test]
+    fn spring_config_files() {
+        assert!(is_spring_config("application.properties"));
+        assert!(is_spring_config("application-dev.yml"));
+        assert!(is_spring_config("bootstrap.yaml"));
+        assert!(!is_spring_config("application-.yml"));
+        assert!(!is_spring_config("applications.yml"));
+        assert!(!is_spring_config("log4j.properties"));
+        assert_eq!(
+            ServerId::for_path("src/main/resources/application.properties"),
+            Some((ServerId::Spring, "spring-boot-properties"))
+        );
+    }
+
+    #[test]
+    fn spring_server_jar_is_found() {
+        let d = tempfile::tempdir().unwrap();
+        assert!(spring_server_jar(d.path()).is_none());
+        std::fs::create_dir_all(d.path().join("language-server")).unwrap();
+        std::fs::write(d.path().join("language-server/spring-boot-language-server-2.5.0.jar"), "").unwrap();
+        std::fs::write(d.path().join("language-server/README.md"), "").unwrap();
+        assert!(spring_server_jar(d.path()).unwrap().ends_with("spring-boot-language-server-2.5.0.jar"));
     }
 
     #[test]

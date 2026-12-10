@@ -31,6 +31,8 @@ describe("lspServerFor", () => {
     expect(lspServerFor("main.go")).toBe("go");
     expect(lspServerFor("lib.rs")).toBe("rust");
     expect(lspServerFor(".github/workflows/ci.yml")).toBe("yaml");
+    expect(lspServerFor("src/main/resources/application-dev.properties")).toBe("spring");
+    expect(lspServerFor("log4j.properties")).toBeNull();
     expect(lspServerFor("README.md")).toBeNull();
     expect(lspServerFor("Makefile")).toBeNull();
   });

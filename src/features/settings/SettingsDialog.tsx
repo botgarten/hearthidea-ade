@@ -46,7 +46,7 @@ const TREE: PageDef[] = [
     id: "group:languages", label: "Languages & Frameworks",
     description: "Language servers give the editor code completion for Java, JavaScript/TypeScript, Go, Rust and YAML.",
     children: [
-      { id: "languageServers", label: "Language Servers", keywords: ["lsp", "completion", "autocomplete", "java", "jdtls", "typescript", "javascript", "go", "gopls", "rust", "rust-analyzer", "yaml"] },
+      { id: "languageServers", label: "Language Servers", keywords: ["lsp", "completion", "autocomplete", "java", "jdtls", "typescript", "javascript", "go", "gopls", "rust", "rust-analyzer", "yaml", "spring", "spring boot"] },
     ],
   },
   {
@@ -330,7 +330,7 @@ function AgentsPage() {
   );
 }
 
-const LSP_ICON: Record<LspServerId, IconName> = { java: "file-java", typescript: "file-ts", go: "file-go", rust: "file-rust", yaml: "file-yaml" };
+const LSP_ICON: Record<LspServerId, IconName> = { java: "file-java", typescript: "file-ts", go: "file-go", rust: "file-rust", yaml: "file-yaml", spring: "spring" };
 
 function LanguageServersPage() {
   const t = useT();

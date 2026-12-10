@@ -16,6 +16,11 @@ use crate::servers::LaunchSpec;
 
 type Reply = Result<Value, String>;
 
+/// An answer to a server's request, computed elsewhere (another server, for bridges).
+pub type Pending = std::pin::Pin<Box<dyn std::future::Future<Output = Result<Value, Value>> + Send>>;
+/// Claims server requests (by method) before the built-in answers; `None` = not mine.
+pub type RequestHandler = Arc<dyn Fn(&str, Value) -> Option<Pending> + Send + Sync>;
+
 pub struct Client {
     stdin: Mutex<ChildStdin>,
     child: Mutex<Child>,
@@ -31,6 +36,9 @@ pub struct Client {
     pub docs: Mutex<HashMap<String, i64>>,
     /// Recent stderr lines, for error messages when the server dies.
     stderr: Mutex<Vec<String>>,
+    /// Requests from the server that someone else answers (see [`RequestHandler`]).
+    pub handler: Mutex<Option<RequestHandler>>,
+    runtime: Option<tokio::runtime::Handle>,
 }
 
 /// Writes one framed message.
@@ -98,6 +106,8 @@ impl Client {
             capabilities: Mutex::new(Value::Null),
             docs: Mutex::new(HashMap::new()),
             stderr: Mutex::new(vec![]),
+            handler: Mutex::new(None),
+            runtime: tokio::runtime::Handle::try_current().ok(),
         });
         let weak = Arc::downgrade(&client);
         std::thread::spawn(move || {
@@ -192,7 +202,7 @@ impl Client {
         }
     }
 
-    fn dispatch(&self, msg: Value) {
+    fn dispatch(self: &Arc<Self>, msg: Value) {
         if std::env::var_os("HEARTH_LSP_TRACE").is_some() {
             eprintln!("<- {}", msg.to_string().chars().take(400).collect::<String>());
         }
@@ -218,6 +228,20 @@ impl Client {
             // A request from the server: answer what a simple client can, decline the rest.
             (Some(method), Some(id)) => {
                 let params = msg.get("params").cloned().unwrap_or(Value::Null);
+                let handler = self.handler.lock().clone();
+                if let (Some(h), Some(rt)) = (handler, self.runtime.as_ref())
+                    && let Some(pending) = h(method, params.clone())
+                {
+                    let me = self.clone();
+                    rt.spawn(async move {
+                        let msg = match pending.await {
+                            Ok(result) => json!({"jsonrpc": "2.0", "id": id, "result": result}),
+                            Err(error) => json!({"jsonrpc": "2.0", "id": id, "error": error}),
+                        };
+                        let _ = me.write(&msg);
+                    });
+                    return;
+                }
                 let reply = match method {
                     "workspace/configuration" => {
                         let settings = self.settings.lock();
@@ -336,6 +360,63 @@ mod tests {
         );
         assert_eq!(section(&s, Some("java")), Value::Null);
         assert_eq!(section(&s, None), s);
+    }
+
+    /// A tiny LSP peer in Python: `script` runs with `send(msg)` and `recv()` defined.
+    fn fake(script: &str) -> LaunchSpec {
+        let prelude = r#"
+import sys, json
+def send(m):
+    b = json.dumps(m).encode()
+    sys.stdout.buffer.write(b"Content-Length: %d\r\n\r\n" % len(b) + b); sys.stdout.buffer.flush()
+def recv():
+    n = 0
+    while True:
+        l = sys.stdin.buffer.readline()
+        if not l: sys.exit(0)
+        l = l.strip()
+        if not l: break
+        if l.lower().startswith(b"content-length:"): n = int(l.split(b":")[1])
+    return json.loads(sys.stdin.buffer.read(n))
+"#;
+        LaunchSpec { program: "/usr/bin/python3".into(), args: vec!["-c".into(), format!("{prelude}\n{script}")] }
+    }
+
+    /// A server request answered by another server (the Spring Tools ↔ jdtls bridge).
+    #[tokio::test(flavor = "multi_thread")]
+    async fn server_requests_can_be_forwarded() {
+        let dir = std::env::temp_dir();
+        let root = dir.to_string_lossy().into_owned();
+        // "jdtls": answers workspace/executeCommand with what it got.
+        let java = Client::spawn(&fake("while True:\n    m = recv()\n    if 'id' in m and 'method' in m: send({'jsonrpc':'2.0','id':m['id'],'result':{'echo':m['params']}})"), &root, "file:///r".into()).unwrap();
+        // "Spring Tools": asks its client for a Java type, then reports the answer.
+        let spring = Client::spawn(&fake("recv()\nsend({'jsonrpc':'2.0','id':7,'method':'sts/javaType','params':{'bindingKey':'Lx;'}})\nr = recv()\nsend({'jsonrpc':'2.0','id':8,'method':'test/done','params':r})\nrecv()"), &root, "file:///r".into()).unwrap();
+        let (tx, rx) = tokio::sync::oneshot::channel::<Value>();
+        let tx = Mutex::new(Some(tx));
+        let j = java.clone();
+        *spring.handler.lock() = Some(Arc::new(move |method, params| {
+            match method {
+                "sts/javaType" => {
+                    let j = j.clone();
+                    Some(Box::pin(async move {
+                        j.request("workspace/executeCommand", json!({"command": "sts.java.type", "arguments": [params]}), Duration::from_secs(5))
+                            .await
+                            .map_err(|e| json!({"code": -1, "message": e.to_string()}))
+                    }) as Pending)
+                }
+                "test/done" => {
+                    if let Some(tx) = tx.lock().take() { let _ = tx.send(params); }
+                    Some(Box::pin(async { Ok(Value::Null) }) as Pending)
+                }
+                _ => None,
+            }
+        }));
+        spring.notify("go", Value::Null).unwrap();
+        let got = tokio::time::timeout(Duration::from_secs(10), rx).await.expect("bridge answered").unwrap();
+        assert_eq!(got["id"], 7);
+        assert_eq!(got["result"]["echo"], json!({"command": "sts.java.type", "arguments": [{"bindingKey": "Lx;"}]}));
+        java.kill();
+        spring.kill();
     }
 
     #[test]

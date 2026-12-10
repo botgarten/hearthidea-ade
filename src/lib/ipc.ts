@@ -278,6 +278,22 @@ export interface BuildRunView {
 }
 export type BuildEvent = { type: "runs"; runs: BuildRunView[] } | { type: "output"; id: string; text: string };
 
+/** Spring Tools' index of one Java project (beans with injection points and request mappings). */
+export interface SpringProjectIndex { name: string; uri: string; indexed: boolean; beans: SpringIndexBean[] | null }
+export interface LspRange { start: { line: number; character: number }; end: { line: number; character: number } }
+export interface LspLocation { uri: string; range: LspRange }
+export interface SpringAnnotation { annotationType: string; isMetaAnnotation?: boolean; attributes?: Record<string, unknown> }
+export interface SpringIndexElement {
+  children?: SpringIndexElement[];
+  // request mappings (WebEndpointIndexElement)
+  path?: string; httpMethods?: string[]; contentTypes?: string[]; acceptTypes?: string[]; symbolLabel?: string; range?: LspRange; methodSignature?: string;
+}
+export interface SpringIndexBean extends SpringIndexElement {
+  name: string; type: string; location: LspLocation; isConfiguration?: boolean; isInterface?: boolean;
+  injectionPoints?: { name: string; type: string; location: LspLocation; annotations?: SpringAnnotation[] }[];
+  supertypes?: string[]; annotations?: SpringAnnotation[];
+}
+
 export type ActuatorEndpoint = "health" | "info" | "beans" | "mappings" | "env";
 export type ActuatorReply<T> =
   | { status: "ok"; data: T; url: string }
@@ -568,7 +584,7 @@ export interface InstalledPlugin {
 }
 // ---------- Language servers (crates/hearth-lsp) ----------
 
-export type LspServerId = "java" | "typescript" | "go" | "rust" | "yaml";
+export type LspServerId = "java" | "typescript" | "go" | "rust" | "yaml" | "spring";
 export interface LspServerStatus { id: LspServerId; name: string; languages: string; path?: string | null; managed: boolean; problem?: string | null; hint: string }
 export interface LspEvent { root: string; server: LspServerId; state: "starting" | "ready" | "missing" | "error"; message?: string | null }
 /** A raw LSP `CompletionItem`. */
@@ -679,6 +695,7 @@ export const api = {
     call<string>("debug_start", d(directory, { ...target, breakpoints })),
   debugRequest: <T = any>(session: string, command: string, args: Record<string, unknown> = {}) => call<T>("debug_request", { session, command, arguments: args }),
   debugStop: (session: string) => call<void>("debug_stop", { session }),
+  springIndex: (directory: string) => call<SpringProjectIndex[]>("spring_index", d(directory)),
   springActuator: <T = unknown>(directory: string, project: string, port: number, endpoint: ActuatorEndpoint) =>
     call<ActuatorReply<T>>("spring_actuator", d(directory, { project, port, endpoint })),
   buildStop: (id: string) => call<void>("build_stop", { id }),

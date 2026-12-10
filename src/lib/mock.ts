@@ -252,6 +252,20 @@ const handlers: Record<string, (a: any) => any> = {
   docker_logs: () => "PostgreSQL init process complete; ready for start up.\n2026-12-10 14:02:11 UTC [1] LOG:  database system is ready to accept connections\n",
   docker_images: () => ["postgres:17", "redis:7", "nginx:latest"],
   build_start: () => "b1",
+  spring_index: () => {
+    const loc = (cls: string, line: number) => ({ uri: `file:///demo/shop/src/main/java/${cls.replace(/\./g, "/")}.java`, range: { start: { line, character: 0 }, end: { line, character: 10 } } });
+    const ann = (t: string) => ({ annotationType: t, isMetaAnnotation: false });
+    const ip = (name: string, type: string, cls: string, line: number) => ({ name, type, location: loc(cls, line), annotations: [] });
+    const mapping = (m: string, path: string, line: number) => ({ path, httpMethods: [m], contentTypes: [], acceptTypes: [], symbolLabel: `@${path} -- ${m}`, range: { start: { line, character: 2 }, end: { line, character: 30 } }, children: [] });
+    return [{ name: "shop", uri: "file:///demo/shop/", indexed: true, beans: [
+      { name: "checkoutService", type: "shop.CheckoutService", location: loc("shop.CheckoutService", 7), annotations: [ann("org.springframework.stereotype.Service")], supertypes: ["java.lang.Object"], injectionPoints: [ip("vouchers", "shop.VoucherRepository", "shop.CheckoutService", 8), ip("clock", "java.time.Clock", "shop.CheckoutService", 9)], children: [] },
+      { name: "checkoutController", type: "shop.web.CheckoutController", location: loc("shop.web.CheckoutController", 12), annotations: [ann("org.springframework.web.bind.annotation.RestController")], supertypes: [], injectionPoints: [ip("checkout", "shop.CheckoutService", "shop.web.CheckoutController", 14)],
+        children: [mapping("GET", "/api/cart", 20), mapping("POST", "/api/checkout", 28), mapping("GET", "/api/vouchers/{code}", 36)] },
+      { name: "voucherRepository", type: "shop.VoucherRepository", location: loc("shop.VoucherRepository", 5), annotations: [ann("org.springframework.stereotype.Repository")], supertypes: ["org.springframework.data.jpa.repository.JpaRepository"], injectionPoints: [], isInterface: true, children: [] },
+      { name: "shopConfig", type: "shop.ShopConfig", location: loc("shop.ShopConfig", 9), annotations: [ann("org.springframework.context.annotation.Configuration")], isConfiguration: true, supertypes: [], injectionPoints: [], children: [] },
+      { name: "clock", type: "java.time.Clock", location: loc("shop.ShopConfig", 12), annotations: [ann("org.springframework.context.annotation.Bean")], supertypes: [], injectionPoints: [], children: [] },
+    ] }];
+  },
   spring_actuator: ({ endpoint }) => {
     const cls = (c: string) => `file [/demo/shop/target/classes/${c.replace(/\./g, "/")}.class]`;
     const bean = (type: string, deps: string[] = [], extra: Record<string, unknown> = {}) => ({ aliases: [], scope: "singleton", type, resource: type.startsWith("shop.") ? cls(type) : null, dependencies: deps, ...extra });
