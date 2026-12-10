@@ -1,6 +1,6 @@
 # HearthIDEA ADE – Änderungen
 
-## Unveröffentlicht
+## 2.2.1 · 2026-12-10
 
 - **Journal überarbeitet, wie in Hearth IDE:** Filter (Alle, Schritte, Entscheidungen, Offen), alles ein-/ausklappen, farbige Status und „aktuell“-Markierung. Ein Klick auf einen Eintrag öffnet eine Karte mit Begründung, verworfenen Alternativen und Antwort; Widerrufen geht direkt in der Karte („Widerrufen und dem Agenten sagen“). Ohne Einträge bittet ein Knopf den laufenden Agenten, seine Arbeit festzuhalten.
 - **Behoben:** Mehrzeilige Schritte im Journal überlagerten die folgenden Zeilen.
