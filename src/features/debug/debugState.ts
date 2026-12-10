@@ -8,7 +8,7 @@ import { get, set as setStore } from "../../lib/store";
 import { lastProfile } from "../run/buildState";
 import { t } from "../../lib/i18n";
 
-export interface Breakpoint { line: number; condition?: string }
+export interface Breakpoint { line: number; condition?: string; /** false = kept but not sent to the program. */ enabled?: boolean }
 export interface DapThread { id: number; name: string }
 export interface DapFrame { id: number; name: string; line: number; column: number; source?: { name?: string; path?: string; sourceReference?: number } }
 export interface DapVariable { name: string; value: string; type?: string; variablesReference: number; evaluateName?: string }
@@ -80,7 +80,7 @@ function persist(path: string, list: Breakpoint[]) {
   if (s?.id && s.status !== "ended") {
     clearTimeout(syncTimers.get(path));
     syncTimers.set(path, window.setTimeout(() => {
-      api.debugRequest(s.id!, "setBreakpoints", { source: { path: abs(path) }, breakpoints: state.muted ? [] : state.breakpoints[path] ?? [] }).catch(() => {});
+      api.debugRequest(s.id!, "setBreakpoints", { source: { path: abs(path) }, breakpoints: active(state.breakpoints[path] ?? []) }).catch(() => {});
     }, 400));
   }
 }
@@ -98,8 +98,23 @@ export function setFileBreakpoints(path: string, lines: number[]) {
 }
 
 export function setCondition(path: string, line: number, condition: string) {
-  persist(path, (state.breakpoints[path] ?? []).map((b) => (b.line === line ? { line, condition: condition.trim() || undefined } : b)));
+  persist(path, (state.breakpoints[path] ?? []).map((b) => (b.line === line ? { ...b, condition: condition.trim() || undefined } : b)));
 }
+
+export function setEnabled(path: string, line: number, enabled: boolean) {
+  persist(path, (state.breakpoints[path] ?? []).map((b) => (b.line === line ? { ...b, enabled: enabled ? undefined : false } : b)));
+}
+
+export function removeBreakpoint(path: string, line: number) {
+  persist(path, (state.breakpoints[path] ?? []).filter((b) => b.line !== line));
+}
+
+export function setAllEnabled(enabled: boolean) {
+  for (const [p, list] of Object.entries(state.breakpoints)) persist(p, list.map((b) => ({ ...b, enabled: enabled ? undefined : false })));
+}
+
+/** What the program gets: enabled breakpoints as DAP SourceBreakpoints (nothing while muted). */
+const active = (list: Breakpoint[]) => (state.muted ? [] : list.filter((b) => b.enabled !== false).map(({ line, condition }) => (condition ? { line, condition } : { line })));
 
 export function removeAllBreakpoints() {
   for (const p of Object.keys(state.breakpoints)) persist(p, []);
@@ -111,7 +126,7 @@ export function toggleMuted() {
 }
 
 const allBreakpoints = () =>
-  state.muted ? [] : Object.entries(state.breakpoints).map(([path, list]) => ({ path: abs(path), breakpoints: list }));
+  Object.entries(state.breakpoints).map(([path, list]) => ({ path: abs(path), breakpoints: active(list) })).filter((f) => f.breakpoints.length);
 
 // ---------- Session ----------
 

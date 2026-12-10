@@ -1,5 +1,10 @@
 # HearthIDEA ADE – Änderungen
 
+## Unveröffentlicht
+
+- **Maven: mehrere Goals auf einmal:** ⌘-Klick wählt Phasen und Plugin-Goals dazu, ⇧-Klick einen Bereich; Run, Enter oder Doppelklick führt sie als ein Maven-Aufruf in Lifecycle-Reihenfolge aus (z. B. `clean install`). Der kombinierte Befehl steht oben rechts.
+- **Debug › Breakpoints:** Alle Breakpoints des Projekts nach Datei, mit der Quelltextzeile. Einzeln oder pro Datei aktivieren/deaktivieren (deaktivierte bleiben gespeichert), Bedingung bearbeiten, hinspringen, entfernen; dazu „Alle aktivieren/deaktivieren/entfernen“.
+
 ## 2.3.1 · 2026-12-10
 
 - **Commit-Fenster:** Lange Dateinamen erzeugen kein seitliches Scrollen mehr; Zeilen passen in die Fensterbreite, gekürzt wird zuerst die Statistik, dann der Ordner, zuletzt der Name (voller Pfad im Tooltip).

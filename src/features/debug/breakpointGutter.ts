@@ -7,7 +7,7 @@ import { inputDialog } from "../../lib/prompt";
 import { t } from "../../lib/i18n";
 
 class BreakpointMarker extends GutterMarker {
-  constructor(readonly state: "set" | "verified" | "unverified" | "muted", readonly condition?: string) {
+  constructor(readonly state: "set" | "verified" | "unverified" | "muted" | "disabled", readonly condition?: string) {
     super();
   }
   eq(o: BreakpointMarker) {
@@ -16,7 +16,7 @@ class BreakpointMarker extends GutterMarker {
   toDOM() {
     const d = document.createElement("div");
     d.className = `cm-bp ${this.state}${this.condition ? " conditional" : ""}`;
-    d.title = this.condition ? `${t("Condition")}: ${this.condition}` : this.state === "unverified" ? t("Breakpoint not yet resolved in the running program") : t("Breakpoint");
+    d.title = this.state === "disabled" ? t("Disabled breakpoint") : this.condition ? `${t("Condition")}: ${this.condition}` : this.state === "unverified" ? t("Breakpoint not yet resolved in the running program") : t("Breakpoint");
     return d;
   }
 }
@@ -30,13 +30,16 @@ const bpField = StateField.define<RangeSet<BreakpointMarker>>({
       if (!e.is(setBps)) continue;
       const doc = tr.state.doc;
       const { bps, verified, muted, active } = e.value;
+      // `verified` lists the enabled breakpoints only (those the program got).
+      let sent = 0;
+      const marks = bps.map((b) => {
+        const on = b.enabled !== false;
+        const st = !on ? "disabled" : muted ? "muted" : !active ? "set" : verified?.[sent] ? "verified" : "unverified";
+        if (on) sent++;
+        return { b, st } as const;
+      });
       value = RangeSet.of(
-        bps
-          .filter((b) => b.line >= 1 && b.line <= doc.lines)
-          .map((b, i) => {
-            const st = muted ? "muted" : !active ? "set" : verified?.[i] ? "verified" : "unverified";
-            return new BreakpointMarker(st, b.condition).range(doc.line(b.line).from);
-          }),
+        marks.filter(({ b }) => b.line >= 1 && b.line <= doc.lines).map(({ b, st }) => new BreakpointMarker(st, b.condition).range(doc.line(b.line).from)),
         true,
       );
     }

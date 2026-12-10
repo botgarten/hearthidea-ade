@@ -5,6 +5,7 @@ import { Button, Empty, Icon, IconButton, Split, cx } from "../../ui";
 import { t as tr, useT } from "../../lib/i18n";
 import { inputDialog } from "../../lib/prompt";
 import { useBuildProjects } from "../run/buildState";
+import { BreakpointsPanel } from "./BreakpointsPanel";
 import {
   attachToPort, clearSession, control, debugTask, evaluate, loadBreakpoints, removeAllBreakpoints, scopes, selectFrame, selectThread, stopDebugging,
   toggleMuted, useDebug, variables, type DapFrame, type DapScope, type DapVariable,
@@ -24,6 +25,10 @@ export default function DebugView() {
   const session = useDebug((s) => s.session);
   const muted = useDebug((s) => s.muted);
   const count = useDebug((s) => Object.values(s.breakpoints).reduce((n, l) => n + l.length, 0));
+  const [tab, setTab] = useState<"debugger" | "breakpoints">("debugger");
+  // A new session (or a pause) brings the debugger back to the front.
+  const sessionKey = session ? `${session.title}:${session.status === "suspended"}` : "";
+  useEffect(() => { if (sessionKey) setTab("debugger"); }, [sessionKey]);
   const suspended = session?.status === "suspended";
   const live = !!session && session.status !== "ended";
 
@@ -35,8 +40,11 @@ export default function DebugView() {
   );
 
   return (
-    <ToolWindow id="debug" title={session ? `${t("Debug")}: ${session.title}` : t("Debug")} actions={actions}>
-      {!session ? (
+    <ToolWindow id="debug" title={session ? `${t("Debug")}: ${session.title}` : t("Debug")} actions={actions}
+      tabs={{ items: [{ id: "debugger", label: t("Debugger"), icon: "debug" }, { id: "breakpoints", label: count ? `${t("Breakpoints")} (${count})` : t("Breakpoints"), icon: "breakpoint" }], value: tab, onChange: setTab }}>
+      {tab === "breakpoints" ? (
+        <BreakpointsPanel />
+      ) : !session ? (
         <NoSession count={count} />
       ) : (
         <div className="col fill">

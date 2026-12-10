@@ -124,6 +124,7 @@ const ICONS = {
   "evaluate": "expui/run/evaluateExpression",
   "current-frame": "expui/run/showCurrentFrame",
   "mute-breakpoints": "expui/run/muteBreakpoints",
+  breakpoint: "expui/run/viewBreakpoints",
   "node-variable": "expui/nodes/variable",
   "node-field": "expui/nodes/field",
   "test-passed": "expui/run/testPassed",

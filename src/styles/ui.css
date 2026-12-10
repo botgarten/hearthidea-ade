@@ -660,6 +660,7 @@ mark, .hl { background: var(--bg-search-match); color: inherit; border-radius: 2
 .cm-bp { width: 10px; height: 10px; border-radius: 50%; background: var(--breakpoint, #e55765); }
 .cm-bp.unverified { background: transparent; box-shadow: inset 0 0 0 1.5px var(--breakpoint, #e55765); }
 .cm-bp.muted { background: var(--fg-subtle); }
+.cm-bp.disabled { background: transparent; box-shadow: inset 0 0 0 1.5px var(--fg-subtle); }
 .cm-bp.conditional::after { content: "?"; display: block; font: 700 8px/10px var(--font-ui, sans-serif); color: #fff; text-align: center; }
 .cm-bp.unverified.conditional::after { color: var(--breakpoint, #e55765); }
 .cm-editor .cm-debug-line { background: var(--debug-line, color-mix(in srgb, #3d7cf5 28%, transparent)); }
@@ -933,6 +934,7 @@ mark, .hl { background: var(--bg-search-match); color: inherit; border-radius: 2
 .mvn-tree .tree-row.dim .mvn-label { color: var(--fg-muted); }
 .mvn-tree .tree-row .check { margin: 0; }
 .mvn-flags { margin-left: auto; padding: 0 6px; font-family: var(--font-mono); }
+.mvn-combined { color: var(--accent); font-weight: 600; }
 .mvn-recent { display: flex; flex-wrap: wrap; gap: 6px; }
 .mvn-recent .chip { cursor: pointer; border: 0; }
 

@@ -51,6 +51,8 @@ interface Row {
   check?: { on: boolean; toggle: () => void };
   run?: () => void;
   menu?: MenuItem[];
+  /** A goal or phase that can be combined with others (⌘/⇧-click). */
+  goal?: { project: MavenProject; line: string };
 }
 
 /**
@@ -66,6 +68,8 @@ export default function MavenView() {
   const [opts, setOpts] = useState<Options>(() => loadOptions(root));
   const [open, setOpen] = useState<Set<string>>(new Set(["profiles"]));
   const [sel, setSel] = useState<string | null>(null);
+  /** Multi-selection (⌘/⇧-click); empty = only `sel`. */
+  const [picked, setPicked] = useState<string[]>([]);
   const [goalDialog, setGoalDialog] = useState(false);
   const menu = useMenu();
   const treeRef = useRef<HTMLDivElement>(null);
@@ -126,6 +130,7 @@ export default function MavenView() {
         for (const g of LIFECYCLE) {
           out.push({
             key: `${k}:phase:${g}`, depth: d + 1, icon: running(`Maven:${p.path}:goal:${g}`) ? "run-play" : "maven-goal", label: g,
+            goal: { project: p, line: g },
             run: () => runGoal(p, g, opts),
             menu: [{ label: `${t("Run")} '${g}'`, icon: "run-play", run: () => runGoal(p, g, opts) }],
           });
@@ -144,6 +149,7 @@ export default function MavenView() {
               const line = `${pl.prefix}:${g}`;
               out.push({
                 key: `${pk}:${g}`, depth: d + 2, icon: running(`Maven:${p.path}:goal:${line}`) ? "run-play" : "maven-plugin-goal", label: line,
+                goal: { project: p, line },
                 run: () => runGoal(p, line, opts),
                 menu: [{ label: `${t("Run")} '${line}'`, icon: "run-play", run: () => runGoal(p, line, opts) }],
               });
@@ -181,6 +187,33 @@ export default function MavenView() {
   }, [projects, open, opts, allProfiles, buildProjects, builds, t]);
 
   const current = rows.find((r) => r.key === sel);
+  const isSel = (key: string) => (picked.length ? picked.includes(key) : sel === key);
+  // Selected goals in tree order (Lifecycle order: clean before install), per project.
+  const combined = (() => {
+    if (picked.length < 2) return [];
+    const by = new Map<MavenProject, string[]>();
+    for (const r of rows) if (r.goal && picked.includes(r.key)) by.set(r.goal.project, [...(by.get(r.goal.project) ?? []), r.goal.line]);
+    return [...by.entries()].map(([project, goals]) => ({ project, line: goals.join(" ") }));
+  })();
+  const runCombined = () => combined.forEach((c) => runGoal(c.project, c.line, opts));
+  const combinedLabel = combined.map((c) => c.line).join(" · ");
+  const click = (e: React.MouseEvent, r: Row) => {
+    if ((e.metaKey || e.ctrlKey) && r.goal) {
+      const base = picked.length ? picked : sel && rows.find((x) => x.key === sel)?.goal ? [sel] : [];
+      setPicked(base.includes(r.key) ? base.filter((k) => k !== r.key) : [...base, r.key]);
+      setSel(r.key);
+      return;
+    }
+    if (e.shiftKey && sel && r.goal) {
+      const a = rows.findIndex((x) => x.key === sel);
+      const b = rows.findIndex((x) => x.key === r.key);
+      setPicked(rows.slice(Math.min(a, b), Math.max(a, b) + 1).filter((x) => x.goal).map((x) => x.key));
+      return;
+    }
+    setPicked([]);
+    setSel(r.key);
+    if (r.parent && !r.run) toggle(r.key);
+  };
   const currentProject = (() => {
     const key = sel ?? "";
     let best: MavenProject | undefined;
@@ -194,10 +227,12 @@ export default function MavenView() {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       const n = rows[Math.max(0, Math.min(rows.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))];
-      if (n) setSel(n.key);
+      if (n) { setSel(n.key); setPicked([]); }
     } else if (e.key === "ArrowRight" && r?.parent && !open.has(r.key)) { e.preventDefault(); toggle(r.key); }
     else if (e.key === "ArrowLeft" && r?.parent && open.has(r.key)) { e.preventDefault(); toggle(r.key); }
+    else if (e.key === "Enter" && combined.length) { e.preventDefault(); runCombined(); }
     else if (e.key === "Enter" && r) { e.preventDefault(); r.check ? r.check.toggle() : r.run ? r.run() : r.parent && toggle(r.key); }
+    else if (e.key === "Escape" && picked.length) { e.preventDefault(); setPicked([]); }
     else if (e.key === " " && r?.check) { e.preventDefault(); r.check.toggle(); }
   };
   useEffect(() => { treeRef.current?.querySelector(".tree-row.selected")?.scrollIntoView({ block: "nearest" }); }, [sel]);
@@ -206,9 +241,10 @@ export default function MavenView() {
     <ToolWindow id="maven" title={t("Maven")}>
       <div className="toolbar" role="toolbar" aria-label={t("Maven actions")}>
         <IconButton icon="maven-reload" size="small" title={t("Reload All Maven Projects")} onClick={reload} />
-        <IconButton icon="run-play" size="small" tone="success" title={current?.run && !current.check && !current.key.startsWith("p:") ? `${t("Run")} '${typeof current.label === "string" ? current.label : ""}'` : t("Run Maven Build")}
+        <IconButton icon="run-play" size="small" tone="success"
+          title={combined.length ? `${t("Run")} '${combinedLabel}'` : current?.run && !current.check && !current.key.startsWith("p:") ? `${t("Run")} '${typeof current.label === "string" ? current.label : ""}'` : t("Run Maven Build")}
           disabled={!currentProject}
-          onClick={() => (current?.run && !current.check && !current.key.startsWith("p:") ? current.run() : currentProject && runGoal(currentProject, "install", opts))} />
+          onClick={() => (combined.length ? runCombined() : current?.run && !current.check && !current.key.startsWith("p:") ? current.run() : currentProject && runGoal(currentProject, "install", opts))} />
         <IconButton icon="run-anything" size="small" title={t("Execute Maven Goal")} disabled={!currentProject} onClick={() => setGoalDialog(true)} />
         <span className="sep" />
         <IconButton icon="web" size="small" title={t("Toggle Offline Mode")} pressed={opts.offline} onClick={() => update({ offline: !opts.offline })} />
@@ -216,7 +252,11 @@ export default function MavenView() {
         <span className="sep" />
         <IconButton icon="expand-all" size="small" title={t("Expand All")} onClick={() => setOpen(new Set([...open, ...collectKeys(all, allProfiles.length > 0)]))} />
         <IconButton icon="collapse-all" size="small" title={t("Collapse All")} onClick={() => setOpen(new Set())} />
-        {(opts.offline || opts.skipTests || opts.profiles.length > 0) && (
+        {combined.length > 0 ? (
+          <span className="mvn-flags small ellipsis" title={t("Enter or double-click runs the selected goals together")}>
+            <span className="mvn-combined">{combinedLabel}</span>
+          </span>
+        ) : (opts.offline || opts.skipTests || opts.profiles.length > 0) && (
           <span className="mvn-flags small subtle ellipsis">
             {[opts.profiles.length && `-P${opts.profiles.join(",")}`, opts.offline && "-o", opts.skipTests && "-DskipTests"].filter(Boolean).join(" ")}
           </span>
@@ -236,13 +276,22 @@ export default function MavenView() {
               role="treeitem"
               aria-level={r.depth + 1}
               aria-expanded={r.parent ? open.has(r.key) : undefined}
-              aria-selected={sel === r.key}
-              className={cx("tree-row", sel === r.key && "selected", r.dim && "dim")}
+              aria-selected={isSel(r.key)}
+              className={cx("tree-row", isSel(r.key) && "selected", r.dim && "dim")}
               style={{ paddingLeft: 4 + r.depth * 18 }}
               title={r.title}
-              onClick={() => { setSel(r.key); if (r.parent && !r.run) toggle(r.key); }}
-              onDoubleClick={() => (r.check ? null : r.run?.())}
-              onContextMenu={(e) => { e.preventDefault(); setSel(r.key); if (r.menu) menu(e, r.menu); }}
+              onClick={(e) => click(e, r)}
+              onDoubleClick={() => (r.check ? null : combined.length && picked.includes(r.key) ? runCombined() : r.run?.())}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                if (combined.length && picked.includes(r.key)) {
+                  menu(e, [{ label: `${t("Run")} '${combinedLabel}'`, icon: "run-play", run: runCombined }, { label: t("Clear Selection"), run: () => setPicked([]) }]);
+                  return;
+                }
+                setPicked([]);
+                setSel(r.key);
+                if (r.menu) menu(e, r.menu);
+              }}
             >
               {r.parent ? (
                 <span className="tree-chev" onClick={(e) => { e.stopPropagation(); setSel(r.key); toggle(r.key); }}>
