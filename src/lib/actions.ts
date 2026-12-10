@@ -276,6 +276,17 @@ export async function sendToAgent(text: string, runId?: string) {
   await attempt(() => api.agentSendPrompt(id!, text), "Can't send the prompt");
 }
 
+/** Sends `text` to a session of agent `kind` in this project, starting one if needed (e.g. a second agent as reviewer). */
+export async function sendToAgentKind(kind: AgentKind, text: string) {
+  const { runs, project } = get();
+  const run = runs.find((r) => r.isRunning && r.kind === kind && r.directory === project?.root && r.purpose === "session");
+  if (run) return sendToAgent(text, run.id);
+  const id = await startAgent(kind);
+  if (!id) return;
+  await new Promise((r) => setTimeout(r, 2500));
+  await attempt(() => api.agentSendPrompt(id, text), "Can't send the prompt");
+}
+
 // ---------- Terminal output bus (xterm instances subscribe per id) ----------
 
 const outputSubs = new Map<string, Set<(b64: string) => void>>();

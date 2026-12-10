@@ -8,12 +8,13 @@ import { Button, Check, Empty, Icon, IconButton, cx } from "../../ui";
 import { inputDialog } from "../../lib/prompt";
 import { putSpec, specStep, useSpecs } from "./specState";
 import { useT } from "../../lib/i18n";
+import { KissEditor } from "./KissEditor";
 
 const PHASES: SpecPhase[] = ["requirements", "design", "tasks"];
 const FILES: Record<SpecPhase, string> = { requirements: "requirements.md", design: "design.md", tasks: "tasks.md" };
 const TITLE: Record<SpecPhase, string> = { requirements: "Requirements", design: "Design", tasks: "Tasks" };
 
-function Markdown({ text }: { text: string }) {
+export function Markdown({ text }: { text: string }) {
   return <div className="md-preview" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(marked.parse(text, { async: false }) as string) }} />;
 }
 
@@ -26,6 +27,13 @@ export function SpecEditor({ specId }: { specId: string }) {
   const [phase, setPhase] = useState<SpecPhase | null>(null);
   if (!specs) return <div className="editor-body" />;
   if (!spec) return <Empty title={t("This spec no longer exists.")} />;
+  if (spec.record.guided && spec.kiss) return <KissEditor spec={spec} />;
+  return <FreeSpecEditor spec={spec} phase={phase} setPhase={setPhase} root={root} />;
+}
+
+/** The free flow (as in Kiro): requirements → design → tasks. */
+function FreeSpecEditor({ spec, phase, setPhase, root }: { spec: SpecView; phase: SpecPhase | null; setPhase: (p: SpecPhase) => void; root: string }) {
+  const t = useT();
   const current = phase ?? spec.currentPhase ?? "tasks";
   const status = spec.status[current];
   const doc = spec.documents[current];

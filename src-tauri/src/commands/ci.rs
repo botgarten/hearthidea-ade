@@ -61,6 +61,16 @@ async fn client(directory: &str, writing: bool) -> HearthResult<Client> {
 }
 
 #[tauri::command]
+pub async fn ci_issues(directory: String) -> HearthResult<Vec<Issue>> {
+    client(&directory, false).await?.issues().await
+}
+
+#[tauri::command]
+pub async fn ci_close_issue(directory: String, number: u64, comment: String) -> HearthResult<()> {
+    client(&directory, true).await?.close_issue(number, &comment).await
+}
+
+#[tauri::command]
 pub async fn ci_pipelines(directory: String, r#ref: Option<String>) -> HearthResult<Vec<Pipeline>> {
     client(&directory, false).await?.pipelines(r#ref.as_deref()).await
 }

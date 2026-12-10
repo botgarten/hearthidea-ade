@@ -1,5 +1,6 @@
 //! Instructions Hearth types into the agent for each spec step.
 
+use crate::kiss::{ReviewKind, tech_path};
 use crate::library::{Spec, SpecKind, SpecPhase, STEERING_DIR};
 use crate::tasks::SpecTask;
 
@@ -72,6 +73,56 @@ impl Ctx<'_> {
     }
     pub fn verify(&self) -> String {
         format!("{} All tasks in `{}` are ticked. Check the implementation against every acceptance criterion in `{}`: run the tests, list each criterion as met or not met with a short reason. Fix nothing yet; report the gaps.", self.context(), self.p(SpecPhase::Tasks), self.p(SpecPhase::Requirements))
+    }
+}
+
+/// KissSDD, the guided flow (see [`crate::kiss`]).
+impl Ctx<'_> {
+    fn tech(&self) -> &'static str {
+        tech_path(self.spec)
+    }
+    fn review_lang(&self) -> &'static str {
+        if self.german { " Write the review in German, but keep the first line exactly in English." } else { "" }
+    }
+    /// Step 2: the project-wide technical spec.
+    pub fn technical(&self) -> String {
+        let t = self.tech();
+        let task = if self.spec.root().join(t).exists() {
+            format!("Read `{t}`, check it against the code and against what “{}” needs, and update it only where it is wrong or incomplete.", self.spec.name())
+        } else {
+            format!("Read the code, the build files and the existing docs, then write `{t}`.")
+        };
+        format!("We work spec-driven (KissSDD). {} Step 2 is the technical specification of the whole project: it applies to every spec, not only this one. {task} Cover: languages and their versions; frameworks and key libraries with versions (for example Java, Spring Boot, Angular, Vue); architecture and layering; persistence and integrations; build, test and lint commands; coding and testing conventions; rules every change must follow. Keep it short and factual, with nothing specific to one feature. Do not change code; then stop so I can review it.", self.context())
+    }
+    pub fn revise_technical(&self, feedback: &str) -> String {
+        format!("{} Please revise the project's technical specification `{}` with this feedback: {} — Keep it project-wide and short. Do not change code; then stop so I can review it again.", self.context(), self.tech(), feedback.replace('\n', " "))
+    }
+    /// Step 3: the implementation plan.
+    pub fn plan(&self) -> String {
+        let design = if self.spec.documents.contains_key(&SpecPhase::Design) { format!(" Also take the earlier design `{}` into account.", self.p(SpecPhase::Design)) } else { String::new() };
+        format!("{} The functional spec `{}` and the technical spec `{}` are approved.{design} Read them and the relevant code, then write the implementation plan `{}`: start with `# Implementation plan: {}`, then `## Approach` (at most 15 lines: affected components, interface and data changes, how it follows the technical spec, test strategy), then `## Tasks` as a Markdown checklist of small, testable coding steps in a sensible order, numbered `- [ ] 1. …` with sub-tasks `  - [ ] 1.1 …`. Under each task add short bullets with what to do and a line `_Requirements: 1.1, 2.3_` naming the acceptance criteria it covers. Every acceptance criterion must be covered; include writing tests. If tasks from an earlier iteration are already ticked, keep them. Do not change code yet; then stop so I can review the plan.", self.context(), self.p(SpecPhase::Requirements), self.tech(), self.p(SpecPhase::Tasks), self.spec.name())
+    }
+    /// Steps 4 and 6: an agent reviews, a human approves.
+    pub fn review(&self, kind: ReviewKind) -> String {
+        let out = format!("{}/{}", self.spec.relative_path, kind.file());
+        let (req, tasks, tech) = (self.p(SpecPhase::Requirements), self.p(SpecPhase::Tasks), self.tech());
+        match kind {
+            ReviewKind::Plan => format!("{} Act as an independent reviewer of the plan `{tasks}`. Check it against the functional spec `{req}` and the technical spec `{tech}`: is every acceptance criterion covered, does the approach follow the technical spec, are the steps small, in a sensible order and testable, are risks, edge cases or tests missing? Write the result to `{out}`: the first line is exactly `Verdict: approve` or `Verdict: changes needed`, then numbered findings, each with a severity (blocker, major, minor), where it is and a concrete suggestion.{} Change no other file; then stop.", self.context(), self.review_lang()),
+            ReviewKind::Code => format!("{} All tasks in `{tasks}` are done. Act as an independent reviewer of the implementation: look at the changes (`git status`, `git diff` and the commits made for this spec), run the tests with the commands from `{tech}`, and check every acceptance criterion in `{req}` and the rules of the technical spec. Write the result to `{out}`: the first line is exactly `Verdict: approve` or `Verdict: changes needed`, then a table of all acceptance criteria (met or not met, with the evidence), then numbered findings with a severity (blocker, major, minor) and a concrete fix.{} Do not change code; then stop.", self.context(), self.review_lang()),
+        }
+    }
+    /// Works the findings of a review into the plan or the code.
+    pub fn fix_review(&self, kind: ReviewKind) -> String {
+        let out = format!("{}/{}", self.spec.relative_path, kind.file());
+        let target = match kind {
+            ReviewKind::Plan => format!("the plan `{}` (and the functional spec if a finding is about it); do not change code", self.p(SpecPhase::Tasks)),
+            ReviewKind::Code => "the code, with tests, and run the tests afterwards".into(),
+        };
+        format!("{} Work through the findings in `{out}`: fix every blocker and major finding in {target}. Fix minor findings where it is cheap. Do not edit the review itself. Then stop and list what you changed per finding.", self.context())
+    }
+    /// Step 5: implementation, with the tests run automatically.
+    pub fn implement(&self) -> String {
+        format!("{} The plan is approved. Read `{}`, `{}` and `{}`. Then work through the open tasks one after another in order: implement each, add or update its tests, run them with the commands from the technical spec, and tick the task with `[x]` before you start the next one. When all tasks are ticked, run the whole test suite once more and fix what fails. If a task is blocked or a requirement is unclear, stop and ask me instead of guessing. Do not commit; I review the result first.", self.context(), self.p(SpecPhase::Requirements), self.tech(), self.p(SpecPhase::Tasks))
     }
 }
 

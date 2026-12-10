@@ -403,7 +403,7 @@ export interface SpecView {
   id: string;
   slug: string;
   name: string;
-  record: { name: string; idea: string; created: string; kind: "feature" | "bugfix" | "refactor"; guided: boolean; checks: Record<string, number[]>; approved: Record<string, string> };
+  record: { name: string; idea: string; created: string; kind: "feature" | "bugfix" | "refactor"; guided: boolean; checks: Record<string, number[]>; approved: Record<string, string>; issue?: SpecIssue | null; iteration: number };
   documents: Partial<Record<SpecPhase, string>>;
   status: Record<SpecPhase, DocStatus>;
   tasks: SpecTask[];
@@ -412,6 +412,24 @@ export interface SpecView {
   findings: SpecFinding[];
   traces: { criterion: { id: string; text: string; ears: boolean }; tasks: string[]; state: "uncovered" | "planned" | "partial" | "done" }[];
   checklists: Record<SpecPhase, string[]>;
+  /** The seven KissSDD steps, for guided specs. */
+  kiss?: KissView | null;
+}
+export interface SpecIssue { number: number; title: string; url: string }
+export interface Issue { number: number; title: string; body: string; url: string }
+export type KissStep = "functional" | "technical" | "plan" | "review" | "implement" | "final" | "complete";
+export type StepState = "blocked" | "todo" | "draft" | "done" | "changed";
+export type ReviewKind = "plan" | "code";
+export interface SpecReview { path: string; text: string; verdict?: "approve" | "changes" | null; stale: boolean }
+export interface KissView {
+  steps: { step: KissStep; state: StepState }[];
+  current?: KissStep | null;
+  techPath: string;
+  tech?: string | null;
+  planReview?: SpecReview | null;
+  codeReview?: SpecReview | null;
+  iteration: number;
+  complete: boolean;
 }
 export type SpecAction =
   | { action: "requirements"; clarify: boolean }
@@ -423,7 +441,13 @@ export type SpecAction =
   | { action: "run"; task: string }
   | { action: "runRemaining" }
   | { action: "verify" }
-  | { action: "steering" };
+  | { action: "steering" }
+  | { action: "technical" }
+  | { action: "reviseTechnical"; feedback: string }
+  | { action: "plan" }
+  | { action: "review"; kind: ReviewKind }
+  | { action: "fixReview"; kind: ReviewKind }
+  | { action: "implement" };
 
 export type HookTrigger = "FileSave" | "FileCreate" | "FileDelete" | "Stop" | "Manual";
 export interface AgentHook {
@@ -675,6 +699,8 @@ export const api = {
   ciRemote: (directory: string) => call<CIRemoteInfo | null>("ci_remote", d(directory)),
   ciTokenSave: (directory: string, writing: boolean, token: string) => call<void>("ci_token_save", d(directory, { writing, token })),
   ciTokenDelete: (directory: string, writing: boolean) => call<void>("ci_token_delete", d(directory, { writing })),
+  ciIssues: (directory: string) => call<Issue[]>("ci_issues", d(directory)),
+  ciCloseIssue: (directory: string, number: number, comment: string) => call<void>("ci_close_issue", d(directory, { number, comment })),
   ciPipelines: (directory: string, ref?: string) => call<Pipeline[]>("ci_pipelines", d(directory, { ref })),
   ciJobs: (directory: string, pipeline: number) => call<Job[]>("ci_jobs", d(directory, { pipeline })),
   ciLog: (directory: string, job: number) => call<string>("ci_log", d(directory, { job })),
@@ -746,7 +772,10 @@ export const api = {
 
   specs: (directory: string) => call<SpecView[]>("specs_list", d(directory)),
   steering: (directory: string) => call<string[]>("steering_list", d(directory)),
-  specCreate: (directory: string, name: string, idea: string, kind: string, guided: boolean) => call<SpecView>("spec_create", d(directory, { name, idea, kind, guided })),
+  specCreate: (directory: string, name: string, idea: string, kind: string, guided: boolean, issue?: SpecIssue) => call<SpecView>("spec_create", d(directory, { name, idea, kind, guided, issue })),
+  specStepApprove: (directory: string, id: string, step: KissStep) => call<SpecView>("spec_step_approve", d(directory, { id, step })),
+  specStepRevoke: (directory: string, id: string, step: KissStep) => call<SpecView>("spec_step_revoke", d(directory, { id, step })),
+  specNextIteration: (directory: string, id: string) => call<SpecView>("spec_next_iteration", d(directory, { id })),
   specApprove: (directory: string, id: string, phase: SpecPhase) => call<SpecView>("spec_approve", d(directory, { id, phase })),
   specRevoke: (directory: string, id: string, phase: SpecPhase) => call<SpecView>("spec_revoke", d(directory, { id, phase })),
   specSetTask: (directory: string, id: string, line: number, done: boolean) => call<SpecView>("spec_set_task", d(directory, { id, line, done })),

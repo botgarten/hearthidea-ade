@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { PopupHost } from "./ui";
 import { Workbench } from "./workbench/Workbench";
 import { get, set, useStore, type Side, type ToolWindowId } from "./lib/store";
-import { initEvents, openProject, openAgentTab, openFile, setSplit } from "./lib/actions";
+import { initEvents, openProject, openAgentTab, openFile, openTab, setSplit } from "./lib/actions";
 import { api } from "./lib/ipc";
 import { initDebugEvents } from "./features/debug/debugState";
 import { applyTheme } from "./lib/themes";
@@ -58,7 +58,7 @@ export function App() {
     if (!first) {
       // StrictMode runs this effect twice in dev: only the first run opens projects.
     } else if (import.meta.env.DEV && q.has("mock")) {
-      // Design fixtures: ?mock&project=…&open=left:project,bottom:run&settings=sandbox&dialog=startAgent&theme=dark&debug=5005
+      // Design fixtures: ?mock&project=…&open=left:project,bottom:run&settings=sandbox&dialog=startAgent&theme=dark&debug=5005 &spec=.hearth/specs/vouchers
       if (q.get("theme")) set((s) => ({ prefs: { ...s.prefs, theme: q.get("theme") as "light" } }));
       if (q.get("lang")) set((s) => ({ prefs: { ...s.prefs, lang: q.get("lang") as "en" } }));
       if (q.get("project")) openProject(q.get("project")!).then(() => {
@@ -69,6 +69,7 @@ export function App() {
         set((s) => ({ layout: { ...s.layout, open: open as typeof s.layout.open, size: size as typeof s.layout.size } }));
         for (const kv of (q.get("split") ?? "").split(",").filter(Boolean)) { const [side, id] = kv.split(":"); set((s) => ({ layout: { ...s.layout, sides: { ...s.layout.sides, [id]: side as Side } } })); setSplit(id as ToolWindowId, true); }
         if (q.get("file")) setTimeout(() => openFile(q.get("file")!), 200);
+        if (q.get("spec")) setTimeout(() => openTab({ id: `spec:${q.get("spec")}`, kind: "spec", specId: q.get("spec")!, title: "Spec" }), 300);
         if (q.get("debug")) setTimeout(() => import("./features/debug/debugState").then((m) => {
           m.loadBreakpoints(get().project!.root);
           if (q.get("file")) m.toggleBreakpoint(q.get("file")!, 18);

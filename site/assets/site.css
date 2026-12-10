@@ -191,14 +191,15 @@ h3 { font: 700 1.18rem/1.25 var(--display); letter-spacing: -.01em; margin: 0 0 
 .mk-out::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: var(--core); transform: rotate(45deg); }
 
 /* spec journey on an orbit line */
-.journey { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.4rem; position: relative; counter-reset: step; }
+.journey { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1.1rem; position: relative; counter-reset: step; }
 .journey::before { content: ""; position: absolute; left: .6rem; right: 0; top: .6rem; height: 6px; transform: translateY(-50%);
   background: radial-gradient(circle, rgba(143, 136, 255, .55) 1.6px, transparent 2px) 0 50% / 16px 6px repeat-x; }
 .journey li { position: relative; padding-top: 2.3rem; }
 .journey .node { position: absolute; left: 0; top: 0; width: 1.2rem; height: 1.2rem; border-radius: 50%; background: var(--ink-1); border: 2px solid var(--violet); }
 .journey li:last-child .node { border: 0; background: var(--core-grad); }
 .journey .file { display: block; font: 500 .76rem/1 var(--mono); color: var(--violet); margin-bottom: .7rem; }
-.journey p { margin: 0; color: var(--text-2); font-size: .95rem; }
+.journey p { margin: 0; color: var(--text-2); font-size: .9rem; }
+.journey h3 { font-size: clamp(1rem, 1.25vw, 1.15rem); overflow-wrap: break-word; }
 .journey .gate { display: inline-block; margin-top: .9rem; font-size: .78rem; font-weight: 600; color: var(--teal); }
 .journey code { font-size: .78em; }
 
@@ -244,6 +245,8 @@ footer a { color: var(--text-2); }
 
 /* ---------- responsive ---------- */
 @media (max-width: 1080px) {
+  .journey { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 2.2rem; }
+  .journey::before { display: none; }
   .top nav a:not(.gh):not(.lang) { display: none; }
   .hero { grid-template-columns: 1fr; min-height: 0; padding-top: 2.6rem; }
   .orbit { max-width: 640px; margin: 0 auto; width: 100%; }

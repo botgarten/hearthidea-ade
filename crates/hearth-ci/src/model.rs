@@ -77,6 +77,16 @@ pub struct CRSummary {
     pub web_url: Option<String>,
 }
 
+/// An open issue, e.g. to start a spec from.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Issue {
+    pub number: u64,
+    pub title: String,
+    pub body: String,
+    pub url: String,
+}
+
 /// SHAs a line comment is anchored to (GitLab needs all three, GitHub the head).
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

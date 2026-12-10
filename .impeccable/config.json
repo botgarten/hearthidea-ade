@@ -11,6 +11,24 @@
         ],
         "createdAt": "2026-12-10T21:14:16.487Z",
         "reason": "Brand core: the app icon (src-tauri/icons/source/app-icon.svg) blurs a glow around its ember core; the page reserves this glow for the crossbar core only (direction contract)"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "site/index.html"
+        ],
+        "createdAt": "2026-12-10T21:31:34.367Z",
+        "reason": "Detector renders without site.css; .pillar and .ring-side have 1.6-2rem padding, verified in the browser at 1440 and 390px"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "site/de/index.html"
+        ],
+        "createdAt": "2026-12-10T21:31:34.387Z",
+        "reason": "Detector renders without site.css; .pillar and .ring-side have 1.6-2rem padding, verified in the browser at 1440 and 390px"
       }
     ]
   }

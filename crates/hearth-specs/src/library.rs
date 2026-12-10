@@ -76,6 +76,18 @@ mod iso {
 fn yes() -> bool {
     true
 }
+fn one() -> u32 {
+    1
+}
+
+/// The GitHub/GitLab issue a spec was started from; closed when the spec is completed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpecIssue {
+    pub number: u64,
+    pub title: String,
+    #[serde(default)]
+    pub url: String,
+}
 fn now() -> DateTime<Utc> {
     Utc::now()
 }
@@ -98,6 +110,11 @@ pub struct SpecRecord {
     /// Phase → ticked items of its review checklist.
     #[serde(default)]
     pub checks: BTreeMap<String, Vec<usize>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub issue: Option<SpecIssue>,
+    /// Guided flow: how often the spec went round the loop (starts at 1).
+    #[serde(default = "one")]
+    pub iteration: u32,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -126,6 +143,8 @@ pub struct SpecView {
     pub findings: Vec<crate::analysis::SpecFinding>,
     pub traces: Vec<crate::analysis::SpecTrace>,
     pub checklists: BTreeMap<SpecPhase, Vec<String>>,
+    /// The seven KissSDD steps, for guided specs.
+    pub kiss: Option<crate::kiss::KissView>,
 }
 
 impl Spec {
@@ -155,7 +174,15 @@ impl Spec {
     pub fn can_write(&self, phase: SpecPhase) -> bool {
         phase.previous().is_none_or(|p| self.status(p) == DocStatus::Approved)
     }
+    /// The project folder the spec lives in.
+    pub fn root(&self) -> PathBuf {
+        let depth = Path::new(&self.relative_path).components().count();
+        self.folder.ancestors().nth(depth).map(Path::to_path_buf).unwrap_or_default()
+    }
     pub fn is_complete(&self) -> bool {
+        if self.record.guided {
+            return crate::kiss::view(self).complete;
+        }
         let t = self.tasks();
         self.current_phase().is_none() && !t.is_empty() && t.iter().all(|t| t.done)
     }
@@ -174,6 +201,7 @@ impl Spec {
             findings: crate::analysis::findings(self),
             traces: crate::analysis::trace(&req, &self.tasks()),
             checklists: SpecPhase::ALL.into_iter().map(|p| (p, crate::analysis::checklist(p, self.record.kind))).collect(),
+            kiss: self.record.guided.then(|| crate::kiss::view(self)),
         }
     }
 }
@@ -221,8 +249,10 @@ fn load(folder: &Path, relative: String) -> Spec {
             created: Utc::now(),
             approved: BTreeMap::new(),
             kind: SpecKind::Feature,
-            guided: true,
+            guided: false,
             checks: BTreeMap::new(),
+            issue: None,
+            iteration: 1,
         });
     Spec { folder: folder.to_path_buf(), relative_path: relative, record, documents: docs }
 }
@@ -289,7 +319,7 @@ fn save(record: &SpecRecord, folder: &Path) -> HearthResult<()> {
     Ok(())
 }
 
-pub fn create(root: &str, name: &str, idea: &str, kind: SpecKind, guided: bool) -> HearthResult<Spec> {
+pub fn create(root: &str, name: &str, idea: &str, kind: SpecKind, guided: bool, issue: Option<SpecIssue>) -> HearthResult<Spec> {
     let base = Path::new(root).join(SPECS_DIR);
     let stem = slug(name);
     let mut s = stem.clone();
@@ -308,6 +338,8 @@ pub fn create(root: &str, name: &str, idea: &str, kind: SpecKind, guided: bool) 
         kind,
         guided,
         checks: BTreeMap::new(),
+        issue,
+        iteration: 1,
     };
     save(&record, &folder)?;
     Ok(Spec { folder, relative_path: format!("{SPECS_DIR}/{s}"), record, documents: BTreeMap::new() })
@@ -350,7 +382,7 @@ mod tests {
     fn lifecycle() {
         let d = tempfile::tempdir().unwrap();
         let root = d.path().to_str().unwrap();
-        let s = create(root, "Login über SSO", "idea", SpecKind::Feature, true).unwrap();
+        let s = create(root, "Login über SSO", "idea", SpecKind::Feature, true, None).unwrap();
         assert_eq!(s.relative_path, ".hearth/specs/login-uber-sso");
         std::fs::write(s.folder.join("tasks.md"), "- [ ] 1. A\n").unwrap();
         let s = find(root, &s.relative_path).unwrap();

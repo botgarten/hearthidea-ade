@@ -1,5 +1,13 @@
 # HearthIDEA ADE – Änderungen
 
+## Unveröffentlicht
+
+- **Geführter Spec-Modus nach KissSDD:** Geführte Specs laufen jetzt in sieben Schritten mit Rücksprung: (1) funktionale Spezifikation (User Stories, Akzeptanzkriterien) und (2) technische Spezifikation parallel, (3) Implementierungsplan durch die KI, (4) Review des Plans durch einen Agent und Freigabe durch dich, (5) Umsetzung mit automatisch ausgeführten Tests, (6) Review der Umsetzung und finale Freigabe, (7) Abschluss mit Commit, Push und Schließen des Issues. „Nächste Iteration“ führt zurück zu Schritt 1; die Reviews wandern nach `history/iteration-N/`.
+  - Die technische Spezifikation gilt projektweit (`.hearth/steering/tech.md`) und wird pro Spec freigegeben. Ändert sie sich, zeigt jede Spec das als „geändert“.
+  - Plan-Review und Code-Review macht wahlweise der Agent der Sitzung oder ein zweiter Agent (z. B. Codex prüft, was Claude geschrieben hat). Das Urteil aus `review-plan.md` und `review-code.md` erscheint als Chip, „Befunde beheben“ schickt die Befunde zurück an den Agent.
+  - Neue Specs lassen sich aus einem offenen GitHub- oder GitLab-Issue anlegen; beim Abschluss schließt HearthIDEA das Issue mit einem Kommentar zum Commit.
+  - Der freie Modus (Anforderungen → Design → Tasks wie in Kiro) bleibt; Kiro-Specs ohne `spec.json` öffnen darin.
+
 ## 2.4.3 · 2026-12-10
 
 - **Zu .gitignore hinzufügen:** Rechtsklick auf eine unversionierte Datei im Commit-Fenster trägt die Datei, ihren Ordner, den obersten Ordner oder alle Dateien mit ihrer Endung in die `.gitignore` des Repositorys ein.

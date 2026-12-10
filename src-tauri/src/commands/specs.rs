@@ -1,6 +1,7 @@
 use super::{HearthError, HearthResult, blocking, root};
 use hearth_specs::prompts::Ctx;
-use hearth_specs::{SpecKind, SpecPhase, SpecView};
+use hearth_specs::kiss::{self, ReviewKind, Step};
+use hearth_specs::{SpecIssue, SpecKind, SpecPhase, SpecView};
 use serde::Deserialize;
 
 #[tauri::command]
@@ -16,12 +17,12 @@ pub async fn steering_list(directory: String) -> HearthResult<Vec<String>> {
 }
 
 #[tauri::command]
-pub async fn spec_create(directory: String, name: String, idea: String, kind: SpecKind, guided: bool) -> HearthResult<SpecView> {
+pub async fn spec_create(directory: String, name: String, idea: String, kind: SpecKind, guided: bool, issue: Option<SpecIssue>) -> HearthResult<SpecView> {
     let d = root(&directory)?;
     if name.trim().is_empty() || name.chars().count() > 120 {
         return Err(HearthError::invalid("Give the spec a name (up to 120 characters)."));
     }
-    blocking(move || hearth_specs::create(&d, &name, &idea, kind, guided).map(|s| s.view())).await?
+    blocking(move || hearth_specs::create(&d, &name, &idea, kind, guided, issue).map(|s| s.view())).await?
 }
 
 #[tauri::command]
@@ -66,6 +67,26 @@ pub async fn spec_set_guided(directory: String, id: String, guided: bool) -> Hea
     blocking(move || hearth_specs::update(&hearth_specs::find(&d, &id)?, |r| r.guided = guided).map(|s| s.view())).await?
 }
 
+/// Guided flow: a human approves a KissSDD step.
+#[tauri::command]
+pub async fn spec_step_approve(directory: String, id: String, step: Step) -> HearthResult<SpecView> {
+    let d = root(&directory)?;
+    blocking(move || kiss::approve(&hearth_specs::find(&d, &id)?, step).map(|s| s.view())).await?
+}
+
+#[tauri::command]
+pub async fn spec_step_revoke(directory: String, id: String, step: Step) -> HearthResult<SpecView> {
+    let d = root(&directory)?;
+    blocking(move || kiss::revoke(&hearth_specs::find(&d, &id)?, step).map(|s| s.view())).await?
+}
+
+/// Guided flow: back to step 1 for the next round.
+#[tauri::command]
+pub async fn spec_next_iteration(directory: String, id: String) -> HearthResult<SpecView> {
+    let d = root(&directory)?;
+    blocking(move || kiss::next_iteration(&hearth_specs::find(&d, &id)?).map(|s| s.view())).await?
+}
+
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "camelCase")]
 pub enum SpecAction {
@@ -79,6 +100,12 @@ pub enum SpecAction {
     RunRemaining,
     Verify,
     Steering,
+    Technical,
+    Plan,
+    Review { kind: ReviewKind },
+    FixReview { kind: ReviewKind },
+    Implement,
+    ReviseTechnical { feedback: String },
 }
 
 /// The prompt Hearth types into the agent for a spec step.
@@ -105,6 +132,12 @@ pub async fn spec_prompt(directory: String, id: Option<String>, action: SpecActi
             }
             SpecAction::RunRemaining => c.run_remaining(),
             SpecAction::Verify => c.verify(),
+            SpecAction::Technical => c.technical(),
+            SpecAction::Plan => c.plan(),
+            SpecAction::Review { kind } => c.review(kind),
+            SpecAction::FixReview { kind } => c.fix_review(kind),
+            SpecAction::Implement => c.implement(),
+            SpecAction::ReviseTechnical { feedback } => c.revise_technical(&feedback),
             SpecAction::Steering => unreachable!(),
         })
     })

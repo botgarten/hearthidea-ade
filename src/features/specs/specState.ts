@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { api, type SpecAction, type SpecView } from "../../lib/ipc";
+import { api, type AgentKind, type SpecAction, type SpecView } from "../../lib/ipc";
 import { get } from "../../lib/store";
-import { attempt, onFiles, openTab, sendToAgent } from "../../lib/actions";
+import { attempt, onFiles, openTab, sendToAgent, sendToAgentKind } from "../../lib/actions";
 
 let cache: { root: string; specs: SpecView[] } | null = null;
 const subs = new Set<() => void>();
@@ -27,7 +27,7 @@ export function useSpecs(): SpecView[] | null {
     const f = () => tick((n) => n + 1);
     subs.add(f);
     if (!cache || cache.root !== root) reloadSpecs();
-    const off = onFiles((paths) => paths.some((p) => p.startsWith(".hearth/specs") || p.startsWith(".kiro/specs") || p.startsWith(".hearth/steering")) && reloadSpecs());
+    const off = onFiles((paths) => paths.some((p) => p.startsWith(".hearth/specs") || p.startsWith(".kiro/specs") || p.startsWith(".hearth/steering") || p.startsWith(".kiro/steering")) && reloadSpecs());
     return () => {
       subs.delete(f);
       off();
@@ -37,11 +37,11 @@ export function useSpecs(): SpecView[] | null {
 }
 
 /** Builds the prompt for a spec step and hands it to the agent session. */
-export async function specStep(id: string | undefined, action: SpecAction) {
+export async function specStep(id: string | undefined, action: SpecAction, agent?: AgentKind) {
   const { project, prefs } = get();
   if (!project) return;
   const prompt = await attempt(() => api.specPrompt(project.root, id, action, prefs.lang === "de"), "Can't build the prompt");
-  if (prompt) await sendToAgent(prompt);
+  if (prompt) await (agent ? sendToAgentKind(agent, prompt) : sendToAgent(prompt));
 }
 
 export function openSpec(s: SpecView) {

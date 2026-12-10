@@ -1,5 +1,5 @@
 use crate::{
-    CIRemote, CRComment, CRDetail, CRFile, CRState, CRSummary, DiffRefs, Job, LineAnchor, MergeOptions, NewChangeRequest,
+    CIRemote, CRComment, CRDetail, CRFile, CRState, CRSummary, DiffRefs, Issue, Job, LineAnchor, MergeOptions, NewChangeRequest,
     Pipeline, PipelineAction, Verdict, Workflow, check, http_client, net, strip_ansi,
 };
 use hearth_core::{HearthError, HearthResult};
@@ -249,6 +249,26 @@ impl GitHub {
             )
             .await?;
         Ok(v.as_array().into_iter().flatten().map(Self::summary).filter(|c| c.state == state).collect())
+    }
+
+    /// Open issues; the API lists pull requests as issues too, those are left out.
+    pub async fn issues(&self) -> HearthResult<Vec<Issue>> {
+        let v = self.get(&format!("{}/issues", self.repo()), &[("state", "open".into()), ("per_page", "50".into())]).await?;
+        Ok(v.as_array()
+            .into_iter()
+            .flatten()
+            .filter(|i| i.get("pull_request").is_none())
+            .map(|i| Issue { number: i.get("number").and_then(Value::as_u64).unwrap_or(0), title: s(i, "title"), body: s(i, "body"), url: s(i, "html_url") })
+            .collect())
+    }
+
+    pub async fn close_issue(&self, number: u64, comment: &str) -> HearthResult<()> {
+        let path = format!("{}/issues/{number}", self.repo());
+        if !comment.trim().is_empty() {
+            self.post(&format!("{path}/comments"), json!({ "body": comment })).await?;
+        }
+        self.req(reqwest::Method::PATCH, &path, &[], Some(json!({ "state": "closed", "state_reason": "completed" }))).await?;
+        Ok(())
     }
 
     /// Latest verdict per reviewer (later reviews replace earlier ones; plain comments don't).

@@ -1,5 +1,5 @@
 use crate::{
-    CIRemote, CRComment, CRDetail, CRFile, CRState, CRSummary, DiffRefs, Job, LineAnchor, MergeOptions, NewChangeRequest,
+    CIRemote, CRComment, CRDetail, CRFile, CRState, CRSummary, DiffRefs, Issue, Job, LineAnchor, MergeOptions, NewChangeRequest,
     Pipeline, PipelineAction, Verdict, check, http_client, net, strip_ansi,
 };
 use hearth_core::{HearthError, HearthResult};
@@ -178,6 +178,24 @@ impl GitLab {
             )
             .await?;
         Ok(v.as_array().into_iter().flatten().map(Self::summary).collect())
+    }
+
+    pub async fn issues(&self) -> HearthResult<Vec<Issue>> {
+        let v = self.get(&format!("{}/issues", self.project()), &[("state", "opened".into()), ("per_page", "50".into())]).await?;
+        Ok(v.as_array()
+            .into_iter()
+            .flatten()
+            .map(|i| Issue { number: n(i, "iid"), title: s(i, "title"), body: s(i, "description"), url: s(i, "web_url") })
+            .collect())
+    }
+
+    pub async fn close_issue(&self, number: u64, comment: &str) -> HearthResult<()> {
+        let path = format!("{}/issues/{number}", self.project());
+        if !comment.trim().is_empty() {
+            self.post(&format!("{path}/notes"), json!({ "body": comment })).await?;
+        }
+        self.req(reqwest::Method::PUT, &path, &[], Some(json!({ "state_event": "close" }))).await?;
+        Ok(())
     }
 
     pub async fn change_request(&self, number: u64) -> HearthResult<CRDetail> {

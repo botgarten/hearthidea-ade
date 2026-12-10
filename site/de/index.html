@@ -25,7 +25,7 @@
   <header class="top">
     <a class="mark" href="./" aria-label="HearthIDEA ADE – Startseite">
       <img src="../assets/hearth-icon.webp" alt="" width="38" height="38">
-      HearthIDEA ADE <span class="version">v2.4</span>
+      HearthIDEA ADE <span class="version">v2.5</span>
     </a>
     <nav aria-label="Abschnitte">
       <a href="#ide">IDE + Agents</a>
@@ -55,7 +55,7 @@
         <p class="alt-install">oder mit Homebrew: <code>brew install --cask botgarten/tap/hearthidea-ade</code></p>
 
         <ul class="facts" aria-label="Eckdaten">
-          <li>Version <b>2.4.3</b></li>
+          <li>Version <b>2.5.0</b></li>
           <li>macOS <b>14+</b></li>
           <li><b>Apple Silicon</b></li>
           <li>Lizenz <b>MIT</b></li>
@@ -198,12 +198,15 @@
 
     <section id="specs" aria-labelledby="specs-h">
       <h2 id="specs-h">Erst die Spec. <span class="lit">Dann der Code.</span></h2>
-      <p class="section-lede">Bei größeren Änderungen führt Hearth deinen Agent Schritt für Schritt von der Idee zum fertigen Code. Jeder Schritt ist ein Markdown-Dokument, das du liest und freigibst, bevor der nächste beginnt.</p>
+      <p class="section-lede">Bei größeren Änderungen führt Hearth deinen Agent in sieben Schritten vom Issue bis zum gepushten Commit (KissSDD). Agents schreiben und prüfen; du gibst an jedem Tor frei.</p>
       <ol class="journey">
-        <li><span class="node" aria-hidden="true"></span><span class="file">requirements.md</span><h3>Anforderungen</h3><p>User Stories und Akzeptanzkriterien: <code>WHEN … THEN the system SHALL …</code></p><span class="gate">du gibst frei</span></li>
-        <li><span class="node" aria-hidden="true"></span><span class="file">design.md</span><h3>Design</h3><p>Architektur, Schnittstellen, Daten, Fehler und Tests, aufbauend auf den freigegebenen Anforderungen.</p><span class="gate">du gibst frei</span></li>
-        <li><span class="node" aria-hidden="true"></span><span class="file">tasks.md</span><h3>Tasks</h3><p>Kleine Umsetzungsschritte, jeder mit den Kriterien verknüpft, die er erfüllt.</p><span class="gate">du gibst frei</span></li>
-        <li><span class="node" aria-hidden="true"></span><span class="file">Task starten</span><h3>Umsetzung</h3><p>Ein Task nach dem anderen, abgehakt, sobald er steht, dann gegen jedes Kriterium geprüft.</p></li>
+        <li><span class="node" aria-hidden="true"></span><span class="file">requirements.md</span><h3>Funktionale Spec</h3><p>User Stories und Akzeptanzkriterien: <code>WHEN … THEN … SHALL</code></p><span class="gate">du gibst frei · parallel zu 2</span></li>
+        <li><span class="node" aria-hidden="true"></span><span class="file">steering/tech.md</span><h3>Technische Spec</h3><p>Projektweit: Java, Spring Boot, Angular oder Vue, Build- und Testbefehle.</p><span class="gate">du gibst frei</span></li>
+        <li><span class="node" aria-hidden="true"></span><span class="file">tasks.md</span><h3>Plan</h3><p>Ein konkreter Plan aus den Stories und der technischen Spec.</p><span class="gate">KI</span></li>
+        <li><span class="node" aria-hidden="true"></span><span class="file">review-plan.md</span><h3>Review</h3><p>Ein Agent – derselbe oder ein zweiter – prüft den Plan.</p><span class="gate">du gibst frei</span></li>
+        <li><span class="node" aria-hidden="true"></span><span class="file">Tests laufen</span><h3>Umsetzung</h3><p>Task für Task, nach jedem laufen die Tests.</p><span class="gate">KI</span></li>
+        <li><span class="node" aria-hidden="true"></span><span class="file">review-code.md</span><h3>Finales Review</h3><p>Jedes Akzeptanzkriterium wird am Code geprüft.</p><span class="gate">du gibst frei</span></li>
+        <li><span class="node" aria-hidden="true"></span><span class="file">Commit · Push</span><h3>Abschluss</h3><p>Commit, Push, Issue schließen – dann die nächste Iteration.</p><span class="gate">zurück zu 1</span></li>
       </ol>
 
       <h3 class="subhead">Hooks halten den Agent ehrlich.</h3>
@@ -236,7 +239,7 @@
     </section>
 
     <section id="status" aria-labelledby="status-h">
-      <h2 id="status-h">Ehrlicher Stand: <span class="lit">2.4.</span></h2>
+      <h2 id="status-h">Ehrlicher Stand: <span class="lit">2.5.</span></h2>
       <p class="section-lede">Was heute funktioniert, was als Nächstes kommt und was du brauchst.</p>
       <div class="status">
         <div class="works">
@@ -244,7 +247,7 @@
           <ul>
             <li>Agents im Agent-Chat, Übersicht und Switcher</li>
             <li>Sandbox für Agents, Builds und Git</li>
-            <li>Specs mit Freigaben, Befunden und Nachverfolgbarkeit</li>
+            <li>Geführte Specs in sieben Schritten, vom Issue bis zum Commit</li>
             <li>Agent Hooks, kompatibel mit Kiro</li>
             <li>Spring-Fenster: Beans, Endpunkte, Health, Umgebung</li>
             <li>Java-Debugger mit Breakpoint-Verwaltung</li>
@@ -261,7 +264,7 @@
         <div class="next">
           <h3>Als Nächstes</h3>
           <ul>
-            <li>Ein geführter Spec-Coach</li>
+            <li>Spec-Reviews als Kommentare im Pull Request</li>
             <li>Nativer Chat über das Agent Client Protocol</li>
             <li>Signierte, notarisierte Builds</li>
           </ul>

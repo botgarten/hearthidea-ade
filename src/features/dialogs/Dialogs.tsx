@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { api, type AgentInfo, type AgentKind, type CIRemoteInfo, type HookTrigger } from "../../lib/ipc";
+import { api, type AgentInfo, type AgentKind, type CIRemoteInfo, type HookTrigger, type Issue } from "../../lib/ipc";
 import { get, set, useStore } from "../../lib/store";
 import { attempt, notify, openProject, startAgent } from "../../lib/actions";
 import type { ConfirmData, InputData } from "../../lib/prompt";
@@ -195,8 +195,24 @@ function NewSpecDialog() {
   const [idea, setIdea] = useState("");
   const [kind, setKind] = useState("feature");
   const [guided, setGuided] = useState(true);
+  const [issues, setIssues] = useState<Issue[] | null>(null);
+  const [issue, setIssue] = useState<Issue | null>(null);
+  const loadIssues = async () => {
+    const list = await attempt(() => api.ciIssues(root), "Can't load the issues");
+    setIssues(list ?? []);
+  };
+  const pick = (n: string) => {
+    const i = issues?.find((x) => String(x.number) === n) ?? null;
+    setIssue(i);
+    if (i) {
+      setName(i.title);
+      setIdea(`${i.title}\n\n${i.body}`.trim());
+      if (/\b(bug|fix|error|fehler)\b/i.test(i.title)) setKind("bugfix");
+    }
+  };
   const go = async () => {
-    const spec = await attempt(() => api.specCreate(root, name.trim(), idea.trim(), kind, guided), "Can't create the spec");
+    const link = issue ? { number: issue.number, title: issue.title, url: issue.url } : undefined;
+    const spec = await attempt(() => api.specCreate(root, name.trim(), idea.trim(), kind, guided, link), "Can't create the spec");
     if (!spec) return;
     close();
     await reloadSpecs();
@@ -206,6 +222,15 @@ function NewSpecDialog() {
     <Dialog title={t("New Spec")} onClose={close} width={600}
       footer={<><Button onClick={close}>{t("Cancel")}</Button><Button variant="primary" disabled={!name.trim() || !idea.trim()} onClick={go}>{t("Create")}</Button></>}>
       <div className="form-grid">
+        <label>{t("Issue")}</label>
+        {issues === null ? (
+          <div className="row"><Button small icon="download" onClick={loadIssues}>{t("Start from an Issue…")}</Button></div>
+        ) : (
+          <select className="select" value={issue ? String(issue.number) : ""} onChange={(e) => pick(e.target.value)}>
+            <option value="">{issues.length ? t("(none)") : t("No open issues")}</option>
+            {issues.map((i) => <option key={i.number} value={i.number}>#{i.number} {i.title}</option>)}
+          </select>
+        )}
         <label>{t("Name")}</label>
         <input className="field" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={t("e.g. Login with SSO")} />
         <label>{t("Type")}</label>
@@ -216,7 +241,8 @@ function NewSpecDialog() {
         </select>
       </div>
       <textarea className="field" rows={7} value={idea} onChange={(e) => setIdea(e.target.value)} placeholder={t("Describe what should be built and why…")} />
-      <Check on={guided} onChange={setGuided} label={t("Guided: the agent asks clarifying questions first")} />
+      <Check on={guided} onChange={setGuided} label={t("Guided (KissSDD): functional and technical spec, plan, reviews, implementation, commit")} />
+      {!guided && <span className="small subtle">{t("Free: requirements, design and tasks as in Kiro.")}</span>}
     </Dialog>
   );
 }

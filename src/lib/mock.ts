@@ -30,6 +30,36 @@ const agents = ["claude:Claude Code", "codex:Codex", "copilot:GitHub Copilot", "
 });
 
 
+// Guided spec demo (KissSDD), at the plan review.
+const req = EN
+  ? "# Requirements: Vouchers in checkout\n\nCustomers redeem a voucher code in the checkout.\n\n### Requirement 1\n\n**User story:** As a customer, I want to enter a voucher code, so that I pay the discounted price.\n\n1. WHEN a valid code is entered THEN the system SHALL apply the discount to the total.\n2. IF the code has expired THEN the system SHALL reject it with a message.\n\n### Requirement 2\n\n**User story:** As a shop owner, I want each code to be used once per customer, so that vouchers can't be abused.\n\n1. WHEN a customer reuses a code THEN the system SHALL reject it.\n\n## Open questions\n"
+  : "# Anforderungen: Gutscheine im Checkout\n\nKunden lösen im Checkout einen Gutscheincode ein.\n\n### Requirement 1\n\n**User Story:** Als Kunde möchte ich einen Gutscheincode eingeben, damit ich den reduzierten Preis zahle.\n\n1. WHEN ein gültiger Code eingegeben wird THEN the system SHALL den Rabatt auf die Summe anwenden.\n2. IF der Code abgelaufen ist THEN the system SHALL ihn mit einer Meldung ablehnen.\n\n### Requirement 2\n\n**User Story:** Als Shop-Betreiber möchte ich, dass jeder Code pro Kunde nur einmal gilt, damit Gutscheine nicht missbraucht werden.\n\n1. WHEN ein Kunde einen Code erneut verwendet THEN the system SHALL ihn ablehnen.\n\n## Offene Fragen\n";
+const tech = "# Technical specification\n\n- Java 21, Spring Boot 3.5, Maven\n- Layers: web → service → repository; no business logic in controllers\n- PostgreSQL with Flyway migrations\n- Tests: JUnit 5, AssertJ, Testcontainers; `mvn -q verify`\n- Front end: Angular 19 in `web/`, `npm test`\n";
+const plan = `# Implementation plan: ${EN ? "Vouchers in checkout" : "Gutscheine im Checkout"}\n\n## Approach\n\nA \`Voucher\` entity with a Flyway migration, a \`VoucherService\` used by \`CheckoutService.checkout\`, an endpoint \`POST /api/checkout/voucher\`. Unit tests for the service, an integration test with Testcontainers.\n\n## Tasks\n\n- [ ] 1. Voucher entity and migration\n  - _Requirements: 1.1, 1.2_\n- [ ] 2. VoucherService with expiry and single use\n  - _Requirements: 1.2, 2.1_\n- [ ] 3. Apply the voucher in CheckoutService\n  - _Requirements: 1.1_\n- [ ] 4. Endpoint and integration test\n  - _Requirements: 1.1, 2.1_\n`;
+const planReview = EN
+  ? "Verdict: changes needed\n\n1. **major** – Task 2: single use per customer needs a unique constraint (voucher, customer), not only a check in the service.\n2. **minor** – Task 4: add a test for an expired code at the endpoint.\n"
+  : "Verdict: changes needed\n\n1. **major** – Task 2: Einmalige Nutzung pro Kunde braucht einen Unique-Constraint (Gutschein, Kunde), nicht nur eine Prüfung im Service.\n2. **minor** – Task 4: Test für einen abgelaufenen Code am Endpunkt ergänzen.\n";
+const kissSteps = ["functional", "technical", "plan", "review", "implement", "final", "complete"];
+const kissDone = new Set(["functional", "technical", "plan"]);
+const parseTasks = (md: string) => [...md.matchAll(/^- \[( |x)\] (\d+)\. (.*)$/gm)].map((m, i) => ({ id: m[2], title: m[3], done: m[1] === "x", depth: 0, line: i, details: [], requirements: [] }));
+function specView() {
+  const steps = kissSteps.map((step, i) => {
+    const blocked = i > 1 && kissSteps.slice(0, i).some((x) => !kissDone.has(x));
+    return { step, state: kissDone.has(step) ? "done" : blocked ? "blocked" : ["functional", "technical", "review", "final"].includes(step) ? "draft" : "todo" };
+  });
+  const current = steps.find((s) => s.state !== "done")?.step ?? null;
+  const tasks = parseTasks(plan);
+  return {
+    id: ".hearth/specs/vouchers", slug: "vouchers", name: EN ? "Vouchers in checkout" : "Gutscheine im Checkout",
+    record: { name: "", idea: EN ? "Customers redeem voucher codes in the checkout (#57)." : "Kunden lösen im Checkout Gutscheincodes ein (#57).", created: new Date(now - 86400e3).toISOString(), kind: "feature", guided: true, checks: {}, approved: {}, issue: { number: 57, title: EN ? "Vouchers in checkout" : "Gutscheine im Checkout", url: "https://github.com/demo/shop/issues/57" }, iteration: 1 },
+    documents: { requirements: req, tasks: plan }, status: { requirements: "approved", design: "missing", tasks: kissDone.has("review") ? "approved" : "draft" },
+    tasks, currentPhase: "tasks", complete: !current, findings: [],
+    traces: [["1.1", "WHEN a valid code is entered THEN the system SHALL apply the discount"], ["1.2", "IF the code has expired THEN the system SHALL reject it"], ["2.1", "WHEN a customer reuses a code THEN the system SHALL reject it"]].map(([id, text]) => ({ criterion: { id, text, ears: true }, tasks: ["2"], state: "planned" })),
+    checklists: { requirements: [], design: [], tasks: [] },
+    kiss: { steps, current, techPath: ".hearth/steering/tech.md", tech, planReview: { path: ".hearth/specs/vouchers/review-plan.md", text: planReview, verdict: "changes", stale: false }, codeReview: null, iteration: 1, complete: !current },
+  };
+}
+
 // Test pyramid demo: sources and reports of a shop with a web front end.
 const tf = (path: string, level: string, tests: number, purpose = "functional", kinds: string[] = [], reason = "default") => ({ path, level, purpose, kinds, tests, reason });
 const testFiles = [
@@ -324,7 +354,12 @@ const handlers: Record<string, (a: any) => any> = {
   ],
   ci_log: () => Array.from({ length: 40 }, (_, i) => `[INFO] step ${i + 1}: compiling module shop-${i}`).join("\n") + "\n[INFO] Running VoucherTest\n[ERROR] Tests run: 12, Failures: 1\n[ERROR] VoucherTest.expired_voucher_is_rejected:42 expected <REJECTED> but was <APPLIED>\nFAIL VoucherTest\n",
   cr_list: () => [{ number: 42, title: "Vouchers in checkout", author: "sam", source: "feature/vouchers", target: "main", state: "open", draft: false, updatedAt: new Date().toISOString() }],
-  specs_list: () => [],
+  specs_list: () => [specView()],
+  spec_step_approve: (a) => { kissDone.add(a.step as string); return specView(); },
+  spec_step_revoke: (a) => { kissDone.delete(a.step as string); return specView(); },
+  spec_next_iteration: () => { kissDone.clear(); return specView(); },
+  spec_prompt: () => "prompt",
+  ci_issues: () => [{ number: 57, title: "Vouchers in checkout", body: "Customers should be able to redeem voucher codes.", url: "https://github.com/demo/shop/issues/57" }, { number: 61, title: "Fix rounding of VAT in invoices", body: "", url: "" }],
   hooks_load: () => ({ hooks: [], problems: [], hashes: {} }),
   hook_activity: () => [],
   hook_templates: () => [],

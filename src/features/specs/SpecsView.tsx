@@ -3,13 +3,14 @@ import { ToolWindow } from "../../workbench/ToolWindow";
 import { Empty, Icon, IconButton, cx } from "../../ui";
 import { useSpecs, reloadSpecs, specStep, openSpec } from "./specState";
 import { useT } from "../../lib/i18n";
+import { STEPS, stepTitle } from "./KissEditor";
 
 
 export function phaseLabel(p?: string | null) {
   return p === "requirements" ? "Requirements" : p === "design" ? "Design" : p === "tasks" ? "Tasks" : "Complete";
 }
 
-/** Specs tool window: spec-driven development (requirements → design → tasks). */
+/** Specs tool window: spec-driven development, guided (KissSDD, seven steps) or free (requirements → design → tasks). */
 export default function SpecsView() {
   const t = useT();
   const specs = useSpecs();
@@ -24,7 +25,7 @@ export default function SpecsView() {
     <ToolWindow id="specs" title={t("Specs")} actions={actions}>
       {specs && !specs.length ? (
         <Empty title={t("No specs yet")}>
-          <span className="subtle">{t("Describe a feature; the agent writes requirements, design and tasks for you to approve.")}</span>
+          <span className="subtle">{t("Describe a feature or pick an issue; the agent guides it from spec to commit, you approve each step.")}</span>
           <button className="btn primary" style={{ marginTop: 8 }} onClick={() => set({ dialog: { kind: "newSpec" } })}>{t("New Spec…")}</button>
         </Empty>
       ) : (
@@ -38,7 +39,10 @@ export default function SpecsView() {
                 <div className="col grow">
                   <span className="ellipsis" style={{ fontWeight: 500 }}>{s.name}</span>
                   <span className="row small subtle">
-                    <span className={cx("chip", s.complete && "success")} style={{ height: 16, padding: 0 }}>{t(phaseLabel(s.currentPhase))}</span>
+                    <span className={cx("chip", s.complete && "success")} style={{ height: 16, padding: 0 }}>
+                      {s.kiss ? `${s.kiss.current ? STEPS.findIndex((x) => x.step === s.kiss!.current) + 1 + ". " : ""}${t(stepTitle(s.kiss.current))}` : t(phaseLabel(s.currentPhase))}
+                    </span>
+                    {s.record.issue && <span>· #{s.record.issue.number}</span>}
                     {s.tasks.length > 0 && <span>· {done}/{s.tasks.length} {t("tasks")}</span>}
                     {issues > 0 && <span className="c-warning">· {issues} {t("issues")}</span>}
                     <span>· {s.record.kind}</span>

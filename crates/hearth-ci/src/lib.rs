@@ -101,6 +101,18 @@ impl Client {
             Client::GitHub(c) => c.change_requests(state).await,
         }
     }
+    pub async fn issues(&self) -> HearthResult<Vec<Issue>> {
+        match self {
+            Client::GitLab(c) => c.issues().await,
+            Client::GitHub(c) => c.issues().await,
+        }
+    }
+    pub async fn close_issue(&self, number: u64, comment: &str) -> HearthResult<()> {
+        match self {
+            Client::GitLab(c) => c.close_issue(number, comment).await,
+            Client::GitHub(c) => c.close_issue(number, comment).await,
+        }
+    }
     pub async fn change_request(&self, number: u64) -> HearthResult<CRDetail> {
         match self {
             Client::GitLab(c) => c.change_request(number).await,

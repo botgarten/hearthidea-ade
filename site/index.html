@@ -25,7 +25,7 @@
   <header class="top">
     <a class="mark" href="./" aria-label="HearthIDEA ADE – home">
       <img src="assets/hearth-icon.webp" alt="" width="38" height="38">
-      HearthIDEA ADE <span class="version">v2.4</span>
+      HearthIDEA ADE <span class="version">v2.5</span>
     </a>
     <nav aria-label="Page sections">
       <a href="#ide">IDE + agents</a>
@@ -55,7 +55,7 @@
         <p class="alt-install">or with Homebrew: <code>brew install --cask botgarten/tap/hearthidea-ade</code></p>
 
         <ul class="facts" aria-label="Key facts">
-          <li>Version <b>2.4.3</b></li>
+          <li>Version <b>2.5.0</b></li>
           <li>macOS <b>14+</b></li>
           <li><b>Apple Silicon</b></li>
           <li>License <b>MIT</b></li>
@@ -198,12 +198,15 @@
 
     <section id="specs" aria-labelledby="specs-h">
       <h2 id="specs-h">Specs first. <span class="lit">Then code.</span></h2>
-      <p class="section-lede">For bigger changes Hearth takes your agent from an idea to shipped code step by step. Each step is a Markdown document you read and approve before the next one opens.</p>
+      <p class="section-lede">For bigger changes Hearth guides your agent from an issue to a pushed commit in seven steps (KissSDD). Agents write and review; you approve at every gate.</p>
       <ol class="journey">
-        <li><span class="node" aria-hidden="true"></span><span class="file">requirements.md</span><h3>Requirements</h3><p>User stories and acceptance criteria: <code>WHEN … THEN the system SHALL …</code></p><span class="gate">you approve</span></li>
-        <li><span class="node" aria-hidden="true"></span><span class="file">design.md</span><h3>Design</h3><p>Architecture, interfaces, data, errors and tests, built on the approved requirements.</p><span class="gate">you approve</span></li>
-        <li><span class="node" aria-hidden="true"></span><span class="file">tasks.md</span><h3>Tasks</h3><p>Small coding steps, each linked to the criteria it fulfils.</p><span class="gate">you approve</span></li>
-        <li><span class="node" aria-hidden="true"></span><span class="file">start task</span><h3>Implementation</h3><p>One task at a time, ticked off as it lands, then checked against every criterion.</p></li>
+        <li><span class="node" aria-hidden="true"></span><span class="file">requirements.md</span><h3>Functional spec</h3><p>User stories and acceptance criteria: <code>WHEN … THEN … SHALL</code></p><span class="gate">you approve · parallel to 2</span></li>
+        <li><span class="node" aria-hidden="true"></span><span class="file">steering/tech.md</span><h3>Technical spec</h3><p>Project-wide: Java, Spring Boot, Angular or Vue, build and test commands.</p><span class="gate">you approve</span></li>
+        <li><span class="node" aria-hidden="true"></span><span class="file">tasks.md</span><h3>Plan</h3><p>A concrete plan from the stories and the technical spec.</p><span class="gate">AI</span></li>
+        <li><span class="node" aria-hidden="true"></span><span class="file">review-plan.md</span><h3>Review</h3><p>An agent – the same or a second one – reviews the plan.</p><span class="gate">you approve</span></li>
+        <li><span class="node" aria-hidden="true"></span><span class="file">run tests</span><h3>Implementation</h3><p>Task by task, with the tests run after each one.</p><span class="gate">AI</span></li>
+        <li><span class="node" aria-hidden="true"></span><span class="file">review-code.md</span><h3>Final review</h3><p>Every acceptance criterion checked against the code.</p><span class="gate">you approve</span></li>
+        <li><span class="node" aria-hidden="true"></span><span class="file">commit · push</span><h3>Complete</h3><p>Commit, push, close the issue – then the next iteration.</p><span class="gate">back to 1</span></li>
       </ol>
 
       <h3 class="subhead">Hooks keep the agent honest.</h3>
@@ -236,7 +239,7 @@
     </section>
 
     <section id="status" aria-labelledby="status-h">
-      <h2 id="status-h">Honest status: <span class="lit">2.4.</span></h2>
+      <h2 id="status-h">Honest status: <span class="lit">2.5.</span></h2>
       <p class="section-lede">What works today, what comes next, and what you need.</p>
       <div class="status">
         <div class="works">
@@ -244,7 +247,7 @@
           <ul>
             <li>Agents in the agent chat, overview and switcher</li>
             <li>Sandbox for agents, builds and Git</li>
-            <li>Specs with approvals, findings and traceability</li>
+            <li>Guided specs in seven steps, from issue to commit</li>
             <li>Agent hooks, Kiro-compatible</li>
             <li>Spring tool window: beans, endpoints, health, env</li>
             <li>Java debugger with breakpoint manager</li>
@@ -261,7 +264,7 @@
         <div class="next">
           <h3>Coming next</h3>
           <ul>
-            <li>A guided spec coach</li>
+            <li>Spec reviews as pull request comments</li>
             <li>Native chat via the Agent Client Protocol</li>
             <li>Signed, notarized builds</li>
           </ul>
