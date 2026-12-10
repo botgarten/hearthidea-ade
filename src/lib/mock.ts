@@ -230,7 +230,10 @@ const handlers: Record<string, (a: any) => any> = {
   plugin_install: () => pluginCatalog,
   plugin_set_agents: () => pluginCatalog,
   plugin_uninstall: () => pluginCatalog,
-  mermaid_scan: () => [],
+  mermaid_scan: () => [{
+    id: "docs/architecture.md:3", file: "docs/architecture.md", index: 0, line: 3, kind: "flowchart", title: "Components",
+    source: "flowchart LR\n  UI[React workbench] -->|invoke| Tauri[Tauri commands]\n  Tauri --> Agents[hearth-agents]\n  Tauri --> Build[hearth-build]\n  Tauri --> Git[hearth-git]\n  Tauri --> Lsp[hearth-lsp]\n  Lsp --> Servers[(Language servers)]\n  Agents --> Sandbox[hearth-sandbox / nono]\n  Build --> Sandbox\n  Agents --> Plugins[hearth-plugins]\n  Git --> Core[hearth-core]\n  Sandbox --> Core",
+  }],
   search_everywhere: () => [],
   search_text: () => [],
 };

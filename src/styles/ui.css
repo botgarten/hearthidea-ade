@@ -616,8 +616,13 @@ mark, .hl { background: var(--bg-search-match); color: inherit; border-radius: 2
 .card-list { display: flex; flex-direction: column; gap: 6px; padding: 6px 8px; }
 .journal-node { display: flex; gap: 6px; align-items: flex-start; padding: 3px 0; }
 .journal-node.revoked .label { text-decoration: line-through; color: var(--fg-subtle); }
-.mermaid-view { flex: 1; overflow: auto; display: flex; align-items: flex-start; justify-content: center; padding: 16px; background: var(--bg-island); }
-.mermaid-view svg { max-width: 100%; height: auto; }
+.mermaid-canvas { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--bg-island); cursor: grab; outline: none; touch-action: none; }
+.mermaid-canvas:active { cursor: grabbing; }
+.mermaid-stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.mermaid-stage svg { display: block; }
+.mermaid-zoom { position: absolute; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 2px; padding: 2px; border-radius: 8px; background: var(--bg-popup); box-shadow: inset 0 0 0 1px var(--border-popup), var(--shadow-popup); cursor: default; }
+.mermaid-zoom-level { min-width: 46px; height: 24px; border: 0; border-radius: 6px; background: none; color: var(--fg); font: inherit; font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
+.mermaid-zoom-level:hover { background: var(--bg-hover); }
 .coverage-bar { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--danger) 30%, transparent); overflow: hidden; width: 120px; }
 .coverage-bar > div { height: 100%; background: var(--success); }
 
@@ -633,6 +638,13 @@ mark, .hl { background: var(--bg-search-match); color: inherit; border-radius: 2
 .cm-editor .cm-searchMatch { background: var(--bg-search-match); }
 .cm-editor .cm-tooltip { background: var(--bg-popup); border: 0; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--border-popup), var(--shadow-popup); }
 .cm-editor .cm-tooltip-autocomplete ul li[aria-selected] { background: var(--bg-list-selected); color: var(--fg-strong); }
+.cm-editor .cm-tooltip-autocomplete ul { font-family: var(--font-mono); font-size: var(--fs-small); max-height: 18em; }
+.cm-editor .cm-completionDetail { margin-left: 1.5em; color: var(--fg-muted); font-style: normal; }
+.cm-editor .cm-completionInfo { padding: 0; max-width: 460px; }
+.cm-lsp-info { padding: 8px 10px; max-height: 320px; overflow: auto; font-size: var(--fs-small); user-select: text; }
+.cm-lsp-info pre { margin: 0 0 6px; white-space: pre-wrap; font-family: var(--font-mono); }
+.cm-lsp-info .cm-lsp-detail { color: var(--fg-strong); }
+.cm-lsp-info p:last-child { margin-bottom: 0; }
 .cm-editor .cm-foldGutter span { color: var(--fg-subtle); }
 .cm-gutter-vcs { width: 6px; }
 .cm-vcs-mark { width: 3px; height: 100%; margin-left: 1px; }
@@ -722,8 +734,6 @@ mark, .hl { background: var(--bg-search-match); color: inherit; border-radius: 2
 .editor-empty td:last-child { color: var(--accent); }
 .image-view { flex: 1; display: flex; align-items: center; justify-content: center; overflow: auto; background: repeating-conic-gradient(var(--bg-elev) 0% 25%, transparent 0% 50%) 50% / 16px 16px; }
 .image-view img { max-width: 95%; max-height: 95%; }
-.mermaid-view { padding: 12px; display: flex; justify-content: center; }
-.mermaid-view svg { max-width: 100%; height: auto; }
 .btn.danger { background: var(--danger); color: #fff; box-shadow: none; } .btn.danger:hover { filter: brightness(1.08); }
 
 /* ---------- Session switcher (all sandboxes across workspaces) ---------- */
@@ -804,8 +814,8 @@ mark, .hl { background: var(--bg-search-match); color: inherit; border-radius: 2
 .tab-count { color: var(--fg-subtle); font-size: var(--fs-small); margin-left: var(--space-1); }
 .plg-main { flex: 1; min-height: 0; display: flex; }
 .plg-list { width: 290px; flex: none; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--border); }
-.plg-filter { display: flex; gap: var(--space-1-5); padding: 10px 10px 8px; }
-.plg-filter .select { width: 120px; flex: none; }
+.plg-filter { display: flex; flex-direction: column; gap: var(--space-1-5); padding: 10px 10px 8px; }
+.plg-filter .search-field, .plg-filter .select { width: 100%; min-width: 0; }
 .plg-rows { flex: 1; overflow: auto; padding: 0 6px 8px; }
 .plg-row { display: flex; align-items: center; gap: var(--space-2); padding: 6px 8px; border-radius: var(--radius-row); cursor: default; }
 .plg-row:hover { background: var(--bg-hover); }

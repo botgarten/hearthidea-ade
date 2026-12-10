@@ -52,6 +52,9 @@ const ICONS = {
   ports: "openidea/toolwindows/ports",
   // general
   add: "expui/general/add",
+  "zoom-in": "openidea/general/zoomIn",
+  "zoom-out": "openidea/general/zoomOut",
+  "actual-zoom": "openidea/general/actualZoom",
   remove: "expui/general/remove",
   close: "expui/general/close",
   "window-close": "expui/general/windowClose",

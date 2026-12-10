@@ -6,7 +6,7 @@ import {
 } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { bracketMatching, foldGutter, foldKeymap, indentOnInput, indentUnit } from "@codemirror/language";
-import { closeBrackets, closeBracketsKeymap, autocompletion, completionKeymap } from "@codemirror/autocomplete";
+import { closeBrackets, closeBracketsKeymap, completionKeymap } from "@codemirror/autocomplete";
 import { searchKeymap, highlightSelectionMatches } from "@codemirror/search";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
@@ -16,6 +16,7 @@ import { attempt, fail, notify, onFiles, onReveal, openFile, pinTab, reveal, sho
 import { languageFor } from "./languages";
 import { intellijHighlight } from "./theme";
 import { lineMarks } from "./lineMarks";
+import { completion, lspSaved } from "./lsp";
 import { Empty, IconButton } from "../../ui";
 import { t } from "../../lib/i18n";
 import { findUsagesOf } from "../find/findActions";
@@ -129,6 +130,7 @@ export function CodeEditor({ tabId, path }: { tabId: string; path: string }) {
     try {
       await api.write(root, path, text);
       savedText.current = text;
+      lspSaved(root, path);
       set((s) => ({ dirty: { ...s.dirty, [tabId]: false } }));
       refreshGit();
       updateMarks();
@@ -185,7 +187,7 @@ export function CodeEditor({ tabId, path }: { tabId: string; path: string }) {
           intellijHighlight,
           bracketMatching(),
           closeBrackets(),
-          autocompletion(),
+          completion(root, path),
           rectangularSelection(),
           crosshairCursor(),
           highlightSelectionMatches(),

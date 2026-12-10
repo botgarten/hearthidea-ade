@@ -541,6 +541,15 @@ export interface InstalledPlugin {
   id: string; name: string; marketplace: string; description: string; version?: string | null; commit?: string | null;
   installedAt: number; agents: AgentKind[]; capabilities: PluginCapabilities; dir: string; updateAvailable: boolean; tampered: boolean;
 }
+// ---------- Language servers (crates/hearth-lsp) ----------
+
+export type LspServerId = "java" | "typescript" | "go" | "rust" | "yaml";
+export interface LspServerStatus { id: LspServerId; name: string; languages: string; path?: string | null; managed: boolean; problem?: string | null; hint: string }
+export interface LspEvent { root: string; server: LspServerId; state: "starting" | "ready" | "missing" | "error"; message?: string | null }
+/** A raw LSP `CompletionItem`. */
+export type LspItem = Record<string, unknown> & { label: string };
+export interface LspCompletions { isIncomplete: boolean; items: LspItem[] }
+
 export interface PluginCatalog { marketplaces: PluginMarketplace[]; plugins: PluginEntry[]; installed: InstalledPlugin[]; supportedAgents: AgentKind[] }
 export interface PluginPreview {
   stagingId: string; id: string; name: string; marketplace: string; description: string; version?: string | null; commit?: string | null;
@@ -664,6 +673,16 @@ export const api = {
   pluginInstall: (stagingId: string, agents: AgentKind[]) => call<PluginCatalog>("plugin_install", { stagingId, agents }),
   pluginSetAgents: (id: string, agents: AgentKind[]) => call<PluginCatalog>("plugin_set_agents", { id, agents }),
   pluginUninstall: (id: string) => call<PluginCatalog>("plugin_uninstall", { id }),
+  lspChange: (directory: string, path: string, version: number, text: string) => call<void>("lsp_change", d(directory, { path, version, text })),
+  lspSaved: (directory: string, path: string) => call<void>("lsp_saved", d(directory, { path })),
+  lspClose: (directory: string, path: string) => call<void>("lsp_close", d(directory, { path })),
+  lspComplete: (directory: string, path: string, version: number, text: string, line: number, character: number, trigger?: string) =>
+    call<LspCompletions>("lsp_complete", d(directory, { path, version, text, line, character, trigger: trigger ?? null })),
+  lspResolve: (directory: string, path: string, item: LspItem) => call<LspItem>("lsp_resolve", d(directory, { path, item })),
+  lspServers: () => call<LspServerStatus[]>("lsp_servers"),
+  lspInstall: (id: LspServerId) => call<LspServerStatus>("lsp_install", { id }),
+  lspUninstall: (id: LspServerId) => call<LspServerStatus>("lsp_uninstall", { id }),
+  lspRestart: () => call<void>("lsp_restart"),
   mermaid: (directory: string) => call<MermaidDiagram[]>("mermaid_scan", d(directory)),
 
   specs: (directory: string) => call<SpecView[]>("specs_list", d(directory)),

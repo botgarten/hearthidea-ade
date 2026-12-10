@@ -7,6 +7,7 @@ pub mod build;
 pub mod ci;
 pub mod fs;
 pub mod git;
+pub mod lsp;
 pub mod plugins;
 pub mod search;
 pub mod specs;
@@ -133,6 +134,15 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         specs::spec_set_guided,
         specs::spec_prompt,
         specs::steering_list,
+        lsp::lsp_change,
+        lsp::lsp_saved,
+        lsp::lsp_close,
+        lsp::lsp_complete,
+        lsp::lsp_resolve,
+        lsp::lsp_servers,
+        lsp::lsp_install,
+        lsp::lsp_uninstall,
+        lsp::lsp_restart,
         plugins::plugin_catalog,
         plugins::plugin_marketplace_add,
         plugins::plugin_marketplace_refresh,

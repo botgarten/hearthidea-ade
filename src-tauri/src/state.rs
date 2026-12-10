@@ -8,6 +8,7 @@ use std::time::Instant;
 pub struct AppState {
     pub agents: Arc<AgentHost>,
     pub build: Arc<BuildRunner>,
+    pub lsp: Arc<hearth_lsp::Lsp>,
     pub app: tauri::AppHandle,
     /// root → (built, files); rebuilt when stale or after file events.
     pub index: Mutex<HashMap<String, (Instant, Arc<Vec<String>>)>>,
@@ -16,10 +17,11 @@ pub struct AppState {
 }
 
 impl AppState {
-    pub fn new(agents: Arc<AgentHost>, build: Arc<BuildRunner>, app: tauri::AppHandle) -> Self {
+    pub fn new(agents: Arc<AgentHost>, build: Arc<BuildRunner>, lsp: Arc<hearth_lsp::Lsp>, app: tauri::AppHandle) -> Self {
         Self {
             agents,
             build,
+            lsp,
             app,
             index: Mutex::new(HashMap::new()),
             symbols: Mutex::new(HashMap::new()),

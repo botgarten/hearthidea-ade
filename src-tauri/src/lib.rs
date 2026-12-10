@@ -30,7 +30,11 @@ pub fn run() {
             let build = hearth_build::BuildRunner::new(move |e| {
                 let _ = h2.emit("build", e);
             });
-            app.manage(AppState::new(agents.clone(), build, handle.clone()));
+            let h3 = handle.clone();
+            let lsp = hearth_lsp::Lsp::new(move |e| {
+                let _ = h3.emit("lsp", e);
+            });
+            app.manage(AppState::new(agents.clone(), build, lsp, handle.clone()));
             agents.restart_running();
             Ok(())
         })
@@ -38,6 +42,7 @@ pub fn run() {
             if let tauri::WindowEvent::Destroyed = event {
                 if let Some(s) = window.try_state::<AppState>() {
                     s.build.stop_all();
+                    s.lsp.kill_all();
                     s.agents.save();
                 }
             }

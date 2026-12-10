@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { api, BREW_UPGRADE, type AgentInfo, type SandboxSettings, type UpdateInfo } from "../../lib/ipc";
+import { api, BREW_UPGRADE, type AgentInfo, type LspServerId, type LspServerStatus, type SandboxSettings, type UpdateInfo } from "../../lib/ipc";
 import { updateAction } from "../../lib/mainMenu";
 import { set, setPrefs, useStore, DEFAULT_PREFS } from "../../lib/store";
 import { THEMES, resolveTheme } from "../../lib/themes";
@@ -13,6 +13,7 @@ type Page =
   | "group:appearance" | "appearance" | "notifications" | "general" | "updates"
   | "keymap" | "plugins"
   | "group:editor" | "editor" | "font"
+  | "group:languages" | "languageServers"
   | "group:tools" | "terminal" | "agents" | "sandbox" | "credentials";
 
 interface PageDef { id: Page; label: string; icon?: IconName; children?: PageDef[]; keywords?: string[]; description?: string }
@@ -39,6 +40,13 @@ const TREE: PageDef[] = [
     children: [
       { id: "editor", label: "General", keywords: ["save", "auto", "wrap", "line numbers", "whitespace", "tab", "indent", "caret"] },
       { id: "font", label: "Font", keywords: ["size", "family", "ligatures", "line height", "jetbrains mono"] },
+    ],
+  },
+  {
+    id: "group:languages", label: "Languages & Frameworks",
+    description: "Language servers give the editor code completion for Java, JavaScript/TypeScript, Go, Rust and YAML.",
+    children: [
+      { id: "languageServers", label: "Language Servers", keywords: ["lsp", "completion", "autocomplete", "java", "jdtls", "typescript", "javascript", "go", "gopls", "rust", "rust-analyzer", "yaml"] },
     ],
   },
   {
@@ -320,6 +328,57 @@ function AgentsPage() {
   );
 }
 
+const LSP_ICON: Record<LspServerId, IconName> = { java: "file-java", typescript: "file-ts", go: "file-go", rust: "file-rust", yaml: "file-yaml" };
+
+function LanguageServersPage() {
+  const t = useT();
+  const [servers, setServers] = useState<LspServerStatus[] | null>(null);
+  const [busy, setBusy] = useState<LspServerId | null>(null);
+  useEffect(() => { attempt(() => api.lspServers(), t("Can't read the language servers")).then((s) => s && setServers(s)); }, []);
+  const run = async (id: LspServerId, op: () => Promise<LspServerStatus>, title: string, done?: string) => {
+    setBusy(id);
+    const s = await attempt(op, title);
+    setBusy(null);
+    if (!s) return;
+    setServers((list) => list?.map((x) => (x.id === id ? s : x)) ?? null);
+    if (done) notify("success", done, s.name);
+  };
+  return (
+    <Section title={t("Language Servers")} hint={t("Code completion in the editor comes from these servers. HearthIDEA starts them on the host when you open a file of their language. Servers installed here live in HearthIDEA's own folder; servers on your PATH are used otherwise.")}>
+      <div className="list-editor">
+        <div className="le-body">
+          {!servers && <div className="le-empty">{t("Loading…")}</div>}
+          {servers?.map((s) => (
+            <div key={s.id} className="le-row tall">
+              <Icon name={LSP_ICON[s.id]} size={20} />
+              <div className="col grow" style={{ minWidth: 0 }}>
+                <span>{s.languages} <span className="subtle small">· {s.name}</span></span>
+                <span className="small subtle mono ellipsis selectable" title={s.path ?? s.hint}>{s.path ?? t(s.hint)}</span>
+                {s.problem && <span className="small plg-error">{t(s.problem)}</span>}
+              </div>
+              {busy === s.id ? (
+                <span className="row subtle small"><Icon name="refresh" className="spin" />{t("Installing…")}</span>
+              ) : (
+                <>
+                  {s.path ? <span className={cx("chip", "success")}>{s.managed ? t("Installed") : t("On PATH")}</span> : <span className="chip warning">{t("Not installed")}</span>}
+                  {s.managed && <Button small disabled={!!busy} onClick={() => run(s.id, () => api.lspUninstall(s.id), t("Can't remove the language server"))}>{t("Remove")}</Button>}
+                  <Button small variant={s.path ? "secondary" : "primary"} disabled={!!busy}
+                    onClick={() => run(s.id, () => api.lspInstall(s.id), t("Can't install the language server"), t("Language server installed"))}>
+                    {s.managed ? t("Update") : t("Install")}
+                  </Button>
+                </>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+      <Row label={t("Restart language servers")} hint={t("Stops all running servers; they start again with the next edit.")}>
+        <Button onClick={() => attempt(() => api.lspRestart())}>{t("Restart")}</Button>
+      </Row>
+    </Section>
+  );
+}
+
 function UpdatesPage() {
   const t = useT();
   const prefs = useStore((s) => s.prefs);
@@ -345,7 +404,7 @@ const KEYMAP: { group: string; items: [string, string][] }[] = [
   { group: "Agents", items: [["New Agent Session…", "⌃⇧A"], ["Switch Session…", "⌃⇥"], ["All Sessions…", "⌘⇧E"], ["Agent Chat", "⌘⇧C"], ["Agents", "⌘2"]] },
   { group: "Tool Windows", items: [["Project", "⌘1"], ["Commit", "⌘0"], ["Find", "⌘3"], ["Run", "⌘4"], ["Services", "⌘8"], ["Git", "⌘9"], ["Terminal", "⌥F12"], ["Maximize Tool Window", "⌘⇧'"], ["Hide Tool Window", "⇧Esc"], ["Back to Editor", "Esc"]] },
   { group: "Version Control", items: [["Commit…", "⌘K"], ["Update Project…", "⌘T"]] },
-  { group: "Editor", items: [["Save", "⌘S"], ["Duplicate Line", "⌘D"], ["Delete Line", "⌘⌫"], ["Find", "⌘F"], ["Undo", "⌘Z"], ["Redo", "⌘⇧Z"]] },
+  { group: "Editor", items: [["Save", "⌘S"], ["Duplicate Line", "⌘D"], ["Delete Line", "⌘⌫"], ["Find", "⌘F"], ["Basic Completion", "⌃Space"], ["Undo", "⌘Z"], ["Redo", "⌘⇧Z"]] },
 ];
 
 function KeymapPage() {
@@ -648,6 +707,7 @@ export function SettingsDialog({ initial }: { initial: string }) {
           {page === "plugins" && <PluginsPage />}
           {page === "editor" && <EditorGeneralPage />}
           {page === "font" && <FontPage />}
+          {page === "languageServers" && <LanguageServersPage />}
           {page === "terminal" && <TerminalPage />}
           {page === "agents" && <AgentsPage />}
           {page === "sandbox" && <SandboxPage />}
