@@ -127,14 +127,22 @@ export function onReveal(f: (path: string) => void) {
 
 export function openTab(tab: EditorTab) {
   set((s) => {
-    const exists = s.tabs.some((x) => x.id === tab.id);
-    let tabs = exists ? s.tabs.map((x) => (x.id === tab.id ? { ...x, ...tab } : x)) : [...s.tabs];
-    if (!exists) {
-      const i = s.tabs.findIndex((x) => x.id === s.activeTab);
-      tabs.splice(i < 0 ? tabs.length : i + 1, 0, tab);
+    const existing = s.tabs.find((x) => x.id === tab.id);
+    // A pinned tab never falls back to preview when it is single-clicked again.
+    if (existing && tab.kind === "file" && tab.preview && !(existing.kind === "file" && existing.preview)) tab = { ...tab, preview: false };
+    let tabs = existing ? s.tabs.map((x) => (x.id === tab.id ? ({ ...x, ...tab } as EditorTab) : x)) : [...s.tabs];
+    if (!existing) {
+      // IDEA's preview tab: a single-clicked file reuses the one unpinned, unmodified preview tab.
+      const reuse = tab.kind === "file" && tab.preview ? s.tabs.findIndex((x) => x.kind === "file" && x.preview && !s.dirty[x.id]) : -1;
+      if (reuse >= 0) tabs[reuse] = tab;
+      else {
+        const i = s.tabs.findIndex((x) => x.id === s.activeTab);
+        tabs.splice(i < 0 ? tabs.length : i + 1, 0, tab);
+      }
     }
     if (tabs.length > 30) tabs = tabs.filter((x, i) => i >= tabs.length - 30 || x.id === tab.id || s.dirty[x.id]);
-    return { tabs, activeTab: tab.id, active: "editor" };
+    // Previews keep the focus where it is (e.g. the Project tree), as in IDEA.
+    return tab.kind === "file" && tab.preview ? { tabs, activeTab: tab.id } : { tabs, activeTab: tab.id, active: "editor" as const };
   });
 }
 
@@ -143,7 +151,18 @@ export function openFile(path: string, line?: number, col?: number, length?: num
     reveal.set(path, { line, col, length });
     revealListeners.forEach((f) => f(path));
   }
-  openTab({ id: `file:${path}`, kind: "file", path, title: path.split("/").pop() ?? path });
+  openTab({ id: `file:${path}`, kind: "file", path, title: path.split("/").pop() ?? path, preview: false });
+}
+
+/** Opens a file in the preview tab (single click in the Project view); a double click or an edit pins it. */
+export function previewFile(path: string) {
+  openTab({ id: `file:${path}`, kind: "file", path, title: path.split("/").pop() ?? path, preview: true });
+}
+
+/** Turns a preview tab into a regular, pinned tab. */
+export function pinTab(id: string) {
+  if (!get().tabs.some((x) => x.id === id && x.kind === "file" && x.preview)) return;
+  set((s) => ({ tabs: s.tabs.map((x) => (x.id === id && x.kind === "file" ? { ...x, preview: false } : x)) }));
 }
 
 /** Shows an agent session in the Agent Chat tool window (switching the workspace if needed). */

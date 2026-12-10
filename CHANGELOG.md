@@ -1,5 +1,9 @@
 # HearthIDEA ADE – Änderungen
 
+## Unveröffentlicht
+
+- **Vorschau-Tabs wie in IntelliJ:** Ein Einzelklick auf eine Datei im Projekt-Baum öffnet sie in einem Vorschau-Tab (kursiv), der beim nächsten Klick auf eine andere Datei wiederverwendet wird. Ein Doppelklick auf die Datei oder den Tab – oder eine Änderung in der Datei – heftet den Tab fest an.
+
 ## 2.0.0-alpha.1 · 2026-12-09
 
 Erste Version von **HearthIDEA ADE**, dem Nachfolger von Hearth IDE: dieselben Agenten, dieselbe nono-Sandbox, neu gebaut auf Rust, Tauri 2 und React, mit dem Look & Feel von IntelliJ (Islands).

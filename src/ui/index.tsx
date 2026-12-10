@@ -116,11 +116,12 @@ export function Empty({ title, children }: { title?: ReactNode; children?: React
   );
 }
 
-export function Tabs<T extends string>({ items, value, onChange, onClose, extra }: {
+export function Tabs<T extends string>({ items, value, onChange, onClose, onDoubleClick, extra }: {
   items: { id: T; label: ReactNode; icon?: IconName; badge?: ReactNode; closable?: boolean; title?: string; modified?: boolean; className?: string }[];
   value: T | null;
   onChange: (id: T) => void;
   onClose?: (id: T) => void;
+  onDoubleClick?: (id: T) => void;
   extra?: ReactNode;
 }) {
   return (
@@ -139,6 +140,7 @@ export function Tabs<T extends string>({ items, value, onChange, onClose, extra 
             }
           }}
           onClick={() => onChange(t.id)}
+          onDoubleClick={onDoubleClick && (() => onDoubleClick(t.id))}
         >
           {t.icon && <Icon name={t.icon} />}
           <span className="tab-label">{t.label}</span>

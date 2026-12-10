@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, type FsEntry } from "../../lib/ipc";
 import { set, useStore } from "../../lib/store";
-import { attempt, openFile, sendToAgent } from "../../lib/actions";
+import { attempt, openFile, previewFile, sendToAgent } from "../../lib/actions";
 import { ToolWindow } from "../../workbench/ToolWindow";
 import { Icon, IconButton, cx, fileIcon, useMenu } from "../../ui";
 import { confirmDialog, inputDialog } from "../../lib/prompt";
@@ -195,7 +195,7 @@ export default function ProjectView() {
               className={cx("tree-row", sel === e.path && "selected", e.excluded && "excluded", vcs)}
               style={{ paddingLeft: 4 + depth * 18 }}
               title={e.path}
-              onClick={() => setSel(e.path)}
+              onClick={() => { setSel(e.path); if (!e.dir) previewFile(e.path); }}
               onDoubleClick={() => activate(e)}
               onContextMenu={(ev) => ctx(ev, e)}
             >

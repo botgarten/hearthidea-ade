@@ -161,6 +161,7 @@ label.row-check { display: inline-flex; align-items: center; gap: var(--space-1-
 .tab .tab-close:hover { background: var(--bg-toolbar-hover); color: var(--fg-strong); }
 .tab.modified .tab-label::after { content: " •"; color: var(--fg-muted); }
 .tab.dim { color: var(--fg-muted); }
+.tab.preview .tab-label { font-style: italic; }
 .tab .vcs-modified { color: var(--vcs-modified); }
 .tab .vcs-added { color: var(--vcs-added); }
 .tab .vcs-untracked { color: var(--vcs-untracked); }

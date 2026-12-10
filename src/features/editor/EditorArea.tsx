@@ -1,5 +1,5 @@
 import { useStore, set, type EditorTab } from "../../lib/store";
-import { closeTab } from "../../lib/actions";
+import { closeTab, pinTab } from "../../lib/actions";
 import { Tabs, IconButton, agentIcon, fileIcon, useMenu, type IconName } from "../../ui";
 import { CodeEditor } from "./CodeEditor";
 import { AgentTab } from "../agents/AgentTab";
@@ -55,6 +55,7 @@ export function EditorArea() {
       icon: tabIcon(tab, run?.kind),
       closable: true,
       modified: dirty[tab.id],
+      className: tab.kind === "file" && tab.preview ? "preview" : undefined,
       title: tab.kind === "file" ? tab.path : tab.title,
       badge: run ? <span className={`dot ${dotClass(run)}`} /> : undefined,
     };
@@ -71,7 +72,7 @@ export function EditorArea() {
     <div className="editor-area">
       {tabs.length > 0 && (
         <div className="editor-tabs">
-          <Tabs items={items} value={activeTab} onChange={(id) => set({ activeTab: id })} onClose={closeTab} />
+          <Tabs items={items} value={activeTab} onChange={(id) => set({ activeTab: id })} onClose={closeTab} onDoubleClick={pinTab} />
           <IconButton icon="more" title={t("Tab Actions")} onClick={tabMenu} />
         </div>
       )}

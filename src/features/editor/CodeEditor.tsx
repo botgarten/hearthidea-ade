@@ -12,7 +12,7 @@ import { marked } from "marked";
 import DOMPurify from "dompurify";
 import { api, type FileContent } from "../../lib/ipc";
 import { get, set, useStore, type Prefs } from "../../lib/store";
-import { attempt, fail, notify, onFiles, onReveal, openFile, reveal, showToolWindow, refreshGit } from "../../lib/actions";
+import { attempt, fail, notify, onFiles, onReveal, openFile, pinTab, reveal, showToolWindow, refreshGit } from "../../lib/actions";
 import { languageFor } from "./languages";
 import { intellijHighlight } from "./theme";
 import { lineMarks } from "./lineMarks";
@@ -219,6 +219,7 @@ export function CodeEditor({ tabId, path }: { tabId: string; path: string }) {
             if (!u.docChanged) return;
             const dirty = u.state.doc.toString() !== savedText.current;
             if (get().dirty[tabId] !== dirty) set((s) => ({ dirty: { ...s.dirty, [tabId]: dirty } }));
+            if (dirty) pinTab(tabId);
             window.clearTimeout(saveTimer);
             saveTimer = window.setTimeout(() => {
               updateMarks();
@@ -268,10 +269,11 @@ export function CodeEditor({ tabId, path }: { tabId: string; path: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [content]);
 
+  // A preview tab leaves the focus in the Project tree; pinning it (double click) moves the focus here.
+  const preview = useStore((s) => s.tabs.some((x) => x.id === tabId && x.kind === "file" && x.preview));
   useEffect(() => {
-    const act = () => get().activeTab === tabId && viewRef.current?.focus();
-    act();
-  }, [tabId]);
+    if (!preview && get().activeTab === tabId) viewRef.current?.focus();
+  }, [tabId, preview]);
 
   if (error) return <Empty title={t("Can't open the file")}>{error}</Empty>;
   if (!content) return <div className="editor-body" />;
