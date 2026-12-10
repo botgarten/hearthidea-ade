@@ -48,6 +48,11 @@ const ICONS = {
   documentation: "openidea/toolwindows/documentation",
   "github-actions": "openidea/toolwindows/githubActions",
   pipeline: "hearth/toolwindows/pipeline",
+  spring: "hearth/toolwindows/spring",
+  "edit-source": "expui/actions/editSource",
+  bean: "expui/nodes/class",
+  "node-method": "expui/nodes/method",
+  "node-property": "expui/nodes/property",
   checkmark: "hearth/general/checkmark",
   ports: "openidea/toolwindows/ports",
   // general

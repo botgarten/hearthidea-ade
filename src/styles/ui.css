@@ -973,3 +973,21 @@ mark, .hl { background: var(--bg-search-match); color: inherit; border-radius: 2
 .jn-revoked .jn-card-title { color: inherit; }
 .jn-revoke-form { display: flex; flex-direction: column; gap: 6px; }
 .jn-revoke-form textarea { resize: vertical; min-height: 44px; font: inherit; padding: 6px 8px; }
+
+/* Spring tool window */
+.spring-filter { display: flex; align-items: center; gap: var(--space-2); padding: 4px 8px; border-bottom: 1px solid var(--border); min-width: 0; }
+.spring-filter .search-field { flex: 1 1 160px; min-width: 0; }
+.spring-filter > .subtle { flex: none; }
+.spring-bean-detail { padding: 2px 8px 8px 48px; display: flex; flex-direction: column; gap: 4px; }
+.spring-detail { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.spring-detail-value { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.spring-detail-value .chip { height: 20px; }
+.spring-detail-value .chip.button { border: 0; background: var(--bg-elev); cursor: pointer; }
+.spring-detail-value .chip.button:hover { color: var(--accent); }
+.spring-methods { display: inline-flex; gap: 3px; flex: none; min-width: 52px; }
+.http-method { font: 600 10px/16px var(--font-mono); padding: 0 4px; border-radius: 3px; color: var(--fg-secondary); background: var(--bg-elev); }
+.http-method.get { color: var(--success); }
+.http-method.post { color: var(--accent); }
+.http-method.put, .http-method.patch { color: var(--warning); }
+.http-method.delete { color: var(--danger); }
+.spring-snippet { text-align: left; background: var(--bg-elev); padding: 8px 10px; border-radius: var(--radius-toolbar-button); margin: 8px 0; user-select: text; }

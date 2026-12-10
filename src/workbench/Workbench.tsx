@@ -3,7 +3,7 @@ import { Icon, IconButton, Split, cx, useMenu, type MenuItem } from "../ui";
 import { get, set, useStore, type Side, type ToolWindowId } from "../lib/store";
 import { chooseProject, closeProject, closeTab, dismiss, hideSide, moveToolWindow, openProject, setSplit, showToolWindow, sideOf, slotOf, toggleToolWindow, refreshGit, isMac } from "../lib/actions";
 import { TOOL_WINDOWS, byId } from "./registry";
-import { useBuildProjects } from "../features/run/buildState";
+import { isSpringRun, useBuildProjects } from "../features/run/buildState";
 import { useT } from "../lib/i18n";
 import { gearMenu } from "../lib/mainMenu";
 import { control, debugStore } from "../features/debug/debugState";
@@ -73,7 +73,9 @@ function Stripe({ side }: { side: "left" | "right" }) {
   const attention = useStore((s) => s.runs.filter((r) => r.directory === s.project?.root && (r.status === "needsInput" || r.status === "blocked")).length);
   const running = useStore((s) => s.builds.filter((b) => b.root === s.project?.root && b.state.state === "running").length);
   const changes = useStore((s) => s.git?.changes.length ?? 0);
-  const hasMaven = useBuildProjects().projects.some((p) => p.tools.includes("Maven"));
+  const buildProjects = useBuildProjects().projects;
+  const hasMaven = buildProjects.some((p) => p.tools.includes("Maven"));
+  const hasSpring = buildProjects.some((p) => p.tasks.some(isSpringRun));
   const menu = useMenu();
   const stripeMenu = (e: React.MouseEvent, id: ToolWindowId) => {
     e.preventDefault();
@@ -89,7 +91,7 @@ function Stripe({ side }: { side: "left" | "right" }) {
   };
   // IDEA: each side lists its main tool windows, then (after a divider) those of the split slot.
   const buttons = (onSide: Side) => {
-    const list = TOOL_WINDOWS.filter((w) => sideOf(w.id) === onSide && (!w.needsRepo || isRepo) && (!w.needsMaven || hasMaven));
+    const list = TOOL_WINDOWS.filter((w) => sideOf(w.id) === onSide && (!w.needsRepo || isRepo) && (!w.needsMaven || hasMaven) && (!w.needsSpring || hasSpring));
     const main = list.filter((w) => slotOf(w.id) === "open");
     const split = list.filter((w) => slotOf(w.id) === "split");
     return [...main.map(button(onSide)), ...(split.length ? [<span key={`sep-${onSide}`} className="stripe-sep" />] : []), ...split.map(button(onSide))];

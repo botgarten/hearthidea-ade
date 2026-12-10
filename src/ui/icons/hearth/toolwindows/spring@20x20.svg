@@ -1,0 +1,5 @@
+<!-- Hearth: Spring tool window (a leaf on a stem: application context / beans), 20px -->
+<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M17 3C9 3 4 6.8 4 12.5C4 14.4 4.7 15.8 5.8 16.6C7 16.1 8.4 15.9 9.5 15.9C14.6 15.9 17 11.2 17 3Z" stroke="#6C707E" stroke-width="1.2" stroke-linejoin="round"/>
+<path d="M3 17.5C6.2 13.2 9.3 10.6 13 8.2" stroke="#6C707E" stroke-width="1.2" stroke-linecap="round"/>
+</svg>

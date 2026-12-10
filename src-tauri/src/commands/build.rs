@@ -84,3 +84,57 @@ pub async fn maven_run(
     let runner = state.build.clone();
     blocking(move || runner.start(&d, task, None, None, None)).await?
 }
+
+/// What `spring_actuator` found: the endpoint's JSON, or why there is none.
+#[derive(serde::Serialize)]
+#[serde(tag = "status", rename_all = "camelCase")]
+pub enum ActuatorReply {
+    Ok { data: serde_json::Value, url: String },
+    /// Nothing answers on the port (app not started or still starting).
+    NotRunning { url: String },
+    /// The app runs but doesn't serve this endpoint (no Actuator, or not exposed).
+    Missing { url: String, actuator: bool, code: u16 },
+}
+
+/// Reads one Actuator endpoint of a running Spring Boot app on this machine (Spring view).
+#[tauri::command]
+pub async fn spring_actuator(directory: String, project: String, port: u16, endpoint: String) -> HearthResult<ActuatorReply> {
+    if !hearth_build::detector::ACTUATOR_ENDPOINTS.contains(&endpoint.as_str()) {
+        return Err(HearthError::invalid("Unknown Actuator endpoint."));
+    }
+    if project.contains("..") || project.starts_with('/') {
+        return Err(HearthError::invalid("Invalid project path."));
+    }
+    let dir = std::path::Path::new(&root(&directory)?).join(&project);
+    let (dir2, dir3) = (dir.clone(), dir.clone());
+    let (mgmt, base) = blocking(move || hearth_build::detector::actuator_location(&dir2)).await?;
+    let url = format!("http://127.0.0.1:{}{base}/{endpoint}", mgmt.unwrap_or(port));
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
+        .map_err(|e| HearthError::Network(e.to_string()))?;
+    let res = match client.get(&url).header("Accept", "application/json").send().await {
+        Ok(r) => r,
+        Err(e) if e.is_connect() || e.is_timeout() => return Ok(ActuatorReply::NotRunning { url }),
+        Err(e) => return Err(HearthError::Network(e.to_string())),
+    };
+    let code = res.status().as_u16();
+    // Health answers 503 with a body when something is DOWN.
+    if !res.status().is_success() && !(endpoint == "health" && code == 503) {
+        let actuator = blocking(move || hearth_build::detector::has_actuator(&dir3)).await?;
+        return Ok(ActuatorReply::Missing { url, actuator, code });
+    }
+    let bytes = res.bytes().await.map_err(|e| HearthError::Network(e.to_string()))?;
+    if bytes.len() > 32 << 20 {
+        return Err(HearthError::invalid("The Actuator answer is too large."));
+    }
+    match serde_json::from_slice(&bytes) {
+        Ok(data) => Ok(ActuatorReply::Ok { data, url }),
+        Err(_) => {
+            let actuator = blocking(move || hearth_build::detector::has_actuator(&dir3)).await?;
+            Ok(ActuatorReply::Missing { url, actuator, code })
+        }
+    }
+}

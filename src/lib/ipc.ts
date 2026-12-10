@@ -278,6 +278,12 @@ export interface BuildRunView {
 }
 export type BuildEvent = { type: "runs"; runs: BuildRunView[] } | { type: "output"; id: string; text: string };
 
+export type ActuatorEndpoint = "health" | "info" | "beans" | "mappings" | "env";
+export type ActuatorReply<T> =
+  | { status: "ok"; data: T; url: string }
+  | { status: "notRunning"; url: string }
+  | { status: "missing"; url: string; actuator: boolean; code: number };
+
 export interface SearchItem {
   scope: "files" | "symbols" | "text";
   title: string;
@@ -673,6 +679,8 @@ export const api = {
     call<string>("debug_start", d(directory, { ...target, breakpoints })),
   debugRequest: <T = any>(session: string, command: string, args: Record<string, unknown> = {}) => call<T>("debug_request", { session, command, arguments: args }),
   debugStop: (session: string) => call<void>("debug_stop", { session }),
+  springActuator: <T = unknown>(directory: string, project: string, port: number, endpoint: ActuatorEndpoint) =>
+    call<ActuatorReply<T>>("spring_actuator", d(directory, { project, port, endpoint })),
   buildStop: (id: string) => call<void>("build_stop", { id }),
   buildOutput: (id: string) => call<string>("build_output", { id }),
   buildClear: (directory: string) => call<void>("build_clear", d(directory)),

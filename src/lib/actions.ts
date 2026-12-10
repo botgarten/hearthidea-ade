@@ -46,7 +46,7 @@ export async function attempt<T>(f: () => Promise<T>, title?: string): Promise<T
 
 export const DEFAULT_SIDE: Record<ToolWindowId, Side> = {
   agents: "left", project: "left", commit: "left", specs: "left", hooks: "left",
-  chat: "right", journal: "right", architecture: "right", notifications: "right", maven: "right",
+  chat: "right", journal: "right", architecture: "right", notifications: "right", maven: "right", spring: "right",
   run: "bottom", debug: "bottom", services: "bottom", git: "bottom", ci: "bottom", terminal: "bottom", find: "bottom", tests: "bottom",
 };
 

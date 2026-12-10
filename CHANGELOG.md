@@ -2,6 +2,7 @@
 
 ## Unveröffentlicht
 
+- **Spring-Tool-Fenster:** Für Projekte mit Spring Boot zeigt ein neues Fenster „Spring“ die laufende App über Spring Boot Actuator: **Beans** (eigene oder alle, mit Abhängigkeiten, „Injiziert in“ und Sprung zur Klasse), **Endpunkte** (HTTP-Methode, Pfad, Controller-Methode mit Sprung in den Code), **Health** mit Komponenten und **Umgebung** (aktive Profile, Properties nach Quelle). Aus HearthIDEA gestartete Spring-Boot-Apps geben die nötigen Endpunkte automatisch auf localhost frei; fehlt Actuator, zeigt das Fenster die Abhängigkeit zum Kopieren.
 - **Maven: mehrere Goals auf einmal:** ⌘-Klick wählt Phasen und Plugin-Goals dazu, ⇧-Klick einen Bereich; Run, Enter oder Doppelklick führt sie als ein Maven-Aufruf in Lifecycle-Reihenfolge aus (z. B. `clean install`). Der kombinierte Befehl steht oben rechts.
 - **Debug › Breakpoints:** Alle Breakpoints des Projekts nach Datei, mit der Quelltextzeile. Einzeln oder pro Datei aktivieren/deaktivieren (deaktivierte bleiben gespeichert), Bedingung bearbeiten, hinspringen, entfernen; dazu „Alle aktivieren/deaktivieren/entfernen“.
 

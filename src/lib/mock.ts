@@ -252,6 +252,42 @@ const handlers: Record<string, (a: any) => any> = {
   docker_logs: () => "PostgreSQL init process complete; ready for start up.\n2026-12-10 14:02:11 UTC [1] LOG:  database system is ready to accept connections\n",
   docker_images: () => ["postgres:17", "redis:7", "nginx:latest"],
   build_start: () => "b1",
+  spring_actuator: ({ endpoint }) => {
+    const cls = (c: string) => `file [/demo/shop/target/classes/${c.replace(/\./g, "/")}.class]`;
+    const bean = (type: string, deps: string[] = [], extra: Record<string, unknown> = {}) => ({ aliases: [], scope: "singleton", type, resource: type.startsWith("shop.") ? cls(type) : null, dependencies: deps, ...extra });
+    const data: Record<string, unknown> = {
+      beans: { contexts: { application: { parentId: null, beans: {
+        shopApplication: bean("shop.ShopApplication$$SpringCGLIB$$0"),
+        checkoutService: bean("shop.CheckoutService", ["voucherRepository", "clock"]),
+        checkoutController: bean("shop.web.CheckoutController", ["checkoutService"]),
+        voucherRepository: bean("jdk.proxy2.$Proxy112", ["jpaSharedEM_entityManagerFactory"], { resource: cls("shop.VoucherRepository") }),
+        clock: bean("java.time.Clock$SystemClock", [], { resource: "class path resource [shop/ShopConfig.class]" }),
+        shopConfig: bean("shop.ShopConfig$$SpringCGLIB$$0"),
+        cartSession: bean("shop.web.CartSession", [], { scope: "session" }),
+        jpaSharedEM_entityManagerFactory: bean("jdk.proxy2.$Proxy98", ["entityManagerFactory"]),
+        entityManagerFactory: bean("org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean", ["dataSource"], { resource: "class path resource [org/springframework/boot/autoconfigure/orm/jpa/HibernateJpaConfiguration.class]" }),
+        dataSource: bean("com.zaxxer.hikari.HikariDataSource", [], { resource: "class path resource [org/springframework/boot/autoconfigure/jdbc/DataSourceConfiguration$Hikari.class]" }),
+        requestMappingHandlerMapping: bean("org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping"),
+      } } } },
+      mappings: { contexts: { application: { mappings: { dispatcherServlets: { dispatcherServlet: [
+        ...[["GET", "/api/cart", "cart"], ["POST", "/api/checkout", "checkout"], ["GET", "/api/vouchers/{code}", "voucher"], ["DELETE", "/api/cart/{id}", "removeItem"]].map(([m, p, n]) => ({
+          handler: `shop.web.CheckoutController#${n}()`, predicate: `{${m} [${p}]}`,
+          details: { handlerMethod: { className: "shop.web.CheckoutController", name: n, descriptor: "()V" }, requestMappingConditions: { methods: [m], patterns: [p] } },
+        })),
+        { handler: "org.springframework.boot.autoconfigure.web.servlet.error.BasicErrorController#error(HttpServletRequest)", predicate: "{ [/error]}", details: { handlerMethod: { className: "org.springframework.boot.autoconfigure.web.servlet.error.BasicErrorController", name: "error" }, requestMappingConditions: { methods: [], patterns: ["/error"] } } },
+        { handler: "ResourceHttpRequestHandler [classpath [static/]]", predicate: "/**", details: null },
+      ] } } } } },
+      health: { status: "UP", components: { db: { status: "UP", details: { database: "PostgreSQL", validationQuery: "isValid()" } }, diskSpace: { status: "UP", details: { total: 494384795648, free: 123456789012, threshold: 10485760 } }, ping: { status: "UP" } } },
+      env: { activeProfiles: ["dev"], propertySources: [
+        { name: "server.ports", properties: { "local.server.port": { value: 8080 } } },
+        { name: "systemEnvironment", properties: { MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: { value: "beans,env,health,info,mappings", origin: "System Environment Property" }, HOME: { value: "******" } } },
+        { name: "Config resource 'class path resource [application-dev.properties]' via location 'optional:classpath:/'", properties: { "spring.datasource.url": { value: "jdbc:postgresql://localhost/shop", origin: "class path resource [application-dev.properties] - 1:24" } } },
+        { name: "Config resource 'class path resource [application.properties]' via location 'optional:classpath:/'", properties: { "spring.application.name": { value: "shop", origin: "class path resource [application.properties] - 1:25" }, "server.port": { value: "8080", origin: "class path resource [application.properties] - 2:13" } } },
+      ] },
+      info: {},
+    };
+    return { status: "ok", data: data[endpoint as string], url: `http://127.0.0.1:8080/actuator/${endpoint}` };
+  },
   build_runs: () => [
     { id: "b1", root: SHOP, task: task("spring-boot:run", "service", 8080), command: "mvn spring-boot:run", state: { state: "running" }, started: now - 120_000, port: 8080, health: 200, sandboxed: true },
     { id: "b2", root: SHOP, task: task("test"), command: "mvn test", state: { state: "failed", detail: "exit 1" }, started: now - 600_000, finished: now - 540_000, sandboxed: true },

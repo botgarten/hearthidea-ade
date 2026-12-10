@@ -59,6 +59,17 @@ pub fn render(task: &BuildTask, profile: Option<&str>, port: Option<u16>) -> Str
     lines.join("; ")
 }
 
+/// Spring Boot runs expose the Actuator endpoints the Spring view reads (Beans, Mappings …),
+/// keeping the project's own list. Environment variables beat application.properties.
+fn spring_env(root: &str, task: &BuildTask) -> BTreeMap<String, String> {
+    let mut env = BTreeMap::new();
+    if crate::detector::is_spring_run(task) {
+        let dir = std::path::Path::new(&hearth_core::paths::resolve(root)).join(&task.project);
+        env.insert("MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE".into(), crate::detector::actuator_exposure(&dir));
+    }
+    env
+}
+
 fn jdwp(port: u16, suspend: bool) -> String {
     format!("-agentlib:jdwp=transport=dt_socket,server=y,suspend={},address=127.0.0.1:{port}", if suspend { "y" } else { "n" })
 }
@@ -206,7 +217,7 @@ impl BuildRunner {
             script: script.clone(),
             open_ports: port.into_iter().chain(debug_port).map(i64::from).collect(),
             git_hosts: vec![],
-            extra_env: BTreeMap::new(),
+            extra_env: spring_env(root, &task),
         })?;
         let mut child = Command::new(&launch.executable)
             .args(&launch.arguments)

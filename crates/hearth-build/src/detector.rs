@@ -216,6 +216,68 @@ pub fn spring_port(dir: &Path) -> Option<u16> {
     None
 }
 
+/// Actuator endpoints the Spring view in Services reads.
+pub const ACTUATOR_ENDPOINTS: [&str; 5] = ["health", "info", "beans", "mappings", "env"];
+
+/// A Spring property from `application.properties` / `.yml` (flat or nested keys, first hit).
+fn spring_property(dir: &Path, key: &str) -> Option<String> {
+    let res = dir.join("src/main/resources");
+    let flat = format!(r"(?m)^\s*{}\s*[=:]\s*['\x22]?([^'\x22#\n]+?)['\x22]?\s*$", regex::escape(key));
+    if let Some(v) = read(&res.join("application.properties")).and_then(|p| caps(&flat, &p).into_iter().next()) {
+        return Some(v);
+    }
+    let parts: Vec<&str> = key.split('.').collect();
+    for f in ["application.yml", "application.yaml"] {
+        let Some(yml) = read(&res.join(f)) else { continue };
+        if let Some(v) = caps(&flat, &yml).into_iter().next() {
+            return Some(v);
+        }
+        // Nested: each segment on its own, deeper-indented line.
+        let mut re = String::from("(?m)");
+        for (i, seg) in parts.iter().enumerate() {
+            if i + 1 < parts.len() {
+                re.push_str(&format!(r"^[ \t]*{}:\s*\n(?:[ \t]+.*\n)*?", regex::escape(seg)));
+            } else {
+                re.push_str(&format!(r"[ \t]+{}:\s*['\x22]?([^'\x22#\n]+?)['\x22]?\s*$", regex::escape(seg)));
+            }
+        }
+        if let Some(v) = caps(&re, &yml).into_iter().next() {
+            return Some(v);
+        }
+    }
+    None
+}
+
+/// `management.endpoints.web.exposure.include` for a Spring Boot run started from HearthIDEA:
+/// the project's own list plus the endpoints the Spring view reads (`*` stays `*`).
+pub fn actuator_exposure(dir: &Path) -> String {
+    let own = spring_property(dir, "management.endpoints.web.exposure.include").unwrap_or_else(|| "health".into());
+    let mut set: BTreeSet<String> = own.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
+    if set.contains("*") {
+        return "*".into();
+    }
+    set.extend(ACTUATOR_ENDPOINTS.iter().map(|s| s.to_string()));
+    set.into_iter().collect::<Vec<_>>().join(",")
+}
+
+/// Where a Spring Boot app serves Actuator: its management port (if separate) and base path.
+pub fn actuator_location(dir: &Path) -> (Option<u16>, String) {
+    let port = spring_property(dir, "management.server.port").and_then(|v| v.trim().parse().ok());
+    let base = spring_property(dir, "management.endpoints.web.base-path").unwrap_or_else(|| "/actuator".into());
+    let base = format!("/{}", base.trim().trim_matches('/'));
+    (port, if base == "/" { String::new() } else { base })
+}
+
+/// Whether the build (pom.xml / build.gradle[.kts]) pulls in Spring Boot Actuator.
+pub fn has_actuator(dir: &Path) -> bool {
+    ["pom.xml", "build.gradle.kts", "build.gradle"].iter().any(|f| read(&dir.join(f)).is_some_and(|b| b.contains("spring-boot-starter-actuator")))
+}
+
+/// Spring Boot's own run goals (`spring-boot:run`, `bootRun`).
+pub fn is_spring_run(task: &BuildTask) -> bool {
+    task.kind == Kind::Service && task.argv.iter().any(|a| a == "spring-boot:run" || a == "bootRun")
+}
+
 fn maven(dir: &Path, rel: &str) -> Option<(BuildProject, BTreeSet<String>)> {
     let pom = read(&dir.join("pom.xml"))?;
     let stripped = Regex::new(r"(?s)<!--.*?-->").unwrap().replace_all(&pom, "").into_owned();
@@ -494,6 +556,20 @@ fn custom_tasks(root: &Path) -> Vec<BuildTask> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn actuator_exposure_keeps_the_projects_list() {
+        let d = tempfile::tempdir().unwrap();
+        let res = d.path().join("src/main/resources");
+        std::fs::create_dir_all(&res).unwrap();
+        assert_eq!(actuator_exposure(d.path()), "beans,env,health,info,mappings");
+        std::fs::write(res.join("application.properties"), "management.endpoints.web.exposure.include=prometheus, health\n").unwrap();
+        assert_eq!(actuator_exposure(d.path()), "beans,env,health,info,mappings,prometheus");
+        std::fs::write(res.join("application.properties"), "").unwrap();
+        std::fs::write(res.join("application.yml"), "management:\n  server:\n    port: 9001\n  endpoints:\n    web:\n      base-path: /manage\n      exposure:\n        include: \"*\"\n").unwrap();
+        assert_eq!(actuator_exposure(d.path()), "*");
+        assert_eq!(actuator_location(d.path()), (Some(9001), "/manage".into()));
+    }
 
     #[test]
     fn detects_node_make_and_custom() {

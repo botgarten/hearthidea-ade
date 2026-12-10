@@ -12,6 +12,8 @@ export interface ToolWindowDef {
   needsRepo?: boolean;
   /** Shown only when the project has a pom.xml. */
   needsMaven?: boolean;
+  /** Shown only when the project has a Spring Boot app. */
+  needsSpring?: boolean;
 }
 
 const v = (f: () => Promise<{ default: ComponentType }>) => lazy(f);
@@ -27,6 +29,7 @@ export const TOOL_WINDOWS: ToolWindowDef[] = [
   { id: "journal", title: "Journal", icon: "timeline", view: v(() => import("../features/journal/JournalView")) },
   { id: "architecture", title: "Architecture", icon: "hierarchy", view: v(() => import("../features/architecture/ArchitectureView")) },
   { id: "maven", title: "Maven", icon: "maven", view: v(() => import("../features/maven/MavenView")), needsMaven: true },
+  { id: "spring", title: "Spring", icon: "spring", view: v(() => import("../features/spring/SpringView")), needsSpring: true },
   { id: "notifications", title: "Notifications", icon: "notifications", view: v(() => import("../features/notifications/NotificationsView")) },
   { id: "run", title: "Run", icon: "run", shortcut: "⌘4", view: v(() => import("../features/run/RunView")) },
   { id: "debug", title: "Debug", icon: "debug-tw", shortcut: "⌘5", view: v(() => import("../features/debug/DebugView")) },

@@ -32,6 +32,9 @@ export function useBuildProjects(): { projects: BuildProject[]; loading: boolean
   return { projects: cache.get(root) ?? [], loading: !cache.has(root), refresh: () => rescan(root) };
 }
 
+/** Spring Boot's own run task (`spring-boot:run`, `bootRun`): the app the Spring view reads. */
+export const isSpringRun = (t: BuildTask) => t.kind === "service" && t.argv.some((a) => a === "spring-boot:run" || a === "bootRun");
+
 export const lastProfile = (taskId: string) => localStorage.getItem(`hearth2:profile:${taskId}`) ?? undefined;
 export const rememberProfile = (taskId: string, p?: string) =>
   p ? localStorage.setItem(`hearth2:profile:${taskId}`, p) : localStorage.removeItem(`hearth2:profile:${taskId}`);
