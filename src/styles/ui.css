@@ -421,6 +421,7 @@ kbd, .kbd { font-family: var(--font-keys, var(--font-ui)); font-size: var(--fs-s
 .image-view { flex: 1; display: flex; align-items: center; justify-content: center; overflow: auto; background: repeating-conic-gradient(var(--bg-elev) 0% 25%, var(--bg-island) 0% 50%) 50% / 16px 16px; }
 .image-view img { max-width: 95%; max-height: 95%; }
 .md-preview { flex: 1; overflow: auto; padding: 16px 28px; max-width: 900px; line-height: 1.55; -webkit-user-select: text; user-select: text; }
+.md-preview > .md-block { display: contents; }
 .md-preview pre, .md-preview code { font-family: var(--font-mono); font-size: var(--fs-small); background: var(--bg-elev); border-radius: 4px; }
 .md-preview pre { padding: 8px 10px; overflow: auto; }
 .md-preview code { padding: 1px 4px; }

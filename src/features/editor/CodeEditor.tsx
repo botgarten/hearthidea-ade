@@ -8,12 +8,11 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirro
 import { bracketMatching, foldGutter, foldKeymap, indentOnInput, indentUnit } from "@codemirror/language";
 import { closeBrackets, closeBracketsKeymap, completionKeymap } from "@codemirror/autocomplete";
 import { searchKeymap, highlightSelectionMatches } from "@codemirror/search";
-import { marked } from "marked";
-import DOMPurify from "dompurify";
 import { api, type FileContent } from "../../lib/ipc";
 import { get, set, useStore, type Prefs } from "../../lib/store";
 import { attempt, fail, notify, onFiles, onReveal, openFile, pinTab, reveal, showToolWindow, refreshGit } from "../../lib/actions";
 import { languageFor } from "./languages";
+import { lineForTop, readAnchors, renderMarkdown, topForLine, type Anchor } from "./mdSync";
 import { intellijHighlight } from "./theme";
 import { lineMarks } from "./lineMarks";
 import { completion, lspSaved } from "./lsp";
@@ -121,6 +120,7 @@ export function CodeEditor({ tabId, path }: { tabId: string; path: string }) {
   const [mode, setMode] = useState<"editor" | "split" | "preview">(() => (/\.(md|markdown|mdx)$/i.test(path) ? "split" : "editor"));
   const [previewText, setPreviewText] = useState("");
   const isMarkdown = /\.(md|markdown|mdx)$/i.test(path);
+  const previewRef = useRef<HTMLDivElement>(null);
   const autoSaveRef = useRef(autoSave);
   autoSaveRef.current = autoSave;
 
@@ -277,6 +277,47 @@ export function CodeEditor({ tabId, path }: { tabId: string; path: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [content]);
 
+  // Editor and preview scroll together (split mode): by source line, interpolated between the rendered blocks.
+  useEffect(() => {
+    const view = viewRef.current;
+    const pane = previewRef.current;
+    if (!isMarkdown || mode !== "split" || !view || !pane) return;
+    const editor = view.scrollDOM;
+    let anchors: Anchor[] | null = null;
+    let expecting: "editor" | "preview" | null = null;
+    const positions = () => (anchors ??= readAnchors(pane, view.state.doc.lines + 1));
+    const move = (el: HTMLElement, to: number, who: "editor" | "preview") => {
+      const before = el.scrollTop;
+      el.scrollTop = to;
+      if (el.scrollTop !== before) expecting = who;
+    };
+    const fromEditor = () => {
+      if (expecting === "editor") { expecting = null; return; }
+      const block = view.lineBlockAtHeight(editor.scrollTop);
+      const line = view.state.doc.lineAt(block.from).number + (block.height ? (editor.scrollTop - block.top) / block.height : 0);
+      move(pane, topForLine(positions(), line), "preview");
+    };
+    const fromPreview = () => {
+      if (expecting === "preview") { expecting = null; return; }
+      const line = lineForTop(positions(), pane.scrollTop);
+      const n = Math.min(view.state.doc.lines, Math.max(1, Math.floor(line)));
+      const block = view.lineBlockAt(view.state.doc.line(n).from);
+      move(editor, block.top + (line - n) * block.height, "editor");
+    };
+    editor.addEventListener("scroll", fromEditor, { passive: true });
+    pane.addEventListener("scroll", fromPreview, { passive: true });
+    const resize = new ResizeObserver(() => { anchors = null; });
+    resize.observe(pane);
+    for (const c of pane.children) resize.observe(c);
+    anchors = null;
+    fromEditor();
+    return () => {
+      editor.removeEventListener("scroll", fromEditor);
+      pane.removeEventListener("scroll", fromPreview);
+      resize.disconnect();
+    };
+  }, [content, mode, isMarkdown, previewText]);
+
   // A preview tab leaves the focus in the Project tree; pinning it (double click) moves the focus here.
   const preview = useStore((s) => s.tabs.some((x) => x.id === tabId && x.kind === "file" && x.preview));
   useEffect(() => {
@@ -299,7 +340,7 @@ export function CodeEditor({ tabId, path }: { tabId: string; path: string }) {
       )}
       <div ref={host} className="cm-host" style={{ display: mode === "preview" ? "none" : "flex" }} />
       {isMarkdown && mode !== "editor" && (
-        <div className="md-preview" style={{ borderLeft: mode === "split" ? "1px solid var(--border)" : 0 }} dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(marked.parse(previewText, { async: false }) as string) }} />
+        <div ref={previewRef} className="md-preview" style={{ borderLeft: mode === "split" ? "1px solid var(--border)" : 0 }} dangerouslySetInnerHTML={{ __html: renderMarkdown(previewText) }} />
       )}
     </div>
   );

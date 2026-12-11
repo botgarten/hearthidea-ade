@@ -1,5 +1,9 @@
 # HearthIDEA ADE – Änderungen
 
+## Unveröffentlicht
+
+- **Markdown scrollt synchron:** In der Ansicht „Editor und Vorschau“ scrollen Quelltext und gerenderte Vorschau gemeinsam, in beide Richtungen. Die Zuordnung läuft über die Quellzeile der Absätze, Überschriften, Listen und Codeblöcke und wird dazwischen interpoliert.
+
 ## 2.6.1 · 2026-12-11
 
 - **JDK-Auswahl an passender Stelle:** Die JDK-Auswahl steht nicht mehr unter Sandbox, sondern unter Einstellungen › Languages & Frameworks › Java (JDK). Sie gilt für Builds mit und ohne Sandbox und speichert sofort.
