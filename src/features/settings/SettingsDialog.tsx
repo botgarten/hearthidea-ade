@@ -13,7 +13,7 @@ type Page =
   | "group:appearance" | "appearance" | "notifications" | "general" | "updates"
   | "keymap" | "plugins"
   | "group:editor" | "editor" | "font"
-  | "group:languages" | "languageServers"
+  | "group:languages" | "languageServers" | "jdk"
   | "group:tools" | "terminal" | "agents" | "sandbox" | "credentials";
 
 interface PageDef { id: Page; label: string; icon?: IconName; children?: PageDef[]; keywords?: string[]; description?: string }
@@ -46,6 +46,7 @@ const TREE: PageDef[] = [
     id: "group:languages", label: "Languages & Frameworks",
     description: "Language servers give the editor code completion for Java, JavaScript/TypeScript, Go, Rust and YAML.",
     children: [
+      { id: "jdk", label: "Java (JDK)", keywords: ["java", "jdk", "java_home", "maven", "gradle", "build", "version", "sdk"] },
       { id: "languageServers", label: "Language Servers", keywords: ["lsp", "completion", "autocomplete", "java", "jdtls", "typescript", "javascript", "go", "gopls", "rust", "rust-analyzer", "yaml", "spring", "spring boot"] },
     ],
   },
@@ -152,10 +153,7 @@ function SandboxPage() {
   const root = useStore((s) => s.project?.root);
   const [s, setS] = useState<SandboxSettings | null>(null);
   const [dirty, setDirty] = useState(false);
-  const [jdks, setJdks] = useState<Jdk[]>([]);
-  const [defaultJdk, setDefaultJdk] = useState<string | null>(null);
   useEffect(() => { api.sandboxSettings().then(setS).catch(() => {}); }, []);
-  useEffect(() => { api.installedJdks().then(setJdks).catch(() => {}); api.defaultJdk().then(setDefaultJdk).catch(() => {}); }, []);
   if (!s) return null;
   const upd = (p: Partial<SandboxSettings>) => { setS({ ...s, ...p }); setDirty(true); };
   const save = async () => { if (await attempt(() => api.saveSandboxSettings(s), "Can't save the sandbox settings") !== undefined) { setDirty(false); notify("success", t("Sandbox settings saved"), t("They apply to new sessions and runs.")); } };
@@ -172,12 +170,8 @@ function SandboxPage() {
     </>
   );
   const projectFolders = project?.folders ?? [];
-  const patchProject = (patch: { folders?: { path: string; write: boolean }[]; jdk?: string | null }) =>
-    upd({ projects: s.projects.some((x) => x.root === root) ? s.projects.map((x) => (x.root === root ? { ...x, ...patch } : x)) : [...s.projects, { root: root!, folders: [], ...patch }] });
-  const setProjectFolders = (folders: { path: string; write: boolean }[]) => patchProject({ folders });
-  const jdkLabel = (j: Jdk) => `${j.version ? `Java ${j.version}` : j.name}${j.version && j.name ? ` · ${j.name}` : ""}`;
-  const chosenJdk = project?.jdk ?? "";
-  const defaultInfo = defaultJdk ? jdks.find((j) => j.home === defaultJdk) : undefined;
+  const setProjectFolders = (folders: { path: string; write: boolean }[]) =>
+    upd({ projects: s.projects.some((x) => x.root === root) ? s.projects.map((x) => (x.root === root ? { ...x, folders } : x)) : [...s.projects, { root: root!, folders }] });
   return (
     <>
       <Section title="nono Sandbox">
@@ -214,17 +208,6 @@ function SandboxPage() {
           </>
         )}
       </Section>
-      {root && (
-        <Section title="Java (JDK)" hint={t("The JDK for builds in this project, e.g. Maven and Gradle. Without a choice HearthIDEA uses JAVA_HOME of your login shell, otherwise the default of the build tool.")}>
-          <Row label={t("JDK for builds")} hint={defaultJdk ? `JAVA_HOME: ${defaultInfo ? jdkLabel(defaultInfo) : defaultJdk}` : undefined}>
-            <select className="select" style={{ width: 260 }} value={chosenJdk} onChange={(e) => patchProject({ jdk: e.target.value || null })}>
-              <option value="">{t("Default")}</option>
-              {chosenJdk && !jdks.some((j) => j.home === chosenJdk) && <option value={chosenJdk}>{chosenJdk}</option>}
-              {jdks.map((j) => <option key={j.home} value={j.home}>{jdkLabel(j)}</option>)}
-            </select>
-          </Row>
-        </Section>
-      )}
       <Section title="Git">
         <Row label={t("Allow SSH for Git")} hint={t("Push and pull over ssh://. Gives the sandbox read access to ~/.ssh.")}><Toggle on={s.gitSSH} onChange={(v) => upd({ gitSSH: v })} /></Row>
         <Row label={t("Agents may read their login from the Keychain")}><Toggle on={s.agentKeychain} onChange={(v) => upd({ agentKeychain: v })} /></Row>
@@ -235,6 +218,43 @@ function SandboxPage() {
         <Button variant="primary" disabled={!dirty} onClick={save}>{t("Apply")}</Button>
       </div>
     </>
+  );
+}
+
+function JdkPage() {
+  const t = useT();
+  const root = useStore((s) => s.project?.root);
+  const [s, setS] = useState<SandboxSettings | null>(null);
+  const [jdks, setJdks] = useState<Jdk[]>([]);
+  const [defaultJdk, setDefaultJdk] = useState<string | null>(null);
+  useEffect(() => {
+    api.sandboxSettings().then(setS).catch(() => {});
+    api.installedJdks().then(setJdks).catch(() => {});
+    api.defaultJdk().then(setDefaultJdk).catch(() => {});
+  }, []);
+  if (!s) return null;
+  if (!root) return <div className="subtle">{t("Open a project to choose its JDK.")}</div>;
+  const label = (j: Jdk) => `${j.version ? `Java ${j.version}` : j.name}${j.version && j.name ? ` · ${j.name}` : ""}`;
+  const chosen = s.projects.find((p) => p.root === root)?.jdk ?? "";
+  const defaultInfo = defaultJdk ? jdks.find((j) => j.home === defaultJdk) : undefined;
+  const choose = async (jdk: string) => {
+    const projects = s.projects.some((x) => x.root === root)
+      ? s.projects.map((x) => (x.root === root ? { ...x, jdk: jdk || null } : x))
+      : [...s.projects, { root, folders: [], jdk: jdk || null }];
+    const next = { ...s, projects };
+    if (await attempt(() => api.saveSandboxSettings(next), "Can't save the JDK") !== undefined) setS(next);
+  };
+  return (
+    <Section title={t("JDK for builds")} hint={t("Used for Maven and Gradle runs in this project, with or without the sandbox. Without a choice HearthIDEA uses JAVA_HOME of your login shell, otherwise the default of the build tool.")}>
+      <div className="set-sub"><span className="subtle mono">{root.replace(/^\/Users\/[^/]+/, "~")}</span></div>
+      <Row label={t("JDK")} hint={defaultJdk ? `JAVA_HOME: ${defaultInfo ? label(defaultInfo) : defaultJdk}` : undefined}>
+        <select className="select" style={{ width: 260 }} value={chosen} onChange={(e) => choose(e.target.value)}>
+          <option value="">{t("Default")}</option>
+          {chosen && !jdks.some((j) => j.home === chosen) && <option value={chosen}>{chosen}</option>}
+          {jdks.map((j) => <option key={j.home} value={j.home}>{label(j)}</option>)}
+        </select>
+      </Row>
+    </Section>
   );
 }
 
@@ -728,6 +748,7 @@ export function SettingsDialog({ initial }: { initial: string }) {
           {page === "editor" && <EditorGeneralPage />}
           {page === "font" && <FontPage />}
           {page === "languageServers" && <LanguageServersPage />}
+          {page === "jdk" && <JdkPage />}
           {page === "terminal" && <TerminalPage />}
           {page === "agents" && <AgentsPage />}
           {page === "sandbox" && <SandboxPage />}
