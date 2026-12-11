@@ -1,6 +1,6 @@
 # HearthIDEA ADE – Änderungen
 
-## Unveröffentlicht
+## 2.6.1 · 2026-12-11
 
 - **JDK-Auswahl an passender Stelle:** Die JDK-Auswahl steht nicht mehr unter Sandbox, sondern unter Einstellungen › Languages & Frameworks › Java (JDK). Sie gilt für Builds mit und ohne Sandbox und speichert sofort.
 
