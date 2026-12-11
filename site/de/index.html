@@ -32,6 +32,7 @@
       <a href="#spring">Spring &amp; Debugger</a>
       <a href="#ring">Sandbox</a>
       <a href="#specs">Specs</a>
+      <a href="#checks">Prüfen</a>
       <a href="#status">Status</a>
       <a class="gh" href="https://github.com/botgarten/hearthidea-ade">GitHub</a>
       <a class="lang" href="../" hreflang="en" lang="en">English</a>
@@ -216,6 +217,48 @@
         <li><span class="when">Agent speichert <code>pom.xml</code></span><span class="then"><code>mvn -q verify</code> in der Sandbox; schlägt es fehl, geht die Ausgabe zurück an den Agent.</span></li>
         <li><span class="when">Agent ist fertig</span><span class="then">„Prüfe deinen Diff auf Fehler, fehlende Tests und Reste.“</span></li>
       </ul>
+    </section>
+
+    <section id="checks" aria-labelledby="checks-h">
+      <h2 id="checks-h">Prüf, was <span class="lit">der Agent gebaut hat.</span></h2>
+      <p class="section-lede">Einen Diff freizugeben fällt leichter, wenn du seine Form siehst. Hearth zeigt, wie deine Tests verteilt sind, wie die Architektur zusammenhängt und warum der Agent so entschieden hat.</p>
+
+      <div class="spread">
+        <figure class="shot">
+          <div class="shot-frame">
+            <img src="../assets/tests-de.webp" width="2400" height="1433" loading="lazy" decoding="async"
+                 alt="Das Tests-Fenster mit einer gesunden Testpyramide: Unit-, Komponenten-, Integrations- und Systemtests mit Anzahl, eine Tabelle mit Läufen und Fehlern pro Ebene und eine Matrix aus Testebene und Qualitätsziel; rechts alle Testdateien mit ihrer Ebene.">
+          </div>
+          <figcaption>Die Tests des Demo-Shops, aus den Quellen in die Pyramide sortiert.</figcaption>
+        </figure>
+        <div class="copytext">
+          <h3>Eine Testpyramide aus deinen Quellen</h3>
+          <p>Hearth zählt Unit-, Komponenten-, Integrations- und Systemtests nach Name, Ordner und Imports – JUnit, Testcontainers, Playwright oder Cypress –, noch bevor etwas läuft.</p>
+          <ul class="points teal">
+            <li><b>Ein Urteil über die Form</b>Pyramide, Sanduhr, Eistüte oder Trophy, mit konkreten Hinweisen – und einem Agent, der sie ausbalanciert.</li>
+            <li><b>Ebene × Qualitätsziel</b>Welche Ebenen Korrektheit, Performance, Zuverlässigkeit, Security und Usability prüfen – und wo nichts prüft.</li>
+            <li><b>Ergebnisse und Coverage</b>JUnit-Reports und Coverage aus JaCoCo, Cobertura oder lcov, nach Ebene gefiltert; nur die fehlgeschlagenen Klassen erneut ausführen oder sie dem Agent geben.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="spread flip">
+        <figure class="shot">
+          <div class="shot-frame">
+            <img src="../assets/architecture-de.webp" width="2400" height="1433" loading="lazy" decoding="async"
+                 alt="Links das Agent-Journal mit Schritten, einer Entscheidung, einer offenen Frage und einer widerrufenen Entscheidung; rechts das Architektur-Fenster mit einem Mermaid-Diagramm des Demo-Shops vom Angular-Frontend über Controller und Services bis PostgreSQL.">
+          </div>
+          <figcaption>Das Journal des Agents neben dem Architekturdiagramm aus <code>docs/architecture.md</code>.</figcaption>
+        </figure>
+        <div class="copytext">
+          <h3>Architektur zum Vergleichen</h3>
+          <p>Jedes Mermaid-Diagramm in deinen Markdown-Dateien erscheint im Architektur-Fenster – verschieben, zoomen, zur Quelle springen.</p>
+          <ul class="points">
+            <li><b>Aktuell halten</b>Ein Klick lässt den Agent die Diagramme aus dem Code neu zeichnen; der Diff zeigt, was sich wirklich geändert hat.</li>
+            <li><b>Das Journal</b>Der Agent hält seine Schritte fest, Entscheidungen mit Begründung und verworfenen Alternativen, und offene Fragen. Widerrufst du eine Entscheidung, erfährt der Agent davon.</li>
+          </ul>
+        </div>
+      </div>
     </section>
 
     <section id="agents" aria-labelledby="agents-h">

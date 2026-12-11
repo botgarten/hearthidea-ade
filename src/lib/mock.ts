@@ -167,20 +167,20 @@ const handlers: Record<string, (a: any) => any> = {
     return {
       current: "s2.2",
       nodes: [
-        n("s1", "step", "Understand the checkout flow and where vouchers fit in", "done", "s1", [
-          n("d1", "decision", "Model vouchers as their own aggregate instead of a field on Order", "done", "s1.d1", [], {
-            why: "Vouchers have their own lifecycle (issued, redeemed, expired) and are shared across orders; a field on Order would duplicate the rules in every place that creates an order.",
-            rejected: ["Add a voucherCode column to Order", "Reuse the existing Discount entity"],
+        n("s1", "step", (EN ? "Understand the checkout flow and where vouchers fit in" : "Checkout-Ablauf verstehen und wo Gutscheine hineinpassen"), "done", "s1", [
+          n("d1", "decision", (EN ? "Model vouchers as their own aggregate instead of a field on Order" : "Gutscheine als eigenes Aggregat statt als Feld an Order modellieren"), "done", "s1.d1", [], {
+            why: (EN ? "Vouchers have their own lifecycle (issued, redeemed, expired) and are shared across orders; a field on Order would duplicate the rules in every place that creates an order." : "Gutscheine haben einen eigenen Lebenszyklus (ausgegeben, eingelöst, abgelaufen) und gelten über Bestellungen hinweg; ein Feld an Order würde die Regeln überall verdoppeln, wo Bestellungen entstehen."),
+            rejected: (EN ? ["Add a voucherCode column to Order", "Reuse the existing Discount entity"] : ["Spalte voucherCode an Order", "Vorhandene Discount-Entity wiederverwenden"]),
           }),
         ]),
-        n("s2", "step", "Implement the voucher model, repository and the REST endpoint for applying a voucher to the cart", "running", "s2", [
-          n("s2.1", "step", "Voucher entity with percentage and fixed amount", "done", "s2.s2.1"),
-          n("s2.2", "step", "POST /cart/voucher validates expiry and minimum order value", "running", "s2.s2.2"),
-          n("q1", "question", "Should expired vouchers return 410 Gone or 422 Unprocessable Entity?", "open", "s2.q1"),
-          n("d2", "decision", "Store amounts as BigDecimal with scale 2", "done", "s2.d2", [], { why: "Avoids rounding errors with percentages.", revoked: { reason: "Use the Money value object that already exists.", replacedBy: null } }),
+        n("s2", "step", (EN ? "Implement the voucher model, repository and the REST endpoint for applying a voucher to the cart" : "Gutschein-Modell, Repository und REST-Endpunkt zum Einlösen im Warenkorb umsetzen"), "running", "s2", [
+          n("s2.1", "step", (EN ? "Voucher entity with percentage and fixed amount" : "Voucher-Entity mit Prozent- und Festbetrag"), "done", "s2.s2.1"),
+          n("s2.2", "step", (EN ? "POST /cart/voucher validates expiry and minimum order value" : "POST /cart/voucher prüft Ablauf und Mindestbestellwert"), "running", "s2.s2.2"),
+          n("q1", "question", (EN ? "Should expired vouchers return 410 Gone or 422 Unprocessable Entity?" : "Sollen abgelaufene Gutscheine 410 Gone oder 422 Unprocessable Entity liefern?"), "open", "s2.q1"),
+          n("d2", "decision", (EN ? "Store amounts as BigDecimal with scale 2" : "Beträge als BigDecimal mit Scale 2 speichern"), "done", "s2.d2", [], { why: (EN ? "Avoids rounding errors with percentages." : "Vermeidet Rundungsfehler bei Prozenten."), revoked: { reason: (EN ? "Use the Money value object that already exists." : "Das vorhandene Value Object Money verwenden."), replacedBy: null } }),
         ]),
-        n("s3", "step", "Tests for VoucherService and the controller slice", "planned", "s3"),
-        n("q2", "question", "Do vouchers stack?", "answered", "q2", [], { answer: "No – one voucher per order, the product owner confirmed it." }),
+        n("s3", "step", (EN ? "Tests for VoucherService and the controller slice" : "Tests für VoucherService und den Controller-Slice"), "planned", "s3"),
+        n("q2", "question", (EN ? "Do vouchers stack?" : "Lassen sich Gutscheine kombinieren?"), "answered", "q2", [], { answer: (EN ? "No – one voucher per order, the product owner confirmed it." : "Nein – ein Gutschein pro Bestellung, vom Product Owner bestätigt.") }),
       ],
     };
   },
@@ -375,7 +375,7 @@ const handlers: Record<string, (a: any) => any> = {
   plugin_uninstall: () => pluginCatalog,
   mermaid_scan: () => [{
     id: "docs/architecture.md:3", file: "docs/architecture.md", index: 0, line: 3, kind: "flowchart", title: "Components",
-    source: "flowchart LR\n  UI[React workbench] -->|invoke| Tauri[Tauri commands]\n  Tauri --> Agents[hearth-agents]\n  Tauri --> Build[hearth-build]\n  Tauri --> Git[hearth-git]\n  Tauri --> Lsp[hearth-lsp]\n  Lsp --> Servers[(Language servers)]\n  Agents --> Sandbox[hearth-sandbox / nono]\n  Build --> Sandbox\n  Agents --> Plugins[hearth-plugins]\n  Git --> Core[hearth-core]\n  Sandbox --> Core",
+    source: "flowchart TB\n  Web[Angular web] -->|REST| Ctrl[CheckoutController]\n  Web -->|REST| CartCtrl[CartController]\n  Ctrl --> Checkout[CheckoutService]\n  CartCtrl --> Cart[CartService]\n  Checkout --> Cart\n  Checkout --> Voucher[VoucherService]\n  Checkout --> Pay[PaymentClient]\n  Voucher --> VRepo[VoucherRepository]\n  Cart --> CRepo[CartRepository]\n  VRepo --> DB[(PostgreSQL)]\n  CRepo --> DB\n  Pay -->|HTTPS| PSP[Payment provider]",
   }],
   search_everywhere: () => [],
   search_text: () => [],

@@ -250,7 +250,8 @@ export default function TestsView() {
   const [showPassed, setShowPassed] = useState(true);
   const [sel, setSel] = useState<TestCase | null>(null);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-  const [tab, setTab] = useState<"pyramid" | "results" | "coverage" | null>(null);
+  // `?tests=pyramid` opens a tab directly (design fixtures).
+  const [tab, setTab] = useState<"pyramid" | "results" | "coverage" | null>(() => (new URLSearchParams(location.search).get("tests") as "pyramid" | null) || null);
   const [level, setLevel] = useState<TestLevel | "all">("all");
   const load = () => api.testReport(root).then(setReport).catch(() => setReport({ suites: [], coverage: [] }));
   useEffect(() => {
