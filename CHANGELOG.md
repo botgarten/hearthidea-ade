@@ -1,6 +1,6 @@
 # HearthIDEA ADE – Änderungen
 
-## Unveröffentlicht
+## 2.5.1 · 2026-12-11
 
 - **Specs löschen:** Rechtsklick auf eine Spec in der Spec-Liste (oder ⌫) und das Papierkorb-Symbol im Spec-Editor verschieben den Ordner der Spec in den Papierkorb und schließen ihren Tab, im geführten wie im freien Modus. Die projektweite technische Spezifikation bleibt erhalten.
 
