@@ -1,6 +1,6 @@
 # HearthIDEA ADE – Änderungen
 
-## Unveröffentlicht
+## 2.6.0 · 2026-12-11
 
 - **JDK pro Projekt wählen:** Einstellungen › Sandbox hat den Abschnitt „Java (JDK)“. Das gewählte JDK gilt für Builds (Maven, Gradle) des Projekts als `JAVA_HOME` und steht vorn im `PATH`. Ohne Auswahl nutzt HearthIDEA das `JAVA_HOME` der Login-Shell, sonst den Standard des Build-Tools. Bisher wählte ein per Finder gestartetes HearthIDEA bei Homebrew-Maven stillschweigend das Homebrew-JDK.
 
