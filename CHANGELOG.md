@@ -1,5 +1,9 @@
 # HearthIDEA ADE – Änderungen
 
+## Unveröffentlicht
+
+- **Specs löschen:** Rechtsklick auf eine Spec in der Spec-Liste (oder ⌫) und das Papierkorb-Symbol im Spec-Editor verschieben den Ordner der Spec in den Papierkorb und schließen ihren Tab, im geführten wie im freien Modus. Die projektweite technische Spezifikation bleibt erhalten.
+
 ## 2.5.0 · 2026-12-10
 
 - **Geführter Spec-Modus nach KissSDD:** Geführte Specs laufen jetzt in sieben Schritten mit Rücksprung: (1) funktionale Spezifikation (User Stories, Akzeptanzkriterien) und (2) technische Spezifikation parallel, (3) Implementierungsplan durch die KI, (4) Review des Plans durch einen Agent und Freigabe durch dich, (5) Umsetzung mit automatisch ausgeführten Tests, (6) Review der Umsetzung und finale Freigabe, (7) Abschluss mit Commit, Push und Schließen des Issues. „Nächste Iteration“ führt zurück zu Schritt 1; die Reviews wandern nach `history/iteration-N/`.

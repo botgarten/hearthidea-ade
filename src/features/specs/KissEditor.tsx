@@ -4,7 +4,7 @@ import { get, useStore } from "../../lib/store";
 import { attempt, notify, openFile, refreshGit } from "../../lib/actions";
 import { Button, Check, Empty, Icon, IconButton, cx } from "../../ui";
 import { inputDialog } from "../../lib/prompt";
-import { putSpec, specStep } from "./specState";
+import { deleteSpec, putSpec, specStep } from "./specState";
 import { Markdown } from "./SpecEditor";
 import { useT } from "../../lib/i18n";
 
@@ -226,6 +226,7 @@ export function KissEditor({ spec }: { spec: SpecView }) {
         {spec.record.issue && <a className="chip" href={spec.record.issue.url} target="_blank" rel="noreferrer" title={spec.record.issue.title}>#{spec.record.issue.number}</a>}
         <span className="grow" />
         <Check on={spec.record.guided} label={t("Guided")} onChange={(v) => apply(attempt(() => api.specSetGuided(root, spec.id, v)))} />
+        <IconButton icon="delete" title={t("Delete Spec…")} onClick={() => deleteSpec(spec)} />
         <IconButton icon="edit" title={t("Open in Editor")} disabled={!doc.path || !doc.text} onClick={() => doc.path && openFile(doc.path)} />
       </div>
       <div className="steps kiss-steps" role="tablist" aria-label={t("KissSDD steps")}>

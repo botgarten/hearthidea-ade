@@ -359,6 +359,7 @@ const handlers: Record<string, (a: any) => any> = {
   spec_step_revoke: (a) => { kissDone.delete(a.step as string); return specView(); },
   spec_next_iteration: () => { kissDone.clear(); return specView(); },
   spec_prompt: () => "prompt",
+  fs_trash: () => null,
   ci_issues: () => [{ number: 57, title: "Vouchers in checkout", body: "Customers should be able to redeem voucher codes.", url: "https://github.com/demo/shop/issues/57" }, { number: 61, title: "Fix rounding of VAT in invoices", body: "", url: "" }],
   hooks_load: () => ({ hooks: [], problems: [], hashes: {} }),
   hook_activity: () => [],

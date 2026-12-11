@@ -6,7 +6,7 @@ import { useStore } from "../../lib/store";
 import { attempt, openFile } from "../../lib/actions";
 import { Button, Check, Empty, Icon, IconButton, cx } from "../../ui";
 import { inputDialog } from "../../lib/prompt";
-import { putSpec, specStep, useSpecs } from "./specState";
+import { deleteSpec, putSpec, specStep, useSpecs } from "./specState";
 import { useT } from "../../lib/i18n";
 import { KissEditor } from "./KissEditor";
 
@@ -70,6 +70,7 @@ function FreeSpecEditor({ spec, phase, setPhase, root }: { spec: SpecView; phase
         </div>
         <span className="grow" />
         <Check on={spec.record.guided} label={t("Guided")} onChange={(v) => apply(attempt(() => api.specSetGuided(root, spec.id, v)))} />
+        <IconButton icon="delete" title={t("Delete Spec…")} onClick={() => deleteSpec(spec)} />
         <IconButton icon="edit" title={t("Open in Editor")} disabled={!doc} onClick={() => openFile(`${spec.id}/${FILES[current]}`)} />
       </div>
       <div className="row fill" style={{ alignItems: "stretch" }}>

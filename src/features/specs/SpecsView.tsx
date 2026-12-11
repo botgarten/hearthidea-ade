@@ -1,7 +1,7 @@
 import { set } from "../../lib/store";
 import { ToolWindow } from "../../workbench/ToolWindow";
-import { Empty, Icon, IconButton, cx } from "../../ui";
-import { useSpecs, reloadSpecs, specStep, openSpec } from "./specState";
+import { Empty, Icon, IconButton, cx, useMenu } from "../../ui";
+import { useSpecs, reloadSpecs, specStep, openSpec, deleteSpec } from "./specState";
 import { useT } from "../../lib/i18n";
 import { STEPS, stepTitle } from "./KissEditor";
 
@@ -14,6 +14,7 @@ export function phaseLabel(p?: string | null) {
 export default function SpecsView() {
   const t = useT();
   const specs = useSpecs();
+  const menu = useMenu();
   const actions = (
     <>
       <IconButton icon="add" title={t("New Spec…")} onClick={() => set({ dialog: { kind: "newSpec" } })} />
@@ -34,7 +35,13 @@ export default function SpecsView() {
             const done = s.tasks.filter((x) => x.done).length;
             const issues = s.findings.filter((f) => f.severity === "issue").length;
             return (
-              <div key={s.id} role="option" className="agent-row" onClick={() => openSpec(s)}>
+              <div key={s.id} role="option" className="agent-row" onClick={() => openSpec(s)}
+                onContextMenu={(e) => { e.preventDefault(); menu(e, [
+                  { label: t("Open"), icon: "documentation", run: () => openSpec(s) },
+                  { separator: true },
+                  { label: t("Delete…"), icon: "delete", danger: true, run: () => deleteSpec(s) },
+                ]); }}
+                onKeyDown={(e) => { if (e.key === "Backspace" || e.key === "Delete") deleteSpec(s); }} tabIndex={0}>
                 <Icon name={s.complete ? "test-passed" : "documentation"} size={20} />
                 <div className="col grow">
                   <span className="ellipsis" style={{ fontWeight: 500 }}>{s.name}</span>
