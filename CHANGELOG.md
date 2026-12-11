@@ -1,6 +1,6 @@
 # HearthIDEA ADE – Änderungen
 
-## Unveröffentlicht
+## 2.7.0 · 2026-12-11
 
 - **Markdown scrollt synchron:** In der Ansicht „Editor und Vorschau“ scrollen Quelltext und gerenderte Vorschau gemeinsam, in beide Richtungen. Die Zuordnung läuft über die Quellzeile der Absätze, Überschriften, Listen und Codeblöcke und wird dazwischen interpoliert.
 
