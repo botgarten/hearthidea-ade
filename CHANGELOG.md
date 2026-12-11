@@ -1,5 +1,9 @@
 # HearthIDEA ADE – Änderungen
 
+## Unveröffentlicht
+
+- **JDK pro Projekt wählen:** Einstellungen › Sandbox hat den Abschnitt „Java (JDK)“. Das gewählte JDK gilt für Builds (Maven, Gradle) des Projekts als `JAVA_HOME` und steht vorn im `PATH`. Ohne Auswahl nutzt HearthIDEA das `JAVA_HOME` der Login-Shell, sonst den Standard des Build-Tools. Bisher wählte ein per Finder gestartetes HearthIDEA bei Homebrew-Maven stillschweigend das Homebrew-JDK.
+
 ## 2.5.1 · 2026-12-11
 
 - **Specs löschen:** Rechtsklick auf eine Spec in der Spec-Liste (oder ⌫) und das Papierkorb-Symbol im Spec-Editor verschieben den Ordner der Spec in den Papierkorb und schließen ihren Tab, im geführten wie im freien Modus. Die projektweite technische Spezifikation bleibt erhalten.

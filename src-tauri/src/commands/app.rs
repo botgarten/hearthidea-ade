@@ -74,6 +74,17 @@ pub async fn sandbox_settings() -> HearthResult<SandboxSettings> {
 }
 
 #[tauri::command]
+pub async fn installed_jdks() -> HearthResult<Vec<hearth_core::env::Jdk>> {
+    blocking(hearth_core::env::installed_jdks).await
+}
+
+/// `JAVA_HOME` of the login shell, used when a workspace has no JDK of its own.
+#[tauri::command]
+pub async fn default_jdk() -> HearthResult<Option<String>> {
+    blocking(|| hearth_core::env::LOGIN_JAVA_HOME.clone()).await
+}
+
+#[tauri::command]
 pub async fn save_sandbox_settings(settings: SandboxSettings) -> HearthResult<()> {
     let home = hearth_core::paths::home_str();
     let support = hearth_core::paths::support_str();
@@ -85,6 +96,11 @@ pub async fn save_sandbox_settings(settings: SandboxSettings) -> HearthResult<()
     for f in &settings.folders {
         if SandboxSettings::valid_folder(&f.path, &home, &support).is_none() {
             return Err(HearthError::invalid(format!("This folder can't be shared with the sandbox: {}", f.path)));
+        }
+    }
+    for j in settings.projects.iter().filter_map(|p| p.jdk.as_ref()) {
+        if !hearth_core::env::is_jdk_home(j) {
+            return Err(HearthError::invalid(format!("Not a JDK (bin/java is missing): {j}")));
         }
     }
     for c in &settings.credentials {

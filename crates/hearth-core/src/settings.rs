@@ -24,6 +24,9 @@ pub struct Project {
     pub root: String,
     #[serde(default)]
     pub folders: Vec<Folder>,
+    /// `JAVA_HOME` for builds in this workspace; none: the login shell's `JAVA_HOME`, else the build tool's default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub jdk: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]

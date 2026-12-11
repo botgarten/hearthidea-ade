@@ -134,6 +134,8 @@ const handlers: Record<string, (a: any) => any> = {
   check_update: () => ({ current: "2.0.0", available: false, download: "", homebrew: false }),
   sandbox_settings: () => sandbox,
   save_sandbox_settings: ({ settings }) => Object.assign(sandbox, settings),
+  installed_jdks: () => [{ home: "/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home", version: "21.0.5", name: "temurin-21.jdk" }],
+  default_jdk: () => null,
   credential_exists: () => true,
   agents_list: () => runs,
   agent_kinds: () => agents,

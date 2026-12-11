@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { api, BREW_UPGRADE, type AgentInfo, type LspServerId, type LspServerStatus, type SandboxSettings, type UpdateInfo } from "../../lib/ipc";
+import { api, BREW_UPGRADE, type AgentInfo, type Jdk, type LspServerId, type LspServerStatus, type SandboxSettings, type UpdateInfo } from "../../lib/ipc";
 import { updateAction } from "../../lib/mainMenu";
 import { set, setPrefs, useStore, DEFAULT_PREFS } from "../../lib/store";
 import { THEMES, resolveTheme } from "../../lib/themes";
@@ -152,7 +152,10 @@ function SandboxPage() {
   const root = useStore((s) => s.project?.root);
   const [s, setS] = useState<SandboxSettings | null>(null);
   const [dirty, setDirty] = useState(false);
+  const [jdks, setJdks] = useState<Jdk[]>([]);
+  const [defaultJdk, setDefaultJdk] = useState<string | null>(null);
   useEffect(() => { api.sandboxSettings().then(setS).catch(() => {}); }, []);
+  useEffect(() => { api.installedJdks().then(setJdks).catch(() => {}); api.defaultJdk().then(setDefaultJdk).catch(() => {}); }, []);
   if (!s) return null;
   const upd = (p: Partial<SandboxSettings>) => { setS({ ...s, ...p }); setDirty(true); };
   const save = async () => { if (await attempt(() => api.saveSandboxSettings(s), "Can't save the sandbox settings") !== undefined) { setDirty(false); notify("success", t("Sandbox settings saved"), t("They apply to new sessions and runs.")); } };
@@ -169,8 +172,12 @@ function SandboxPage() {
     </>
   );
   const projectFolders = project?.folders ?? [];
-  const setProjectFolders = (folders: { path: string; write: boolean }[]) =>
-    upd({ projects: s.projects.some((x) => x.root === root) ? s.projects.map((x) => (x.root === root ? { ...x, folders } : x)) : [...s.projects, { root: root!, folders }] });
+  const patchProject = (patch: { folders?: { path: string; write: boolean }[]; jdk?: string | null }) =>
+    upd({ projects: s.projects.some((x) => x.root === root) ? s.projects.map((x) => (x.root === root ? { ...x, ...patch } : x)) : [...s.projects, { root: root!, folders: [], ...patch }] });
+  const setProjectFolders = (folders: { path: string; write: boolean }[]) => patchProject({ folders });
+  const jdkLabel = (j: Jdk) => `${j.version ? `Java ${j.version}` : j.name}${j.version && j.name ? ` · ${j.name}` : ""}`;
+  const chosenJdk = project?.jdk ?? "";
+  const defaultInfo = defaultJdk ? jdks.find((j) => j.home === defaultJdk) : undefined;
   return (
     <>
       <Section title="nono Sandbox">
@@ -207,6 +214,17 @@ function SandboxPage() {
           </>
         )}
       </Section>
+      {root && (
+        <Section title="Java (JDK)" hint={t("The JDK for builds in this project, e.g. Maven and Gradle. Without a choice HearthIDEA uses JAVA_HOME of your login shell, otherwise the default of the build tool.")}>
+          <Row label={t("JDK for builds")} hint={defaultJdk ? `JAVA_HOME: ${defaultInfo ? jdkLabel(defaultInfo) : defaultJdk}` : undefined}>
+            <select className="select" style={{ width: 260 }} value={chosenJdk} onChange={(e) => patchProject({ jdk: e.target.value || null })}>
+              <option value="">{t("Default")}</option>
+              {chosenJdk && !jdks.some((j) => j.home === chosenJdk) && <option value={chosenJdk}>{chosenJdk}</option>}
+              {jdks.map((j) => <option key={j.home} value={j.home}>{jdkLabel(j)}</option>)}
+            </select>
+          </Row>
+        </Section>
+      )}
       <Section title="Git">
         <Row label={t("Allow SSH for Git")} hint={t("Push and pull over ssh://. Gives the sandbox read access to ~/.ssh.")}><Toggle on={s.gitSSH} onChange={(v) => upd({ gitSSH: v })} /></Row>
         <Row label={t("Agents may read their login from the Keychain")}><Toggle on={s.agentKeychain} onChange={(v) => upd({ agentKeychain: v })} /></Row>

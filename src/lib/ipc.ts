@@ -470,12 +470,18 @@ export interface HookSet {
   hashes: Record<string, string>;
 }
 
+export interface Jdk {
+  home: string;
+  version: string;
+  name: string;
+}
+
 export interface SandboxSettings {
   enabled: boolean;
   domains: string[];
   ports: number[];
   folders: { path: string; write: boolean }[];
-  projects: { root: string; folders: { path: string; write: boolean }[] }[];
+  projects: { root: string; folders: { path: string; write: boolean }[]; jdk?: string | null }[];
   credentials: { name: string; mode: "proxy" | "env"; upstream?: string | null; header?: string | null; format?: string | null; enabled: boolean }[];
   agentKeychain: boolean;
   gitSSH: boolean;
@@ -628,6 +634,8 @@ export const api = {
   appInfo: () => call<{ version: string; home: string; support: string; nono?: string | null; nonoVersion: string; agents: AgentInfo[] }>("app_info"),
   checkUpdate: () => call<UpdateInfo>("check_update"),
   sandboxSettings: () => call<SandboxSettings>("sandbox_settings"),
+  installedJdks: () => call<Jdk[]>("installed_jdks"),
+  defaultJdk: () => call<string | null>("default_jdk"),
   saveSandboxSettings: (settings: SandboxSettings) => call<void>("save_sandbox_settings", { settings }),
   sandboxProfile: (purpose: { type: string; agent?: AgentKind }, directory?: string) => call<string>("sandbox_profile", { purpose, directory }),
   credentialSet: (name: string, secret: string) => call<void>("credential_set", { name, secret }),

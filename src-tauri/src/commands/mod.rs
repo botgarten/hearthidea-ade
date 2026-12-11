@@ -39,6 +39,8 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         app::check_update,
         app::sandbox_settings,
         app::save_sandbox_settings,
+        app::installed_jdks,
+        app::default_jdk,
         app::sandbox_profile,
         app::credential_set,
         app::credential_delete,

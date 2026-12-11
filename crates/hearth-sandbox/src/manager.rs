@@ -355,6 +355,15 @@ pub struct CommandRequest<'a> {
     pub extra_env: BTreeMap<String, String>,
 }
 
+/// The JDK for builds in `root`: the one chosen for the workspace, else the login shell's `JAVA_HOME`.
+fn build_jdk(settings: &SandboxSettings, root: &str) -> Option<String> {
+    settings
+        .project(root)
+        .and_then(|p| p.jdk.clone())
+        .filter(|j| env::is_jdk_home(j))
+        .or_else(|| env::LOGIN_JAVA_HOME.clone())
+}
+
 pub fn prepare_command(req: CommandRequest) -> HearthResult<Launch> {
     let settings = SandboxSettings::load();
     let nono = locate_nono();
@@ -381,6 +390,11 @@ pub fn prepare_command(req: CommandRequest) -> HearthResult<Launch> {
     e.insert("NONO_NO_SAVE_PROMPT".into(), "1".into());
     e.insert("NONO_NO_PACK_UPDATE_HINTS".into(), "1".into());
     e.insert("GIT_TERMINAL_PROMPT".into(), "0".into());
+    let jdk = if req.purpose == SandboxPurpose::Build { build_jdk(&settings, req.root) } else { None };
+    if let Some(jdk) = &jdk {
+        e.insert("JAVA_HOME".into(), jdk.clone());
+        e.insert("PATH".into(), env::path_value(&[format!("{jdk}/bin")]));
+    }
     e.extend(req.extra_env);
     let shell_args = vec!["-c".to_string(), script];
     let (true, Some(nono)) = (settings.enabled, nono) else {
@@ -395,7 +409,8 @@ pub fn prepare_command(req: CommandRequest) -> HearthResult<Launch> {
     if req.purpose == SandboxPurpose::Build || req.purpose.is_agent() {
         e.extend(crate::policy::build_tool_environment(&paths::home_str()));
     }
-    let ctx = context(&run_dir, Some(root.clone()), &settings, vec![], req.git_hosts, vec![], req.open_ports);
+    let mut ctx = context(&run_dir, Some(root.clone()), &settings, vec![], req.git_hosts, vec![], req.open_ports);
+    ctx.extra_read.extend(jdk);
     let policy = SandboxPolicy::make(req.purpose, &ctx);
     let profile = run_dir.join("nono-profile.json");
     std::fs::write(&profile, policy.profile_json())?;
