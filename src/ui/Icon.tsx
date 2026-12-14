@@ -32,6 +32,7 @@ const ICONS = {
   bookmarks: "expui/toolwindows/bookmarks",
   "pull-requests": "expui/toolwindows/pullRequests",
   agents: "openidea/toolwindows/agents",
+  "agent-chat": "openidea/toolwindows/agentChat",
   plugin: "expui/nodes/plugin",
   maven: "expui/toolwindows/maven",
   "maven-project": "expui/maven/mavenProject",

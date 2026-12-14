@@ -1,0 +1,4 @@
+<!-- OpenIDEA: Agent Chat tool window (speech bubble) -->
+<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M4 2.5H12C12.83 2.5 13.5 3.17 13.5 4V9.5C13.5 10.33 12.83 11 12 11H7L3.5 13.8V11C2.95 10.75 2.5 10.2 2.5 9.5V4C2.5 3.17 3.17 2.5 4 2.5Z" stroke="#6C707E" stroke-linejoin="round"/><path d="M5 5.5H11M5 8H9" stroke="#6C707E" stroke-linecap="round"/>
+</svg>

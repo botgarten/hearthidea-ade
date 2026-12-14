@@ -1,0 +1,4 @@
+<!-- OpenIDEA: Agent Chat tool window (speech bubble), stripe size -->
+<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M5 3.25H15C16.24 3.25 17.25 4.26 17.25 5.5V12C17.25 13.24 16.24 14.25 15 14.25H8.75L4.5 17.5V14.1C3.47 13.8 2.75 12.95 2.75 12V5.5C2.75 4.26 3.76 3.25 5 3.25Z" stroke="#6C707E" stroke-width="1.5" stroke-linejoin="round"/><path d="M6.5 7.25H13.5M6.5 10.25H11" stroke="#6C707E" stroke-width="1.5" stroke-linecap="round"/>
+</svg>

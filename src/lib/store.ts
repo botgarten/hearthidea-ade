@@ -152,7 +152,7 @@ const defaultPrefs: Prefs = {
 };
 export const DEFAULT_PREFS = defaultPrefs;
 const defaultLayout: Layout = {
-  open: { left: "project", right: "chat", bottom: null },
+  open: { left: "agents", right: "chat", bottom: null },
   size: { left: 300, right: 560, bottom: 300 },
   sides: {},
   split: { left: null, right: null, bottom: null },

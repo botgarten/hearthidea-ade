@@ -20,12 +20,12 @@ const v = (f: () => Promise<{ default: ComponentType }>) => lazy(f);
 
 /** Order is the stripe order. */
 export const TOOL_WINDOWS: ToolWindowDef[] = [
-  { id: "project", title: "Project", icon: "project", shortcut: "⌘1", view: v(() => import("../features/project/ProjectView")) },
   { id: "agents", title: "Agents", icon: "agents", shortcut: "⌘2", view: v(() => import("../features/agents/AgentsView")) },
+  { id: "project", title: "Project", icon: "project", shortcut: "⌘1", view: v(() => import("../features/project/ProjectView")) },
   { id: "commit", title: "Commit", icon: "commit", shortcut: "⌘0", view: v(() => import("../features/vcs/CommitView")), needsRepo: true },
   { id: "specs", title: "Specs", icon: "documentation", view: v(() => import("../features/specs/SpecsView")) },
   { id: "hooks", title: "Agent Hooks", icon: "skills", view: v(() => import("../features/hooks/HooksView")) },
-  { id: "chat", title: "Agent Chat", icon: "ai", shortcut: "⌘⇧C", view: v(() => import("../features/agents/ChatView")) },
+  { id: "chat", title: "Agent Chat", icon: "agent-chat", shortcut: "⌘⇧C", view: v(() => import("../features/agents/ChatView")) },
   { id: "journal", title: "Journal", icon: "timeline", view: v(() => import("../features/journal/JournalView")) },
   { id: "architecture", title: "Architecture", icon: "hierarchy", view: v(() => import("../features/architecture/ArchitectureView")) },
   { id: "maven", title: "Maven", icon: "maven", view: v(() => import("../features/maven/MavenView")), needsMaven: true },
