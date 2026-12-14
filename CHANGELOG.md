@@ -1,6 +1,6 @@
 # HearthIDEA ADE – Änderungen
 
-## Unveröffentlicht
+## 2.8.0 · 2026-12-14
 
 - **Einstellungen teilen:** Im Einstellungsdialog gibt es „Exportieren…“ und „Importieren…“. Die Datei enthält erlaubte Domains, lokale Ports, die Ordner für alle Projekte sowie Darstellung und Editor. Zugangsdaten, projektspezifische Regeln und Sicherheitsschalter sind nie enthalten. Der Import ergänzt nur und zeigt jeden Eintrag vor dem Übernehmen.
 - **Confluence Cloud und andere Basic-Anmeldungen:** Zugangsdaten können als „E-Mail und API-Token (Basic)“ angelegt werden. Agenten schicken den Platzhalter als Passwort, nono setzt außen die echten Daten ein.
