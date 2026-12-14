@@ -175,7 +175,8 @@ pub fn states(spec: &Spec, tech: Option<&str>) -> Vec<StepView> {
     let review = if plan != Done { Blocked } else { match spec.status(SpecPhase::Tasks) { DocStatus::Approved => Done, DocStatus::Changed => Changed, _ => Draft } };
     let tasks = spec.tasks();
     let implement = if review != Done { Blocked } else if !tasks.is_empty() && tasks.iter().all(|t| t.done) { Done } else { Todo };
-    let fin = if implement != Done { Blocked } else { marked(spec, FINAL) };
+    // Unapproved is "waits for approval" like step 4, not "nothing there yet".
+    let fin = if implement != Done { Blocked } else { match marked(spec, FINAL) { Todo => Draft, s => s } };
     let complete = if fin != Done { Blocked } else { marked(spec, DONE) };
     [functional, technical, plan, review, implement, fin, complete]
         .into_iter()
@@ -299,6 +300,8 @@ mod tests {
         set_task(&s, 1, true).unwrap();
         let s = find(root, &s.relative_path).unwrap();
         assert_eq!(state(&s, Step::Implement), StepState::Done);
+        // Waits for the human: the UI only offers the approval in this state.
+        assert_eq!(state(&s, Step::Final), StepState::Draft);
         let s = approve(&approve(&s, Step::Final).unwrap(), Step::Complete).unwrap();
         assert!(view(&s).complete);
         assert!(s.is_complete());
