@@ -134,6 +134,8 @@ const handlers: Record<string, (a: any) => any> = {
   check_update: () => ({ current: "2.0.0", available: false, download: "", homebrew: false }),
   sandbox_settings: () => sandbox,
   save_sandbox_settings: ({ settings }) => Object.assign(sandbox, settings),
+  export_settings: () => null,
+  preview_settings_import: () => ({ domains: ["registry.npmjs.org"], ports: [5432], folders: [{ path: "~/.m2", write: true }], preferences: { tabSize: 2 }, rejected: [{ entry: "~/.ssh", reason: "This folder contains credentials and stays blocked." }] }),
   installed_jdks: () => [{ home: "/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home", version: "21.0.5", name: "temurin-21.jdk" }],
   default_jdk: () => null,
   credential_exists: () => true,

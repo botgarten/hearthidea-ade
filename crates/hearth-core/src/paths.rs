@@ -43,6 +43,14 @@ pub fn cache_dir() -> PathBuf {
     home().join("Library/Caches/Hearth")
 }
 
+/// `~` and `~/…` as typed in the settings.
+pub fn expand(path: &str, home: &str) -> String {
+    match path.strip_prefix('~') {
+        Some(rest) if rest.is_empty() || rest.starts_with('/') => format!("{home}{rest}"),
+        _ => path.to_string(),
+    }
+}
+
 /// Lexically normalises a path (`.` and `..`) without touching the file system.
 pub fn normalize(path: &Path) -> PathBuf {
     let mut out = PathBuf::new();

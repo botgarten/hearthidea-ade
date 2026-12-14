@@ -8,6 +8,7 @@ import { attempt, notify } from "../../lib/actions";
 import { Button, Check, Dialog, Icon, IconButton, SearchField, Toggle, cx, agentIcon, type IconName } from "../../ui";
 import { useT } from "../../lib/i18n";
 import { PluginsPage } from "./PluginsPage";
+import { ImportExport } from "./ImportExport";
 
 type Page =
   | "group:appearance" | "appearance" | "notifications" | "general" | "updates"
@@ -262,7 +263,7 @@ function CredentialsPage() {
   const t = useT();
   const [s, setS] = useState<SandboxSettings | null>(null);
   const [stored, setStored] = useState<Record<string, boolean>>({});
-  const [form, setForm] = useState({ name: "", upstream: "", secret: "" });
+  const [form, setForm] = useState({ name: "", upstream: "", secret: "", basic: false, user: "" });
   const [editing, setEditing] = useState<string | null>(null);
   const [secret, setSecret] = useState("");
   const load = async () => {
@@ -276,11 +277,14 @@ function CredentialsPage() {
   if (!s) return null;
   const save = (credentials: SandboxSettings["credentials"]) => attempt(() => api.saveSandboxSettings({ ...s, credentials })).then(load);
   const nameOk = /^[A-Z_][A-Z0-9_]*$/.test(form.name) && !s.credentials.some((c) => c.name === form.name);
+  // Basic auth only works through the proxy, and the secret needs the user with it.
+  const basicOk = !form.basic || (!!form.upstream.trim() && !!form.user.trim() && !form.user.includes(":"));
   const add = async () => {
     const upstream = form.upstream.trim();
-    await save([...s.credentials, { name: form.name, mode: upstream ? "proxy" : "env", upstream: upstream || null, header: upstream ? "Authorization" : null, format: upstream ? "Bearer {}" : null, enabled: true }]);
-    if (form.secret) await attempt(() => api.credentialSet(form.name, form.secret));
-    setForm({ name: "", upstream: "", secret: "" });
+    const value = form.secret && form.basic ? `${form.user.trim()}:${form.secret.trim()}` : form.secret;
+    await save([...s.credentials, { name: form.name, mode: upstream ? "proxy" : "env", upstream, header: "Authorization", format: "Bearer {}", enabled: true, basic: form.basic }]);
+    if (value) await attempt(() => api.credentialSet(form.name, value));
+    setForm({ name: "", upstream: "", secret: "", basic: false, user: "" });
     load();
   };
   return (
@@ -294,13 +298,13 @@ function CredentialsPage() {
                 <Icon name="locked" size={14} />
                 <div className="col grow">
                   <span className="mono small">{c.name}</span>
-                  <span className="small subtle ellipsis">{c.mode === "proxy" ? `${t("Proxy")} → ${c.upstream ?? ""}` : t("Environment variable")}</span>
+                  <span className="small subtle ellipsis">{c.mode === "proxy" ? `${t("Proxy")}${c.basic ? " · Basic" : ""} → ${c.upstream ?? ""}` : t("Environment variable")}</span>
                 </div>
                 {editing === c.name ? (
                   <>
-                    <input className="field" type="password" autoFocus style={{ width: 200 }} placeholder={t("Secret")} value={secret} onChange={(e) => setSecret(e.target.value)}
-                      onKeyDown={(e) => { if (e.key === "Enter" && secret) { attempt(() => api.credentialSet(c.name, secret)).then(load); setEditing(null); setSecret(""); } if (e.key === "Escape") { e.stopPropagation(); setEditing(null); } }} />
-                    <Button small variant="primary" disabled={!secret} onClick={() => { attempt(() => api.credentialSet(c.name, secret)).then(load); setEditing(null); setSecret(""); }}>{t("Save")}</Button>
+                    <input className="field" type="password" autoFocus style={{ width: 200 }} placeholder={c.basic ? t("email:API token") : t("Secret")} value={secret} onChange={(e) => setSecret(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === "Enter" && secret && (!c.basic || secret.includes(":"))) { attempt(() => api.credentialSet(c.name, secret)).then(load); setEditing(null); setSecret(""); } if (e.key === "Escape") { e.stopPropagation(); setEditing(null); } }} />
+                    <Button small variant="primary" disabled={!secret || (!!c.basic && !secret.includes(":"))} onClick={() => { attempt(() => api.credentialSet(c.name, secret)).then(load); setEditing(null); setSecret(""); }}>{t("Save")}</Button>
                   </>
                 ) : (
                   <>
@@ -321,10 +325,23 @@ function CredentialsPage() {
           <input className={cx("field mono", form.name && !nameOk && "invalid")} placeholder="OPENAI_API_KEY" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value.toUpperCase() })} />
           <label>{t("Upstream URL")}</label>
           <input className="field mono" placeholder={t("https://api.example.com (empty = plain environment variable)")} value={form.upstream} onChange={(e) => setForm({ ...form, upstream: e.target.value })} />
+          <label>{t("Authentication")}</label>
+          <select className="select" value={form.basic ? "basic" : "bearer"} onChange={(e) => setForm({ ...form, basic: e.target.value === "basic" })}>
+            <option value="bearer">{t("Token (Bearer)")}</option>
+            <option value="basic">{t("Email and API token (Basic, e.g. Atlassian Cloud)")}</option>
+          </select>
+          {form.basic && (
+            <>
+              <label>{t("Email")}</label>
+              <input className="field" spellCheck={false} placeholder="name@example.com" value={form.user} onChange={(e) => setForm({ ...form, user: e.target.value })} />
+              <span />
+              <span className="small subtle">{t("Needs an upstream URL. Agents call")} <code>{form.name || "NAME"}_BASE_URL</code> {t("and send")} <code>{form.name || "NAME"}</code> {t("as the Basic auth password.")}</span>
+            </>
+          )}
           <label>{t("Secret")}</label>
           <input className="field" type="password" placeholder={t("stored in the Keychain")} value={form.secret} onChange={(e) => setForm({ ...form, secret: e.target.value })} />
           <span />
-          <div><Button variant="primary" small icon="add" disabled={!nameOk} onClick={add}>{t("Add")}</Button></div>
+          <div><Button variant="primary" small icon="add" disabled={!nameOk || !basicOk} onClick={add}>{t("Add")}</Button></div>
         </div>
       </Section>
     </>
@@ -679,6 +696,8 @@ export function SettingsDialog({ initial }: { initial: string }) {
   const [collapsed, setCollapsed] = useState<Set<Page>>(new Set());
   const [history, setHistory] = useState<{ list: Page[]; at: number }>({ list: [page], at: 0 });
   const close = () => set({ settingsOpen: null });
+  // Bumped after an import so the open page loads the new settings.
+  const [imported, setImported] = useState(0);
   const tree = filterTree(TREE, q, t);
   const go = (p: Page) => {
     setPage(p);
@@ -713,7 +732,7 @@ export function SettingsDialog({ initial }: { initial: string }) {
   const resettable = ["appearance", "notifications", "general", "editor", "font", "terminal"].includes(page);
   return (
     <Dialog title={t("Settings")} onClose={close} className="settings" bodyClassName="settings-body"
-      footer={<><span className="set-footer-note">{t("Changes apply immediately.")}</span><span className="grow" /><Button variant="primary" onClick={close}>OK</Button></>}>
+      footer={<><ImportExport onImported={() => setImported((n) => n + 1)} /><span className="set-footer-note">{t("Changes apply immediately.")}</span><span className="grow" /><Button variant="primary" onClick={close}>OK</Button></>}>
       <nav className="settings-nav">
         <SearchField value={q} onChange={setQ} placeholder={t("Search settings")} autoFocus />
         <div className="settings-tree">
@@ -737,7 +756,7 @@ export function SettingsDialog({ initial }: { initial: string }) {
           <IconButton icon="chevron-left" title={t("Back")} disabled={history.at === 0} onClick={() => step(-1)} />
           <IconButton icon="chevron-right" title={t("Forward")} disabled={history.at >= history.list.length - 1} onClick={() => step(1)} />
         </div>
-        <div className={cx("settings-content", page === "plugins" && "flush")}>
+        <div key={imported} className={cx("settings-content", page === "plugins" && "flush")}>
           {page.startsWith("group:") && node && <GroupPage node={node} go={go} />}
           {page === "appearance" && <AppearancePage />}
           {page === "notifications" && <NotificationsPage />}

@@ -285,6 +285,7 @@ pub fn prepare_agent(req: AgentLaunchRequest) -> HearthResult<Launch> {
         return Ok(Launch { executable: program, arguments: args, environment: e, directory: resolved, sandboxed: false });
     };
     let child_env = agent_only_environment(&mut e, &agent_home.environment);
+    migrate_credentials(&settings);
     let hooks = if kind == AgentKind::Claude {
         agent_home
             .root
@@ -364,6 +365,13 @@ fn build_jdk(settings: &SandboxSettings, root: &str) -> Option<String> {
         .or_else(|| env::LOGIN_JAVA_HOME.clone())
 }
 
+/// nono looks the secrets up under the names in the profile.
+fn migrate_credentials(settings: &SandboxSettings) {
+    for c in settings.credentials.iter().filter(|c| c.enabled && hearth_core::settings::Credential::valid_name(&c.name)) {
+        crate::keychain::migrate_credential(&c.name);
+    }
+}
+
 pub fn prepare_command(req: CommandRequest) -> HearthResult<Launch> {
     let settings = SandboxSettings::load();
     let nono = locate_nono();
@@ -411,6 +419,7 @@ pub fn prepare_command(req: CommandRequest) -> HearthResult<Launch> {
     }
     let mut ctx = context(&run_dir, Some(root.clone()), &settings, vec![], req.git_hosts, vec![], req.open_ports);
     ctx.extra_read.extend(jdk);
+    migrate_credentials(&settings);
     let policy = SandboxPolicy::make(req.purpose, &ctx);
     let profile = run_dir.join("nono-profile.json");
     std::fs::write(&profile, policy.profile_json())?;

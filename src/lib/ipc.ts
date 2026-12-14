@@ -476,13 +476,22 @@ export interface Jdk {
   name: string;
 }
 
+/** What a shared settings file would add to the current settings. */
+export interface SettingsImport {
+  domains: string[];
+  ports: number[];
+  folders: { path: string; write: boolean }[];
+  preferences: Record<string, unknown>;
+  rejected: { entry: string; reason: string }[];
+}
+
 export interface SandboxSettings {
   enabled: boolean;
   domains: string[];
   ports: number[];
   folders: { path: string; write: boolean }[];
   projects: { root: string; folders: { path: string; write: boolean }[]; jdk?: string | null }[];
-  credentials: { name: string; mode: "proxy" | "env"; upstream?: string | null; header?: string | null; format?: string | null; enabled: boolean }[];
+  credentials: { name: string; mode: "proxy" | "env"; upstream?: string | null; header?: string | null; format?: string | null; enabled: boolean; basic?: boolean }[];
   agentKeychain: boolean;
   gitSSH: boolean;
 }
@@ -637,6 +646,8 @@ export const api = {
   installedJdks: () => call<Jdk[]>("installed_jdks"),
   defaultJdk: () => call<string | null>("default_jdk"),
   saveSandboxSettings: (settings: SandboxSettings) => call<void>("save_sandbox_settings", { settings }),
+  exportSettings: (path: string, preferences: Record<string, unknown>) => call<void>("export_settings", { path, preferences }),
+  previewSettingsImport: (path: string) => call<SettingsImport>("preview_settings_import", { path }),
   sandboxProfile: (purpose: { type: string; agent?: AgentKind }, directory?: string) => call<string>("sandbox_profile", { purpose, directory }),
   credentialSet: (name: string, secret: string) => call<void>("credential_set", { name, secret }),
   credentialDelete: (name: string) => call<void>("credential_delete", { name }),

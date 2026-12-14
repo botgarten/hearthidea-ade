@@ -143,7 +143,8 @@ impl SandboxPolicy {
         }
         for f in folders {
             if SandboxSettings::valid_folder(&f.path, &c.home, &c.support).is_none() {
-                if f.write { p.read_write.push(f.path) } else { p.read.push(f.path) }
+                let path = hearth_core::paths::expand(&f.path, &c.home);
+                if f.write { p.read_write.push(path) } else { p.read.push(path) }
             }
         }
         p.read_files = c.hook_scripts.clone();
@@ -197,15 +198,20 @@ impl SandboxPolicy {
                     route.insert("upstream".into(), cred.upstream.clone());
                     route.insert("credential_key".into(), cred.keychain_account());
                     route.insert("env_var".into(), cred.name.clone());
-                    route.insert("inject_mode".into(), "header".into());
-                    route.insert(
-                        "inject_header".into(),
-                        if cred.header.is_empty() { "Authorization".into() } else { cred.header.clone() },
-                    );
-                    route.insert(
-                        "credential_format".into(),
-                        if cred.format.contains("{}") { cred.format.clone() } else { "{}".into() },
-                    );
+                    if cred.basic {
+                        // The sandbox sends the placeholder as the password, nono swaps in `user:token`.
+                        route.insert("inject_mode".into(), "basic_auth".into());
+                    } else {
+                        route.insert("inject_mode".into(), "header".into());
+                        route.insert(
+                            "inject_header".into(),
+                            if cred.header.is_empty() { "Authorization".into() } else { cred.header.clone() },
+                        );
+                        route.insert(
+                            "credential_format".into(),
+                            if cred.format.contains("{}") { cred.format.clone() } else { "{}".into() },
+                        );
+                    }
                     p.credential_routes.insert(cred.route_name(), route);
                 }
             }
@@ -400,6 +406,7 @@ mod tests {
             header: "".into(),
             format: "token".into(),
             enabled: true,
+            basic: false,
         }];
         let p = SandboxPolicy::make(SandboxPurpose::Build, &c);
         let route = &p.credential_routes["github_token"];
@@ -407,6 +414,25 @@ mod tests {
         assert_eq!(route["credential_format"], "{}");
         assert_eq!(p.credential_flags(), vec!["--credential", "github_token"]);
         assert!(p.seatbelt_rules.iter().any(|r| r.contains("localhost:*")));
+    }
+
+    #[test]
+    fn basic_auth_route() {
+        let mut c = ctx();
+        c.settings.credentials = vec![Credential {
+            name: "CONFLUENCE".into(),
+            mode: CredentialMode::Proxy,
+            upstream: "https://acme.atlassian.net".into(),
+            header: "Authorization".into(),
+            format: "Bearer {}".into(),
+            enabled: true,
+            basic: true,
+        }];
+        let p = SandboxPolicy::make(SandboxPurpose::Build, &c);
+        let route = &p.credential_routes["confluence"];
+        assert_eq!(route["inject_mode"], "basic_auth");
+        assert_eq!(route["credential_key"], "hearth_confluence");
+        assert!(!route.contains_key("credential_format"));
     }
 
     #[test]

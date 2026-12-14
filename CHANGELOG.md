@@ -1,5 +1,16 @@
 # HearthIDEA ADE – Änderungen
 
+## Unveröffentlicht
+
+- **Einstellungen teilen:** Im Einstellungsdialog gibt es „Exportieren…“ und „Importieren…“. Die Datei enthält erlaubte Domains, lokale Ports, die Ordner für alle Projekte sowie Darstellung und Editor. Zugangsdaten, projektspezifische Regeln und Sicherheitsschalter sind nie enthalten. Der Import ergänzt nur und zeigt jeden Eintrag vor dem Übernehmen.
+- **Confluence Cloud und andere Basic-Anmeldungen:** Zugangsdaten können als „E-Mail und API-Token (Basic)“ angelegt werden. Agenten schicken den Platzhalter als Passwort, nono setzt außen die echten Daten ein.
+- **Agent zuerst:** „Agents“ steht in der linken Leiste oben und ist bei Neuinstallationen geöffnet. Der Agent Chat hat ein eigenes Icon (Sprechblase).
+- **Behoben – Agent startet nicht mit Zugangsdaten:** nono lehnte den Schlüsselbund-Namen wegen des Punkts ab. Vorhandene Secrets werden übernommen.
+- **Behoben – lange Tokens:** Secrets wurden beim Speichern nach 128 Zeichen abgeschnitten. **Längere Tokens bitte einmal neu eingeben** („Ersetzen…“).
+- **Behoben – Variablen ohne Upstream-URL** ließen sich nicht anlegen.
+- **Behoben – Ordnerfreigaben:** Gültige Ordner unter „Alle Projekte“ ließen sich nicht speichern, und Pfade mit `~/…` wurden ignoriert.
+- **Behoben – Spec-Driven Modus:** Der Button „Finale Freigabe“ war immer ausgegraut.
+
 ## 2.7.0 · 2026-12-11
 
 - **Markdown scrollt synchron:** In der Ansicht „Editor und Vorschau“ scrollen Quelltext und gerenderte Vorschau gemeinsam, in beide Richtungen. Die Zuordnung läuft über die Quellzeile der Absätze, Überschriften, Listen und Codeblöcke und wird dazwischen interpoliert.

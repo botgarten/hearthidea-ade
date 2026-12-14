@@ -5,6 +5,7 @@ pub mod env;
 pub mod error;
 pub mod paths;
 pub mod settings;
+pub mod share;
 pub mod text;
 
 pub use error::{HearthError, HearthResult};

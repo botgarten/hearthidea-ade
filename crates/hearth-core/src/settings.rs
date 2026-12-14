@@ -54,6 +54,10 @@ pub struct Credential {
     pub format: String,
     #[serde(default = "yes")]
     pub enabled: bool,
+    /// proxy: HTTP Basic auth (e.g. Atlassian Cloud). The secret is `user:token`;
+    /// `header` and `format` don't apply.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub basic: bool,
 }
 
 fn default_header() -> String {
@@ -69,7 +73,16 @@ static DOMAIN: Lazy<Regex> =
 
 impl Credential {
     pub fn keychain_account(&self) -> String {
-        format!("hearth.{}", self.name.to_lowercase())
+        Self::account_for(&self.name)
+    }
+    /// The keychain account of a secret. nono takes it as `credential_key`, which allows
+    /// only letters, digits and underscores.
+    pub fn account_for(name: &str) -> String {
+        format!("hearth_{}", name.to_lowercase())
+    }
+    /// Accounts earlier versions stored the same secret under.
+    pub fn legacy_accounts(name: &str) -> [String; 2] {
+        [format!("hearth.{name}"), format!("hearth.{}", name.to_lowercase())]
     }
     pub fn route_name(&self) -> String {
         self.name.to_lowercase()
@@ -163,7 +176,7 @@ impl SandboxSettings {
 
     /// Extra folders from the settings: below home, never a protected area.
     pub fn valid_folder(path: &str, home: &str, support: &str) -> Option<String> {
-        let resolved = paths::resolve(path);
+        let resolved = paths::resolve(&paths::expand(path, home));
         if !paths::is_inside(&resolved, home) {
             return Some("Only folders inside your home folder.".into());
         }
@@ -255,10 +268,20 @@ mod tests {
     }
 
     #[test]
+    fn tilde_folders_are_allowed() {
+        assert_eq!(SandboxSettings::valid_folder("~/.m2", H, S), None);
+        assert!(SandboxSettings::valid_folder("~/.ssh", H, S).is_some());
+    }
+
+    #[test]
     fn credentials() {
         assert!(Credential::valid_name("GITHUB_TOKEN"));
         assert!(!Credential::valid_name("NONO_X"));
         assert!(!Credential::valid_name("lower"));
+        // nono refuses a profile whose credential_key has other characters.
+        let key = Credential::account_for("CONFLUENCE_2");
+        assert_eq!(key, "hearth_confluence_2");
+        assert!(key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'));
     }
 
     #[test]

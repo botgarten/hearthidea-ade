@@ -1,5 +1,7 @@
 use super::{HearthError, HearthResult, blocking};
 use hearth_core::settings::SandboxSettings;
+use hearth_core::share;
+use std::io::Read;
 use hearth_sandbox::{SandboxPurpose, keychain};
 use serde::Serialize;
 
@@ -74,6 +76,30 @@ pub async fn sandbox_settings() -> HearthResult<SandboxSettings> {
 }
 
 #[tauri::command]
+pub async fn export_settings(path: String, preferences: serde_json::Map<String, serde_json::Value>) -> HearthResult<()> {
+    blocking(move || {
+        let shared = share::export(&SandboxSettings::load(), preferences, &hearth_core::paths::home_str());
+        std::fs::write(path, serde_json::to_vec_pretty(&shared)?)?;
+        Ok(())
+    })
+    .await?
+}
+
+/// Reads a shared settings file and returns what it would add; nothing is changed yet.
+#[tauri::command]
+pub async fn preview_settings_import(path: String) -> HearthResult<share::ImportPreview> {
+    blocking(move || {
+        let mut data = Vec::new();
+        std::fs::File::open(path)?.take(share::MAX_BYTES + 1).read_to_end(&mut data)?;
+        if data.len() as u64 > share::MAX_BYTES {
+            return Err(HearthError::invalid("This is not a HearthIDEA settings file."));
+        }
+        share::preview(&data, &SandboxSettings::load(), &hearth_core::paths::home_str(), &hearth_core::paths::support_str())
+    })
+    .await?
+}
+
+#[tauri::command]
 pub async fn installed_jdks() -> HearthResult<Vec<hearth_core::env::Jdk>> {
     blocking(hearth_core::env::installed_jdks).await
 }
@@ -94,7 +120,7 @@ pub async fn save_sandbox_settings(settings: SandboxSettings) -> HearthResult<()
         }
     }
     for f in &settings.folders {
-        if SandboxSettings::valid_folder(&f.path, &home, &support).is_none() {
+        if SandboxSettings::valid_folder(&f.path, &home, &support).is_some() {
             return Err(HearthError::invalid(format!("This folder can't be shared with the sandbox: {}", f.path)));
         }
     }
@@ -123,13 +149,13 @@ fn account(name: &str) -> HearthResult<String> {
     if !hearth_core::settings::Credential::valid_name(name) {
         return Err(HearthError::invalid("Invalid credential name."));
     }
-    Ok(format!("hearth.{name}"))
+    Ok(hearth_core::settings::Credential::account_for(name))
 }
 
 #[tauri::command]
 pub async fn credential_set(name: String, secret: String) -> HearthResult<()> {
     let acc = account(&name)?;
-    if secret.trim().is_empty() || secret.len() > 8192 {
+    if secret.trim().is_empty() || secret.trim().len() > 3500 {
         return Err(HearthError::invalid("Empty or too long secret."));
     }
     let ok = blocking(move || keychain::store(keychain::NONO_SERVICE, &acc, secret.trim(), None)).await?;
@@ -141,6 +167,9 @@ pub async fn credential_delete(name: String) -> HearthResult<()> {
     let acc = account(&name)?;
     blocking(move || {
         keychain::delete(keychain::NONO_SERVICE, &acc);
+        for old in hearth_core::settings::Credential::legacy_accounts(&name) {
+            keychain::delete(keychain::NONO_SERVICE, &old);
+        }
     })
     .await
 }
@@ -148,7 +177,11 @@ pub async fn credential_delete(name: String) -> HearthResult<()> {
 #[tauri::command]
 pub async fn credential_exists(name: String) -> HearthResult<bool> {
     let acc = account(&name)?;
-    blocking(move || keychain::exists(keychain::NONO_SERVICE, &acc)).await
+    blocking(move || {
+        keychain::migrate_credential(&name);
+        keychain::exists(keychain::NONO_SERVICE, &acc)
+    })
+    .await
 }
 
 #[cfg(test)]
