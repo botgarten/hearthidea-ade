@@ -173,6 +173,8 @@ impl AgentKind {
             (Self::Claude, Some(id)) => vec!["--resume".into(), id.into()],
             (Self::Codex, Some(id)) => vec!["resume".into(), id.into()],
             (Self::Opencode, Some(id)) => vec!["--session".into(), id.into()],
+            // Starts the session with this ID, or continues it when it already exists.
+            (Self::Copilot, Some(id)) => vec!["--session-id".into(), id.into()],
             // No rc files: shell configs are denied inside the sandbox anyway.
             (Self::Shell, _) => vec!["-f".into(), "-i".into()],
             _ => vec![],
@@ -303,5 +305,6 @@ mod tests {
         assert_eq!(AgentKind::Claude.resume_arguments(Some("abc")), vec!["--resume", "abc"]);
         assert_eq!(AgentKind::Shell.resume_arguments(None), vec!["-f", "-i"]);
         assert!(AgentKind::Gemini.resume_arguments(Some("x")).is_empty());
+        assert_eq!(AgentKind::Copilot.resume_arguments(Some("abc")), vec!["--session-id", "abc"]);
     }
 }

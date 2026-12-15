@@ -501,6 +501,11 @@ impl AgentHost {
                 if !r.can_resume() || !r.session_id.as_deref().map(valid_session_id).unwrap_or(true) {
                     r.session_id = None;
                 }
+                // Copilot reports no session ID, but `--session-id` lets us choose one: the same
+                // ID later continues exactly this window's conversation.
+                if r.kind == AgentKind::Copilot && r.session_id.is_none() {
+                    r.session_id = Some(uuid::Uuid::new_v4().to_string());
+                }
                 r.kind.arguments(r.session_id.as_deref(), &r.options)
             };
             (r.kind, r.directory.clone(), r.purpose, args, journal, dark, r.launch_count > 0)

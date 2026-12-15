@@ -1,5 +1,9 @@
 # HearthIDEA ADE – Änderungen
 
+## Unveröffentlicht
+
+- **Behoben – Copilot-Sitzung fortsetzen:** „Sitzung fortsetzen“ lud bei GitHub Copilot CLI einen leeren Chat. HearthIDEA vergibt jetzt beim ersten Start eine Session-ID (`--session-id`) und setzt damit genau die Unterhaltung dieses Fensters fort. Sitzungen, die vor diesem Update gestartet wurden, beginnen einmal neu.
+
 ## 2.8.0 · 2026-12-14
 
 - **Einstellungen teilen:** Im Einstellungsdialog gibt es „Exportieren…“ und „Importieren…“. Die Datei enthält erlaubte Domains, lokale Ports, die Ordner für alle Projekte sowie Darstellung und Editor. Zugangsdaten, projektspezifische Regeln und Sicherheitsschalter sind nie enthalten. Der Import ergänzt nur und zeigt jeden Eintrag vor dem Übernehmen.
