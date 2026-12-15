@@ -1,6 +1,6 @@
 # HearthIDEA ADE – Änderungen
 
-## Unveröffentlicht
+## 2.8.1 · 2026-12-15
 
 - **Behoben – Copilot-Sitzung fortsetzen:** „Sitzung fortsetzen“ lud bei GitHub Copilot CLI einen leeren Chat. HearthIDEA vergibt jetzt beim ersten Start eine Session-ID (`--session-id`) und setzt damit genau die Unterhaltung dieses Fensters fort. Sitzungen, die vor diesem Update gestartet wurden, beginnen einmal neu.
 
