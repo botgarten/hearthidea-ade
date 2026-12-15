@@ -107,6 +107,27 @@ pub fn arguments(kind: AgentKind, prompt: &str) -> Option<(Vec<String>, Option<S
             Some((a, None))
         }
         AgentKind::Gemini => Some((vec!["--prompt".into(), prompt.into()], None)),
+        // Archived so the one-shot run stays out of the session list; own server inside the sandbox.
+        AgentKind::Opencode => {
+            let mut a = s(&["run", "--archived", "--standalone"]);
+            a.push(prompt.into());
+            Some((a, None))
+        }
+        // Silent prompt mode prints only the answer; no tools, MCP servers or project instructions.
+        AgentKind::Copilot => {
+            let mut a = s(&[
+                "--silent",
+                "--no-ask-user",
+                "--no-custom-instructions",
+                "--disable-builtin-mcps",
+                "--no-auto-update",
+                "--no-color",
+                "--available-tools=",
+                "--prompt",
+            ]);
+            a.push(prompt.into());
+            Some((a, None))
+        }
         _ => None,
     }
 }
@@ -237,6 +258,20 @@ mod tests {
         assert_eq!(clean("Commit message:\n```\nFix bug\n```"), "Fix bug");
         assert_eq!(clean("\"Add x\""), "Add x");
         assert_eq!(clean("\x1b[1mAdd y\x1b[0m"), "Add y");
+    }
+
+    #[test]
+    fn copilot_runs_silent_and_without_tools() {
+        let (args, stdin) = arguments(AgentKind::Copilot, "diff").unwrap();
+        assert!(args.contains(&"--silent".to_string()) && args.contains(&"--available-tools=".to_string()));
+        assert_eq!(args.last().map(String::as_str), Some("diff"));
+        assert!(stdin.is_none());
+    }
+
+    #[test]
+    fn opencode_runs_archived() {
+        let (args, _) = arguments(AgentKind::Opencode, "diff").unwrap();
+        assert_eq!(args, vec!["run", "--archived", "--standalone", "diff"]);
     }
 
     #[test]

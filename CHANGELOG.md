@@ -1,5 +1,9 @@
 # HearthIDEA ADE – Änderungen
 
+## Unveröffentlicht
+
+- **Behoben – Commit-Nachricht mit Copilot und OpenCode:** „Generieren“ im Commit-Tab meldete bei GitHub Copilot CLI und OpenCode als Standard-Agent „Can't generate a commit message“. Beide schreiben die Nachricht jetzt wie Claude Code, Codex und Gemini in einem einmaligen Lauf ohne Werkzeuge; OpenCode legt dafür keine sichtbare Sitzung an.
+
 ## 2.8.1 · 2026-12-15
 
 - **Behoben – Copilot-Sitzung fortsetzen:** „Sitzung fortsetzen“ lud bei GitHub Copilot CLI einen leeren Chat. HearthIDEA vergibt jetzt beim ersten Start eine Session-ID (`--session-id`) und setzt damit genau die Unterhaltung dieses Fensters fort. Sitzungen, die vor diesem Update gestartet wurden, beginnen einmal neu.
