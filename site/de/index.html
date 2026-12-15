@@ -25,7 +25,7 @@
   <header class="top">
     <a class="mark" href="./" aria-label="HearthIDEA ADE – Startseite">
       <img src="../assets/hearth-icon.webp" alt="" width="38" height="38">
-      HearthIDEA ADE <span class="version">v2.5</span>
+      HearthIDEA ADE <span class="version">v2.8</span>
     </a>
     <nav aria-label="Abschnitte">
       <a href="#ide">IDE + Agents</a>
@@ -56,7 +56,7 @@
         <p class="alt-install">oder mit Homebrew: <code>brew install --cask botgarten/tap/hearthidea-ade</code></p>
 
         <ul class="facts" aria-label="Eckdaten">
-          <li>Version <b>2.5.0</b></li>
+          <li>Version <b>2.8.0</b></li>
           <li>macOS <b>14+</b></li>
           <li><b>Apple Silicon</b></li>
           <li>Lizenz <b>MIT</b></li>
@@ -81,7 +81,7 @@
           <h3>Die IDE, die du kennst</h3>
           <p>Neu gebaut auf Rust und Tauri, mit dem Look, den Tool-Fenstern und den Shortcuts von IntelliJ.</p>
           <ul>
-            <li><b>Editor</b><span>Vervollständigung per Sprachserver für Java, JS/TS, Go, Rust, YAML und Spring-Boot-Konfiguration</span></li>
+            <li><b>Editor</b><span>Vervollständigung per Sprachserver für Java, JS/TS, Go, Rust, YAML und Spring-Boot-Konfiguration; Markdown scrollt synchron mit der Vorschau</span></li>
             <li><b>Navigieren</b><span>Search Everywhere mit doppeltem <kbd>⇧</kbd>, Suche in Dateien, Verwendungen, Definitionen</span></li>
             <li><b>Git</b><span>Commit, Log, Branches, Stashes, PR/MR-Review für GitHub und GitLab, „Zu .gitignore hinzufügen“</span></li>
             <li><b>CI/CD</b><span>Pipelines als Graph: Retry, manuelle Jobs, Logs</span></li>
@@ -97,7 +97,7 @@
           <h3>Agents, die du schon bezahlst</h3>
           <p>Kein eigenes Modell: Hearth startet die CLIs, die du nutzt, mit deinen Logins, nebeneinander.</p>
           <ul>
-            <li><b>Agent-Chat</b><span>Ein Tab pro Sitzung (<kbd>⌘⇧C</kbd>) mit Status, Laufzeit und Sandbox-Badge</span></li>
+            <li><b>Agent-Chat</b><span>Ganz oben in der linken Leiste, bei Neuinstallationen geöffnet: ein Tab pro Sitzung (<kbd>⌘⇧C</kbd>) mit Status, Laufzeit und Sandbox-Badge</span></li>
             <li><b>Übersicht</b><span>Wer dich braucht, wer arbeitet – über alle Projekte; <kbd>⌃⇥</kbd> zum Wechseln</span></li>
             <li><b>Commit-Nachrichten</b><span>Vom Standard-Agent aus dem Diff erzeugt</span></li>
             <li><b>Agent hooks</b><span>Prompts oder Befehle in der Sandbox, wenn ein Agent speichert oder fertig ist</span></li>
@@ -164,6 +164,7 @@
           <li><b>Execute Maven Goal</b>Offline-Modus, Tests überspringen, Profile – die Schalter, die du jeden Tag brauchst.</li>
           <li><b>Gradle, npm, Go, Make</b>Werden ebenfalls erkannt; eigene Tasks stehen in <code>.hearth/tasks.json</code>.</li>
           <li><b>Builds in der Sandbox</b>Mit eigenem Cache, der trotzdem nutzt, was <code>~/.m2</code> schon geladen hat.</li>
+          <li><b>JDK pro Projekt</b>Unter Languages &amp; Frameworks wählen; es wird zu <code>JAVA_HOME</code> für jeden Maven- und Gradle-Build.</li>
         </ul>
       </div>
     </section>
@@ -194,7 +195,7 @@
           </ul>
         </div>
       </div>
-      <p class="side-note">API-Keys gehen als Platzhalter durch nono – der Agent sieht nie den echten Wert. Git-Hooks und die Hook-Dateien eines Agents sind schreibgeschützt, damit nichts, was er hinterlässt, später außerhalb der Sandbox läuft. Wie das funktioniert, steht in den <a href="https://github.com/botgarten/hearthidea-ade/wiki/Sicherheit">Sicherheitshinweisen</a>.</p>
+      <p class="side-note">API-Keys gehen als Platzhalter durch nono – der Agent sieht nie den echten Wert, auch bei Basic-Anmeldungen wie Confluence Cloud (E-Mail und API-Token). Git-Hooks und die Hook-Dateien eines Agents sind schreibgeschützt, damit nichts, was er hinterlässt, später außerhalb der Sandbox läuft. Wie das funktioniert, steht in den <a href="https://github.com/botgarten/hearthidea-ade/wiki/Sicherheit">Sicherheitshinweisen</a>.</p>
     </section>
 
     <section id="specs" aria-labelledby="specs-h">
@@ -282,7 +283,7 @@
     </section>
 
     <section id="status" aria-labelledby="status-h">
-      <h2 id="status-h">Ehrlicher Stand: <span class="lit">2.5.</span></h2>
+      <h2 id="status-h">Ehrlicher Stand: <span class="lit">2.8.</span></h2>
       <p class="section-lede">Was heute funktioniert, was als Nächstes kommt und was du brauchst.</p>
       <div class="status">
         <div class="works">
@@ -290,7 +291,7 @@
           <ul>
             <li>Agents im Agent-Chat, Übersicht und Switcher</li>
             <li>Sandbox für Agents, Builds und Git</li>
-            <li>Geführte Specs in sieben Schritten, vom Issue bis zum Commit</li>
+            <li>Geführte Specs in sieben Schritten, vom Issue bis zum Commit; Specs aus der Liste löschen</li>
             <li>Agent Hooks, kompatibel mit Kiro</li>
             <li>Spring-Fenster: Beans, Endpunkte, Health, Umgebung</li>
             <li>Java-Debugger mit Breakpoint-Verwaltung</li>
@@ -300,6 +301,7 @@
             <li>Git, Commit, PR/MR-Review, CI/CD-Graph</li>
             <li>Testpyramide, Ergebnisse und Coverage</li>
             <li>Plugin-Marketplace für Claude-Code-Plugins</li>
+            <li>Einstellungen exportieren und importieren, nie Zugangsdaten</li>
             <li>Themes: Islands Light/Dark, Storm, Solarized</li>
             <li>Deutsch und Englisch</li>
           </ul>
