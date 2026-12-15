@@ -1,6 +1,6 @@
 # HearthIDEA ADE – Änderungen
 
-## Unveröffentlicht
+## 2.8.2 · 2026-12-15
 
 - **Behoben – Commit-Nachricht mit Copilot und OpenCode:** „Generieren“ im Commit-Tab meldete bei GitHub Copilot CLI und OpenCode als Standard-Agent „Can't generate a commit message“. Beide schreiben die Nachricht jetzt wie Claude Code, Codex und Gemini in einem einmaligen Lauf ohne Werkzeuge; OpenCode legt dafür keine sichtbare Sitzung an.
 
