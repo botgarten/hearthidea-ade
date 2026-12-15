@@ -276,3 +276,73 @@
   layout();
   if (reduce) draw(0); else start();
 })();
+
+
+/* ---------- scroll effects: reveal, parallax, progress (off with prefers-reduced-motion) ---------- */
+(() => {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const root = document.documentElement;
+  root.classList.add("fx");
+  const $$ = (s, c = document) => [...c.querySelectorAll(s)];
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+  /* reveal on entry, staggered inside groups */
+  const groups = [
+    ["main section > h2, main section > .section-lede, main section > .subhead, .close .emblem, .close .install, .close .alt-install, .close .pitch-links", 0],
+    [".h-mark > *", 120], [".spread > *", 140], [".ring-side", 140], [".journey li", 90], [".hooks li", 90],
+    [".roster li", 80], [".status > div", 120], [".side-note", 0], [".shot:not(.spread .shot)", 0],
+  ];
+  const seen = new Set();
+  const io = new IntersectionObserver((es) => es.forEach((e) => {
+    if (!e.isIntersecting) return;
+    e.target.classList.add("in"); io.unobserve(e.target);
+  }), { threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
+  for (const [sel, step] of groups) {
+    $$(sel).forEach((el) => {
+      if (seen.has(el)) return; seen.add(el);
+      const i = [...el.parentElement.children].filter((c) => c.matches(sel)).indexOf(el);
+      el.classList.add("rv");
+      if (step) el.style.setProperty("--d", `${Math.min(i, 6) * step}ms`);
+      io.observe(el);
+    });
+  }
+
+  /* parallax: progress is -1 (entering below) … 0 (centred) … 1 (leaving above), measured on stable parents */
+  const prog = (el, vh) => { const r = el.getBoundingClientRect(); return clamp((vh / 2 - (r.top + r.height / 2)) / (vh / 2 + r.height / 2), -1, 1); };
+  const items = [];
+  $$(".spread").forEach((sp) => {
+    const img = sp.querySelector(".shot-frame img"), txt = sp.querySelector(".copytext, .points");
+    if (img) items.push({ el: img, ref: sp, fn: (p) => `0 ${(p * -4).toFixed(2)}%` });
+    if (txt) { txt.classList.add("par"); items.push({ el: txt, ref: sp, fn: (p) => `0 ${(p * 26).toFixed(1)}px` }); }
+  });
+  const shotApp = $$("main > section > .shot")[0];
+  if (shotApp) { const im = shotApp.querySelector("img"); if (im) items.push({ el: im, ref: shotApp, fn: (p) => `0 ${(p * -4).toFixed(2)}%` }); }
+  const emblem = document.querySelector(".close .emblem");
+  if (emblem) { emblem.classList.add("par"); items.push({ el: emblem, ref: emblem.closest(".close"), fn: (p) => `0 ${(p * 48).toFixed(1)}px` }); }
+  const orbit = document.querySelector(".hero .orbit"), pitch = document.querySelector(".hero .pitch");
+  const diamond = document.querySelector(".crossbar .diamond");
+  const journey = document.querySelector(".journey"), steps = $$(".journey li");
+  const heads = $$("main section > h2");
+  const bar = document.createElement("div"); bar.className = "scroll-progress"; bar.setAttribute("aria-hidden", "true"); document.body.prepend(bar);
+
+  let ticking = false;
+  function update() {
+    ticking = false;
+    const vh = innerHeight, y = scrollY, max = root.scrollHeight - vh;
+    bar.style.setProperty("--sp", max > 0 ? clamp(y / max, 0, 1).toFixed(4) : 0);
+    if (orbit && y < vh * 1.2) { orbit.style.translate = `0 ${(y * 0.1).toFixed(1)}px`; pitch.style.translate = `0 ${(y * -0.05).toFixed(1)}px`; pitch.style.opacity = clamp(1 - y / (vh * 0.9), 0.15, 1).toFixed(3); }
+    for (const it of items) it.el.style.translate = it.fn(prog(it.ref, vh));
+    if (diamond) { const p = prog(diamond.closest(".h-mark"), vh); diamond.style.rotate = `${(p * 60).toFixed(1)}deg`; diamond.style.translate = `0 ${(p * 18).toFixed(1)}px`; }
+    if (journey) {
+      const r = journey.getBoundingClientRect();
+      const p = clamp((vh * 0.72 - r.top) / Math.max(r.height, 1), 0, 1);
+      journey.style.setProperty("--p", p.toFixed(3));
+      steps.forEach((li, i) => li.classList.toggle("on", p > (i + 0.2) / steps.length));
+    }
+  }
+  const req = () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } };
+  addEventListener("scroll", req, { passive: true });
+  addEventListener("resize", req);
+  document.fonts?.ready.then(req);
+  update();
+})();

@@ -281,3 +281,19 @@ footer a { color: var(--text-2); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: .01ms !important; }
 }
+
+/* ---------- scroll effects (only with JS and without reduced motion: html.fx) ---------- */
+.scroll-progress { position: fixed; z-index: 50; inset: 0 0 auto 0; height: 3px; background: var(--core-grad); transform-origin: 0 50%; transform: scaleX(var(--sp, 0)); pointer-events: none; box-shadow: 0 0 14px rgba(255, 106, 61, .55); }
+.fx .rv { opacity: 0; transform: translateY(32px); transition: opacity .9s var(--ease) var(--d, 0s), transform 1s var(--ease) var(--d, 0s); }
+.fx .rv.shot { transform: translateY(48px) scale(.965); }
+.fx .rv.in { opacity: 1; transform: none; }
+.fx .par { will-change: translate; }
+.fx .shot-frame { transform-origin: 50% 40%; }
+.fx .shot-frame img { scale: 1.1; will-change: translate; }
+@media (min-width: 1081px) {
+  .fx .journey::after { content: ""; position: absolute; left: .6rem; top: .6rem; height: 6px; border-radius: 3px; transform: translateY(-50%);
+    width: calc((100% - .6rem) * var(--p, 0)); background: var(--core-grad); box-shadow: 0 0 16px rgba(255, 106, 61, .5); }
+}
+.fx .journey .node { transition: background .5s var(--ease), border-color .5s var(--ease), box-shadow .6s var(--ease), scale .5s var(--ease); }
+.fx .journey li.on .node { background: var(--violet); border-color: var(--pillar-hi); box-shadow: 0 0 0 5px rgba(154, 140, 255, .18), 0 0 18px rgba(154, 140, 255, .7); scale: 1.12; }
+.fx .journey li:last-child.on .node { background: var(--core-grad); box-shadow: 0 0 0 5px rgba(255, 106, 61, .2), 0 0 22px rgba(255, 106, 61, .8); }
