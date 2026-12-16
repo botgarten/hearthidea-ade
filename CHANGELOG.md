@@ -1,5 +1,11 @@
 # HearthIDEA ADE – Änderungen
 
+## Unveröffentlicht
+
+- **Architektur-Diagramme in neuem Look:** Mermaid-Flowcharts erscheinen im Architektur-Fenster als Architekturmodell. Elemente haben je nach Typ eigene Farben und Formen (Person, App, Service, Datenbank als Zylinder, Queue/Events, Fremdsystem). `subgraph`s werden zu farbigen Bereichen, Kanten laufen orthogonal mit Beschriftung. Den Typ erkennt HearthIDEA an einer Klasse (`:::database`), am Typwort in der zweiten Zeile (`"Orders<br/>service · Go"`), an der Form oder an Stichwörtern wie Kafka oder Postgres. Das Layout übernimmt ELK.
+- **Diagramme selbst anordnen:** Kästen und ganze Bereiche lassen sich verschieben. Bereiche wachsen mit, betroffene Kanten werden um andere Kästen herum neu gezogen, und die Anordnung bleibt gespeichert, solange sich nur Texte ändern. „Automatisch anordnen“ verwirft sie wieder. Ein Klick hebt ein Element mit seinen Nachbarn hervor, ein Doppelklick springt zur Definition im Markdown. In der Toolbar lassen sich Bereiche ausblenden und die Richtung wechseln, über die Legende Elementtypen.
+- **Mermaid im App-Design:** Sequenz- und andere Diagramme zeichnet weiterhin Mermaid, jetzt in den Farben des gewählten Themes. Ein Button schaltet auch Flowcharts auf einfaches Mermaid zurück.
+
 ## 2.9.2 · 2026-12-16
 
 - **Commit: mehrere Dateien auf einmal:** Im Commit-Fenster wählt <kbd>⌘</kbd>-Klick weitere Dateien aus, <kbd>⇧</kbd>-Klick einen Bereich, <kbd>⌘A</kbd> alle; die Leertaste nimmt die Auswahl in den Commit auf oder heraus. „Vormerken“, „Nicht mehr vormerken“ und „Zurücksetzen…“ im Kontextmenü gelten für alle ausgewählten Dateien.

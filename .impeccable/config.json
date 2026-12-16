@@ -29,6 +29,12 @@
         ],
         "createdAt": "2026-12-10T21:31:34.387Z",
         "reason": "Detector renders without site.css; .pillar and .ring-side have 1.6-2rem padding, verified in the browser at 1440 and 390px"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "inter variable",
+        "createdAt": "2026-12-16T19:18:27.652Z",
+        "reason": "DESIGN.md covers the website; the app UI's --font-ui token is Inter Variable (src/styles/tokens.css), already used by the previous Mermaid renderer"
       }
     ]
   }
