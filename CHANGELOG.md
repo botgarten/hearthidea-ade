@@ -1,6 +1,6 @@
 # HearthIDEA ADE – Änderungen
 
-## Unveröffentlicht
+## 2.9.2 · 2026-12-16
 
 - **Commit: mehrere Dateien auf einmal:** Im Commit-Fenster wählt <kbd>⌘</kbd>-Klick weitere Dateien aus, <kbd>⇧</kbd>-Klick einen Bereich, <kbd>⌘A</kbd> alle; die Leertaste nimmt die Auswahl in den Commit auf oder heraus. „Vormerken“, „Nicht mehr vormerken“ und „Zurücksetzen…“ im Kontextmenü gelten für alle ausgewählten Dateien.
 - **Commit: Vormerkung zurücknehmen:** Vorgemerkte Änderungen haben im Kontextmenü „Nicht mehr vormerken“. Eine neu vorgemerkte Datei wandert damit zurück zu den unversionierten Dateien; das klappt jetzt auch vor dem ersten Commit eines Repositorys.
