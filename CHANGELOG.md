@@ -1,6 +1,6 @@
 # HearthIDEA ADE – Änderungen
 
-## Unveröffentlicht
+## 2.9.0 · 2026-12-16
 
 - **Experimentell – natives Chatfenster für GitHub Copilot CLI:** Copilot-Sitzungen lassen sich statt im Terminal als Chat führen. Es gibt Modell-, Modus- und Effort-Auswahl, Slash-Befehle mit Vervollständigung, Diffs der Änderungen, einen Plan, Freigaben als Karten mit „Erlauben / Immer / Ablehnen“, Rückfragen als Formular und eine Anzeige des Kontextfensters. Die CLI läuft weiter in der nono-Sandbox (Agent Client Protocol, `copilot --acp`). Einschalten unter Einstellungen › Werkzeuge › Agenten › Experimentell oder im Startdialog („Ansicht: Chat“). Jede Sitzung wechselt per Toolbar-Button zwischen Chat und Terminal und setzt dabei dieselbe Unterhaltung fort.
 - **Experimentell – natives Chatfenster für Claude Code:** Claude-Code-Sitzungen lassen sich ebenfalls als Chat führen, mit Modell, Aufwand und Modus (Fragen, Änderungen annehmen, Plan, Auto), Freigaben als Karten („Erlauben“, „Alle Änderungen in dieser Sitzung erlauben“, „Ablehnen“), Rückfragen von Claude als Formular, Plan-Freigabe, Diffs und Kontextanzeige. Claude läuft dafür im Protokoll des Agent SDK (`claude -p --input-format stream-json …`) in der nono-Sandbox; HearthIDEA übersetzt es in dieselbe Chat-Ansicht. Die Sitzung bleibt eine normale Claude-Sitzung und lässt sich im Terminal fortsetzen. Einschalten unter Einstellungen › Werkzeuge › Agenten › Experimentell.
