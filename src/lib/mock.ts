@@ -16,7 +16,29 @@ const runs = [
   run("a2", "codex", "Codex", SHOP, EN ? "Fix flaky tests" : "Flaky Tests fixen", "needsInput", { detail: "Allow npm install?" }),
   run("a3", "claude", "Claude Code", "/Users/demo/landing", EN ? "New hero section" : "Hero-Section neu", "done"),
   run("a4", "gemini", "Gemini CLI", "/Users/demo/api-gateway", "Rate Limiting", "idle"),
+  run("a5", "copilot", "GitHub Copilot CLI", SHOP, EN ? "Voucher expiry check" : "Ablaufprüfung für Gutscheine", "needsInput", { detail: "Waiting for approval: mvn -q test", chat: true, chatCapable: true }),
 ];
+// Native Copilot chat (ACP) demo.
+const chatOptions = [
+  { id: "mode", name: "Mode", category: "mode", current: "agent", choices: [{ value: "agent", name: "Agent" }, { value: "plan", name: "Plan" }, { value: "autopilot", name: "Autopilot" }] },
+  { id: "model", name: "Model", category: "model", current: "claude-sonnet-5.5", choices: [{ value: "auto", name: "Auto" }, { value: "claude-sonnet-5.5", name: "Claude Sonnet 5.5", badge: "1x" }, { value: "claude-opus-5.5", name: "Claude Opus 5.5", badge: "15x" }, { value: "gpt-6.2-sol", name: "GPT-6.2 Sol", badge: "1x" }] },
+  { id: "reasoningEffort", name: "Reasoning Effort", current: "medium", choices: ["low", "medium", "high", "xhigh"].map((v) => ({ value: v, name: v })) },
+];
+const chatView = {
+  meta: { options: chatOptions, commands: [{ name: "compact", description: "Summarize conversation history to reduce context window usage." }, { name: "review", description: "Run code review agent to analyze changes", hint: "additional instructions" }, { name: "plan", description: "Create an implementation plan before coding", hint: "prompt" }, { name: "model", description: "Select the AI model for this session", hint: "model" }, { name: "usage", description: "Display session usage metrics and statistics" }],
+    agent: "Copilot 1.0.125", busy: true, connected: true, steering: true, needsLogin: false, usage: { used: 48_200, size: 200_000 } },
+  items: [
+    { type: "user", id: "i1", at: now - 120_000, steered: false, text: EN ? "Reject expired vouchers in the checkout and add a test." : "Lehne abgelaufene Gutscheine im Checkout ab und schreib einen Test dazu." },
+    { type: "plan", id: "i2", entries: [{ content: "Read CheckoutService and Voucher", status: "completed", priority: "high" }, { content: "Check expiry in VoucherService.redeem", status: "completed", priority: "high" }, { content: "Add VoucherServiceTest.expiredVoucher", status: "in_progress", priority: "medium" }, { content: "Run the tests", status: "pending", priority: "medium" }] },
+    { type: "tool", id: "i3", callId: "t1", title: "Read CheckoutService.java", kind: "read", status: "completed", locations: [SHOP + "/src/main/java/shop/CheckoutService.java"], output: "", diffs: [] },
+    { type: "agent", id: "i4", at: now - 90_000, text: EN ? "The voucher is applied in `CheckoutService.checkout` without looking at `validUntil`. I'll check it in `VoucherService.redeem`, so every caller gets the rule:" : "Der Gutschein wird in `CheckoutService.checkout` angewendet, ohne `validUntil` zu prüfen. Ich prüfe das in `VoucherService.redeem`, damit jeder Aufrufer die Regel bekommt:" },
+    { type: "tool", id: "i5", callId: "t2", title: "Edit VoucherService.java", kind: "edit", status: "completed", locations: [SHOP + "/src/main/java/shop/VoucherService.java"], output: "", diffs: [{ path: SHOP + "/src/main/java/shop/VoucherService.java",
+      oldText: "public Discount redeem(String code, Customer customer) {\n    Voucher v = vouchers.findByCode(code)\n        .orElseThrow(() -> new VoucherException(\"unknown\"));\n    return v.discount();\n}",
+      newText: "public Discount redeem(String code, Customer customer) {\n    Voucher v = vouchers.findByCode(code)\n        .orElseThrow(() -> new VoucherException(\"unknown\"));\n    if (v.validUntil().isBefore(clock.instant())) {\n        throw new VoucherException(\"expired\");\n    }\n    return v.discount();\n}" }] },
+    { type: "tool", id: "i6", callId: "t3", title: "mvn -q test -Dtest=VoucherServiceTest", kind: "execute", status: "pending", locations: [], output: "", diffs: [] },
+    { type: "permission", id: "i7", title: "mvn -q test -Dtest=VoucherServiceTest", callId: "t3", options: [{ optionId: "once", name: EN ? "Allow" : "Erlauben", kind: "allow_once" }, { optionId: "always", name: EN ? "Always allow mvn" : "mvn immer erlauben", kind: "allow_always" }, { optionId: "no", name: EN ? "Reject" : "Ablehnen", kind: "reject_once" }], choice: null },
+  ],
+};
 const task = (name: string, kind = "task", port?: number) => ({ id: `Maven::${name}`, tool: "Maven", project: "", title: name, kind, argv: ["mvn", name], script: null, port: port ?? null, healthPath: port ? "/actuator/health" : null, acceptsProfile: true, debuggable: name === "spring-boot:run" || name === "test" });
 const changes = [
   { path: "src/main/java/shop/CheckoutService.java", code: " M", added: 24, removed: 7, staged: false, unstaged: true, conflict: false, marker: "M" },
@@ -26,7 +48,7 @@ const changes = [
 const sandbox = { enabled: true, domains: ["registry.npmjs.org", "repo.maven.apache.org"], ports: [5432], folders: [{ path: "~/.m2", write: true }], projects: [], credentials: [{ name: "OPENAI_API_KEY", mode: "proxy", upstream: "https://api.openai.com", header: "Authorization", format: "Bearer {}", enabled: true }], agentKeychain: true, gitSSH: false };
 const agents = ["claude:Claude Code", "codex:Codex", "copilot:GitHub Copilot", "gemini:Gemini CLI", "opencode:OpenCode"].map((x, i) => {
   const [kind, displayName] = x.split(":");
-  return { kind, displayName, executable: kind, installHint: `npm i -g ${kind}`, loginHint: "", canLogin: true, statusSource: "", modelChoices: i === 0 ? ["opus", "sonnet", "haiku"] : [], effortChoices: i === 0 ? ["low", "medium", "high"] : [], installed: i !== 2, path: `/opt/homebrew/bin/${kind}` };
+  return { kind, displayName, executable: kind, installHint: `npm i -g ${kind}`, loginHint: "", canLogin: true, statusSource: "", modelChoices: i === 0 ? ["opus", "sonnet", "haiku"] : [], effortChoices: i === 0 ? ["low", "medium", "high"] : [], installed: kind !== "gemini", chat: kind === "copilot" || kind === "claude", path: `/opt/homebrew/bin/${kind}` };
 });
 
 
@@ -140,6 +162,16 @@ const handlers: Record<string, (a: any) => any> = {
   default_jdk: () => null,
   credential_exists: () => true,
   agents_list: () => runs,
+  agent_chat: () => chatView,
+  agent_chat_set_option: ({ option, value }) => { const o = chatOptions.find((x) => x.id === option); if (o) o.current = value; return chatView.meta; },
+  copilot_config_list: ({ scope }) => (scope === "user" ? { model: "claude-sonnet-5.5", memory: false, allowedUrls: ["github.com", "repo.maven.apache.org"], footer: { showQuota: false } } : {}),
+  copilot_config_help: () => [
+    { key: "model", description: "AI model to use for Copilot CLI.", values: ["claude-sonnet-5.5", "claude-opus-5.5", "gpt-6.2-sol"] },
+    { key: "memory", description: "whether to enable agentic memory (cross-session fact recall); defaults to `true`.", values: [] },
+    { key: "askUser", description: "Let the agent ask clarifying questions through the ask_user question form.", values: [] },
+    { key: "includeCoAuthoredBy", description: "whether to add a Co-authored-by trailer to git commits; defaults to `true`.", values: [] },
+    { key: "footer.showQuota", description: "Show account-wide Copilot plan usage in the footer.", values: [] },
+  ],
   agent_kinds: () => agents,
   agent_scrollback: () => b64([
     "\x1b[38;5;209m✻\x1b[0m \x1b[1mWelcome to Claude Code!\x1b[0m",

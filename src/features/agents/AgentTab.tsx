@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { api } from "../../lib/ipc";
-import { useStore } from "../../lib/store";
+import { set, useStore } from "../../lib/store";
 import { attempt, showToolWindow } from "../../lib/actions";
 import { Icon, IconButton, Empty, cx } from "../../ui";
 import { Xterm } from "./Xterm";
+import { ChatPanel } from "./ChatPanel";
 import { dotClass, statusLabel, turnTime } from "./status";
 import { t } from "../../lib/i18n";
 
@@ -27,6 +28,11 @@ export function AgentTab({ runId, active }: { runId: string; active: boolean }) 
           <Icon name={run.sandboxed ? "locked" : "warning"} size={14} />
           {run.sandboxed ? "Sandbox" : t("No sandbox")}
         </span>
+        {run.chatCapable && (
+          <IconButton icon={run.chat ? "terminal" : "agent-chat"} title={run.chat ? t("Show as Terminal") : t("Show as Chat (Experimental)")}
+            onClick={() => attempt(() => api.agentSetChatMode(run.id, !run.chat), t("Can't switch the view"))} />
+        )}
+        {run.kind === "copilot" && <IconButton icon="settings" title={t("GitHub Copilot CLI Settings…")} onClick={() => set({ settingsOpen: "copilot" })} />}
         <IconButton icon="timeline" title={t("Journal")} onClick={() => showToolWindow("journal")} />
         {run.isRunning ? (
           <IconButton icon="stop" tone="danger" title={t("Stop Session")} onClick={() => api.agentStop(run.id)} />
@@ -42,7 +48,7 @@ export function AgentTab({ runId, active }: { runId: string; active: boolean }) 
           <button className="link" onClick={() => attempt(() => api.agentResume(run.id))}>{t("Resume Session")}</button>
         </div>
       )}
-      <Xterm id={run.id} active={active} />
+      {run.chat ? <ChatPanel run={run} /> : <Xterm id={run.id} active={active} />}
     </div>
   );
 }

@@ -9,13 +9,14 @@ import { Button, Check, Dialog, Icon, IconButton, SearchField, Toggle, cx, agent
 import { useT } from "../../lib/i18n";
 import { PluginsPage } from "./PluginsPage";
 import { ImportExport } from "./ImportExport";
+import { CopilotPage } from "./CopilotPage";
 
 type Page =
   | "group:appearance" | "appearance" | "notifications" | "general" | "updates"
   | "keymap" | "plugins"
   | "group:editor" | "editor" | "font"
   | "group:languages" | "languageServers" | "jdk"
-  | "group:tools" | "terminal" | "agents" | "sandbox" | "credentials";
+  | "group:tools" | "terminal" | "agents" | "copilot" | "sandbox" | "credentials";
 
 interface PageDef { id: Page; label: string; icon?: IconName; children?: PageDef[]; keywords?: string[]; description?: string }
 
@@ -56,7 +57,10 @@ const TREE: PageDef[] = [
     description: "Agents, the nono sandbox they run in, credentials they may use and the terminal.",
     children: [
       { id: "terminal", label: "Terminal", keywords: ["shell", "cursor", "blink", "scrollback", "font", "host"] },
-      { id: "agents", label: "Agents", keywords: ["claude", "codex", "gemini", "default", "login", "journal"] },
+      {
+        id: "agents", label: "Agents", keywords: ["claude", "codex", "gemini", "default", "login", "journal", "experimental", "chat"],
+        children: [{ id: "copilot", label: "GitHub Copilot CLI", keywords: ["copilot", "github", "model", "effort", "permissions", "urls", "memory", "mcp", "skills", "chat", "acp", "experimental"] }],
+      },
       {
         id: "sandbox", label: "Sandbox", keywords: ["nono", "network", "domain", "port", "folder", "path", "file system", "git"],
         children: [{ id: "credentials", label: "Credentials", keywords: ["api key", "secret", "keychain", "proxy", "token", "env", "sandbox"] }],
@@ -89,7 +93,7 @@ function filterTree(ns: PageDef[], q: string, tr: (s: string) => string): PageDe
   });
 }
 
-function Section({ title, children, hint }: { title: string; hint?: string; children: React.ReactNode }) {
+export function Section({ title, children, hint }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
     <section className="set-section">
       <div className="set-sep"><span>{title}</span></div>
@@ -99,7 +103,7 @@ function Section({ title, children, hint }: { title: string; hint?: string; chil
   );
 }
 
-function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+export function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <div className="set-row">
       <div className="set-label">
@@ -112,7 +116,7 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
 }
 
 /** Editable list with an inline “add” field (Enter adds), per-row remove on hover. */
-function ListEditor<T>({ items, render, onAdd, onRemove, placeholder, validate, browse, empty }: {
+export function ListEditor<T>({ items, render, onAdd, onRemove, placeholder, validate, browse, empty }: {
   items: T[]; render: (x: T, i: number) => React.ReactNode; onAdd: (text: string) => void; onRemove: (i: number) => void;
   placeholder: string; validate?: (text: string) => string | null; browse?: () => Promise<string | null>; empty: string;
 }) {
@@ -379,6 +383,14 @@ function AgentsPage() {
       <Section title={t("Behaviour")}>
         <Row label={t("Journal")} hint={t("Agents record plan, decisions and questions (Journal tool window).")}>
           <Toggle on={prefs.journal} onChange={(v) => { setPrefs({ journal: v }); api.agentSetJournal(v).catch(() => {}); }} />
+        </Row>
+      </Section>
+      <Section title={t("Experimental")}>
+        <Row label={t("Native chat for GitHub Copilot CLI")} hint={t("New Copilot sessions open as a chat window with model, mode and approvals instead of a terminal. The CLI runs in the nono sandbox as before (Agent Client Protocol). Each session can switch between chat and terminal.")}>
+          <Toggle on={prefs.copilotChat} onChange={(v) => setPrefs({ copilotChat: v })} />
+        </Row>
+        <Row label={t("Native chat for Claude Code")} hint={t("New Claude Code sessions open as a chat window with model, effort, mode, approvals and questions. Claude runs in the nono sandbox as before and keeps its sessions, so you can switch to the terminal and back.")}>
+          <Toggle on={prefs.claudeChat} onChange={(v) => setPrefs({ claudeChat: v })} />
         </Row>
       </Section>
     </>
@@ -770,6 +782,7 @@ export function SettingsDialog({ initial }: { initial: string }) {
           {page === "jdk" && <JdkPage />}
           {page === "terminal" && <TerminalPage />}
           {page === "agents" && <AgentsPage />}
+          {page === "copilot" && <CopilotPage />}
           {page === "sandbox" && <SandboxPage />}
           {page === "credentials" && <CredentialsPage />}
         </div>

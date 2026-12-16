@@ -1,7 +1,9 @@
 use super::{HearthError, HearthResult, blocking, root};
 use crate::state::AppState;
 use base64::Engine;
-use hearth_agents::{Purpose, RunView, hooks};
+use hearth_agents::chat::ChatMeta;
+use hearth_agents::copilot_config::{self, Scope};
+use hearth_agents::{ChatView, Purpose, RunView, hooks};
 use hearth_sandbox::{AgentKind, LaunchOptions};
 use tauri::State;
 
@@ -23,11 +25,13 @@ pub async fn agent_start(
     options: Option<LaunchOptions>,
     resume_session: Option<String>,
     login: Option<bool>,
+    chat: Option<bool>,
 ) -> HearthResult<String> {
     let dir = root(&directory)?;
     let agents = state.agents.clone();
     let purpose = if login == Some(true) { Purpose::Login } else { Purpose::Session };
-    blocking(move || agents.start(kind, dir, purpose, options.unwrap_or_default(), resume_session)).await?
+    let chat = chat == Some(true);
+    blocking(move || agents.start(kind, dir, purpose, options.unwrap_or_default(), resume_session, chat)).await?
 }
 
 #[tauri::command]
@@ -77,6 +81,104 @@ pub fn agent_resize(state: State<'_, AppState>, id: String, cols: u16, rows: u16
 pub async fn agent_send_prompt(state: State<'_, AppState>, id: String, text: String) -> HearthResult<()> {
     let agents = state.agents.clone();
     blocking(move || agents.send_prompt(&id, &text)).await?
+}
+
+// ---------- Chat sessions (Agent Client Protocol, experimental) ----------
+
+#[tauri::command]
+pub fn agent_chat(state: State<'_, AppState>, id: String) -> HearthResult<ChatView> {
+    state
+        .agents
+        .chat(&id)
+        .ok_or_else(|| HearthError::not_found("Session not found"))
+}
+
+#[tauri::command]
+pub async fn agent_chat_send(state: State<'_, AppState>, id: String, text: String) -> HearthResult<()> {
+    let agents = state.agents.clone();
+    blocking(move || agents.chat_send(&id, &text)).await?
+}
+
+#[tauri::command]
+pub async fn agent_chat_cancel(state: State<'_, AppState>, id: String) -> HearthResult<()> {
+    let agents = state.agents.clone();
+    blocking(move || agents.chat_cancel(&id)).await?
+}
+
+#[tauri::command]
+pub async fn agent_chat_permission(
+    state: State<'_, AppState>,
+    id: String,
+    item: String,
+    option: Option<String>,
+) -> HearthResult<()> {
+    let agents = state.agents.clone();
+    blocking(move || agents.chat_permission(&id, &item, option)).await?
+}
+
+#[tauri::command]
+pub async fn agent_chat_answer(
+    state: State<'_, AppState>,
+    id: String,
+    item: String,
+    action: String,
+    content: Option<serde_json::Value>,
+) -> HearthResult<()> {
+    let agents = state.agents.clone();
+    blocking(move || agents.chat_answer(&id, &item, &action, content)).await?
+}
+
+#[tauri::command]
+pub async fn agent_chat_set_option(
+    state: State<'_, AppState>,
+    id: String,
+    option: String,
+    value: String,
+) -> HearthResult<ChatMeta> {
+    let agents = state.agents.clone();
+    blocking(move || agents.chat_set_option(&id, &option, &value)).await?
+}
+
+#[tauri::command]
+pub async fn agent_set_chat_mode(state: State<'_, AppState>, id: String, chat: bool) -> HearthResult<()> {
+    let agents = state.agents.clone();
+    blocking(move || agents.set_chat_mode(&id, chat)).await?
+}
+
+// ---------- GitHub Copilot CLI settings (`copilot config`, in the sandbox) ----------
+
+#[tauri::command]
+pub async fn copilot_config_list(directory: String, scope: Scope) -> HearthResult<serde_json::Value> {
+    let dir = root(&directory)?;
+    blocking(move || copilot_config::list(&dir, scope)).await?
+}
+
+#[tauri::command]
+pub async fn copilot_config_help(directory: String) -> HearthResult<Vec<copilot_config::SettingHelp>> {
+    let dir = root(&directory)?;
+    blocking(move || copilot_config::help(&dir)).await?
+}
+
+#[tauri::command]
+pub async fn copilot_config_set(
+    directory: String,
+    scope: Scope,
+    key: String,
+    value: String,
+) -> HearthResult<()> {
+    let dir = root(&directory)?;
+    blocking(move || copilot_config::set(&dir, scope, &key, &value)).await?
+}
+
+#[tauri::command]
+pub async fn copilot_config_remove(
+    directory: String,
+    scope: Scope,
+    key: String,
+    item: Option<String>,
+) -> HearthResult<()> {
+    let dir = root(&directory)?;
+    blocking(move || copilot_config::remove(&dir, scope, &key, item.as_deref())).await?
 }
 
 #[tauri::command]

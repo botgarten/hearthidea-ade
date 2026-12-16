@@ -72,6 +72,8 @@ export interface AgentInfo {
   statusSource: string;
   modelChoices: string[];
   effortChoices: string[];
+  /** Can run as a native chat (Agent Client Protocol) instead of in a terminal. */
+  chat: boolean;
   installed: boolean;
   path?: string | null;
 }
@@ -108,8 +110,44 @@ export interface RunView {
   error?: string | null;
   restartPending: boolean;
   sandboxed: boolean;
+  /** Shown as native chat instead of a terminal (experimental). */
+  chat?: boolean;
+  chatCapable?: boolean;
   [k: string]: unknown;
 }
+
+// ---------- Chat sessions (Agent Client Protocol, crates/hearth-agents/src/chat.rs) ----------
+
+export interface ChatDiff { path: string; oldText?: string | null; newText: string }
+export interface PlanEntry { content: string; status: string; priority: string }
+export interface PermissionOption { optionId: string; name: string; kind: "allow_once" | "allow_always" | "reject_once" | "reject_always" | string }
+export type ChatItem =
+  | { type: "user"; id: string; text: string; at: number; steered: boolean }
+  | { type: "agent"; id: string; text: string; at: number }
+  | { type: "thought"; id: string; text: string }
+  | { type: "tool"; id: string; callId: string; title: string; kind: string; status: string; locations: string[]; output: string; diffs: ChatDiff[] }
+  | { type: "plan"; id: string; entries: PlanEntry[] }
+  | { type: "permission"; id: string; title: string; callId?: string | null; options: PermissionOption[]; choice?: string | null }
+  | { type: "question"; id: string; message: string; schema: JsonSchema; answer?: string | null }
+  | { type: "notice"; id: string; level: "info" | "warning" | "error"; text: string };
+export interface JsonSchema { type?: string; title?: string; description?: string; properties?: Record<string, JsonSchema>; required?: string[]; enum?: string[]; oneOf?: { const: string; title?: string }[]; default?: unknown; [k: string]: unknown }
+export interface ConfigChoice { value: string; name: string; description?: string; badge?: string; group?: string }
+export interface ConfigOption { id: string; name: string; description?: string; category?: string; current: string; choices: ConfigChoice[]; legacy?: string }
+export interface ChatCommand { name: string; description: string; hint?: string }
+export interface ChatMeta {
+  options: ConfigOption[];
+  commands: ChatCommand[];
+  agent?: string | null;
+  busy: boolean;
+  connected: boolean;
+  steering: boolean;
+  needsLogin: boolean;
+  usage?: { used?: number; size?: number; [k: string]: unknown } | null;
+}
+export interface ChatView { items: ChatItem[]; meta: ChatMeta }
+
+export type CopilotScope = "user" | "repo" | "local";
+export interface CopilotSettingHelp { key: string; description: string; values: string[] }
 
 export type HostEvent =
   | { type: "runs"; runs: RunView[] }
@@ -118,7 +156,10 @@ export type HostEvent =
   | { type: "filesChanged"; id: string; directory: string }
   | { type: "journal"; id: string }
   | { type: "terminalExit"; id: string; code?: number | null }
-  | { type: "hookActivity"; activity: HookActivity[] };
+  | { type: "hookActivity"; activity: HookActivity[] }
+  | { type: "chatItem"; id: string; item: ChatItem }
+  | { type: "chatMeta"; id: string; meta: ChatMeta }
+  | { type: "chatReset"; id: string };
 
 export interface HookActivity {
   id: string;
@@ -655,8 +696,20 @@ export const api = {
 
   agents: () => call<RunView[]>("agents_list"),
   agentKinds: () => call<AgentInfo[]>("agent_kinds"),
-  agentStart: (kind: AgentKind, directory: string, options?: LaunchOptions, resumeSession?: string, login?: boolean) =>
-    call<string>("agent_start", { kind, directory, options, resumeSession, login }),
+  agentStart: (kind: AgentKind, directory: string, options?: LaunchOptions, resumeSession?: string, login?: boolean, chat?: boolean) =>
+    call<string>("agent_start", { kind, directory, options, resumeSession, login, chat }),
+  agentChat: (id: string) => call<ChatView>("agent_chat", { id }),
+  agentChatSend: (id: string, text: string) => call<void>("agent_chat_send", { id, text }),
+  agentChatCancel: (id: string) => call<void>("agent_chat_cancel", { id }),
+  agentChatPermission: (id: string, item: string, option: string | null) => call<void>("agent_chat_permission", { id, item, option }),
+  agentChatAnswer: (id: string, item: string, action: "accept" | "decline" | "cancel", content?: Record<string, unknown>) =>
+    call<void>("agent_chat_answer", { id, item, action, content }),
+  agentChatSetOption: (id: string, option: string, value: string) => call<ChatMeta>("agent_chat_set_option", { id, option, value }),
+  agentSetChatMode: (id: string, chat: boolean) => call<void>("agent_set_chat_mode", { id, chat }),
+  copilotConfigList: (directory: string, scope: CopilotScope) => call<Record<string, unknown>>("copilot_config_list", { directory, scope }),
+  copilotConfigHelp: (directory: string) => call<CopilotSettingHelp[]>("copilot_config_help", { directory }),
+  copilotConfigSet: (directory: string, scope: CopilotScope, key: string, value: string) => call<void>("copilot_config_set", { directory, scope, key, value }),
+  copilotConfigRemove: (directory: string, scope: CopilotScope, key: string, item?: string) => call<void>("copilot_config_remove", { directory, scope, key, item }),
   agentResume: (id: string) => call<void>("agent_resume", { id }),
   agentStop: (id: string) => call<void>("agent_stop", { id }),
   agentRemove: (id: string) => call<void>("agent_remove", { id }),

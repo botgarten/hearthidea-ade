@@ -4,6 +4,7 @@ import { isPermissionGranted, requestPermission, sendNotification } from "@tauri
 import { api, on, HearthError, type AgentKind, type BuildEvent, type HostEvent, type LaunchOptions, type RunView } from "./ipc";
 import { get, set, savedTabs, isShown, type Balloon, type EditorTab, type Layout, type Side, type ToolWindowId } from "./store";
 import { t } from "./i18n";
+import { chatEvent } from "../features/agents/chatStore";
 
 // ---------- Notifications ----------
 
@@ -243,13 +244,19 @@ export function refreshGit() {
 
 // ---------- Agents ----------
 
-export async function startAgent(kind: AgentKind, options?: LaunchOptions, directory?: string, resume?: string, login?: boolean) {
+/** Whether a new session of this agent starts as native chat (experimental, Copilot). */
+export function startsAsChat(kind: AgentKind) {
+  const prefs = get().prefs;
+  return (kind === "copilot" && prefs.copilotChat) || (kind === "claude" && prefs.claudeChat);
+}
+
+export async function startAgent(kind: AgentKind, options?: LaunchOptions, directory?: string, resume?: string, login?: boolean, chat = startsAsChat(kind)) {
   const dir = directory ?? get().project?.root;
   if (!dir) {
     notify("warning", t("Open a project first."));
     return;
   }
-  const id = await attempt(() => api.agentStart(kind, dir, options, resume, login), "Can't start the agent");
+  const id = await attempt(() => api.agentStart(kind, dir, options, resume, login, chat && !login), "Can't start the agent");
   if (!id) return;
   const runs = await api.agents();
   set({ runs });
@@ -363,6 +370,11 @@ export function initEvents() {
           exitSubs.forEach((f) => f(e.id, e.code));
           break;
         case "hookActivity":
+          break;
+        case "chatItem":
+        case "chatMeta":
+        case "chatReset":
+          chatEvent(e);
           break;
       }
     }),

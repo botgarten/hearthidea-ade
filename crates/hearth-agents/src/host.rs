@@ -2,7 +2,13 @@
 //! (inside nono); its output is scanned for OSC 7501 and the bell, its status comes from the
 //! agent's hooks (Claude Code), its notify command (Codex) or terminal heuristics (others).
 //! Agent hooks (Kiro format) fire when a turn ends.
+//!
+//! Chat sessions (experimental, GitHub Copilot CLI) run the agent as an Agent Client Protocol
+//! server instead: the same sandbox, but pipes instead of a PTY, and the UI draws the
+//! conversation natively from `chat::Chat`.
 
+use crate::acp;
+use crate::chat::{Chat, ChatItem, ChatMeta};
 use crate::hooks::{self, AgentHook, FileChange, HookAction, HookTrigger};
 use crate::journal::{Journal, JournalTree, LineReader};
 use crate::osc::OscScanner;
@@ -13,6 +19,7 @@ use hearth_sandbox::{AgentKind, AgentLaunchRequest, CommandRequest, LaunchOption
 use parking_lot::Mutex;
 use portable_pty::{CommandBuilder, MasterPty, PtySize, native_pty_system};
 use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -45,6 +52,23 @@ pub enum HostEvent {
     TerminalExit { id: String, code: Option<i32> },
     #[serde(rename_all = "camelCase")]
     HookActivity { activity: Vec<HookActivity> },
+    /// A chat item is new or changed (upsert by its id).
+    #[serde(rename_all = "camelCase")]
+    ChatItem { id: String, item: ChatItem },
+    /// A chat session's settings, commands or state changed.
+    #[serde(rename_all = "camelCase")]
+    ChatMeta { id: String, meta: ChatMeta },
+    /// A chat session's conversation was rebuilt (load, replay): fetch it again.
+    #[serde(rename_all = "camelCase")]
+    ChatReset { id: String },
+}
+
+/// A chat session's conversation and state, for the UI.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatView {
+    pub items: Vec<ChatItem>,
+    pub meta: ChatMeta,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -81,6 +105,10 @@ pub struct RunView {
     pub can_resume: bool,
     pub launch_count: u32,
     pub has_journal: bool,
+    /// Shown as native chat (ACP) instead of a terminal.
+    pub chat: bool,
+    /// The agent can run as a chat.
+    pub chat_capable: bool,
 }
 
 struct Pty {
@@ -124,6 +152,13 @@ struct Run {
     hook_turn: bool,
     hook_prompt_sent: bool,
     last_files_signal: u64,
+    chat_mode: bool,
+    chat: Chat,
+    conn: Option<Arc<acp::Connection>>,
+    /// Counts connections, so events of an ended one are ignored.
+    conn_gen: u64,
+    /// Prompts sent before the chat session was open.
+    chat_queue: Vec<String>,
 }
 
 impl Run {
@@ -164,6 +199,42 @@ impl Run {
             hook_turn: false,
             hook_prompt_sent: false,
             last_files_signal: 0,
+            chat_mode: false,
+            chat: Chat::default(),
+            conn: None,
+            conn_gen: 0,
+            chat_queue: vec![],
+        }
+    }
+
+    fn is_chat(&self) -> bool {
+        self.chat_mode && self.purpose == Purpose::Session && self.kind.supports_chat()
+    }
+
+    /// Ends the process, whichever way it runs.
+    fn kill(&mut self) {
+        if let Some(p) = self.pty.as_mut() {
+            let _ = p.killer.kill();
+        }
+        if let Some(c) = self.conn.as_ref() {
+            c.kill();
+        }
+    }
+
+    fn chat_path(&self) -> PathBuf {
+        self.run_dir().join("chat.json")
+    }
+
+    fn persist_chat(&self) {
+        if !self.chat_mode {
+            return;
+        }
+        let _ = std::fs::create_dir_all(self.run_dir());
+        if let Ok(d) = serde_json::to_vec(&self.chat) {
+            let tmp = self.chat_path().with_extension("json.tmp");
+            if std::fs::write(&tmp, d).is_ok() {
+                let _ = std::fs::rename(tmp, self.chat_path());
+            }
         }
     }
 
@@ -213,6 +284,8 @@ impl Run {
             can_resume: self.can_resume(),
             launch_count: self.launch_count,
             has_journal: !self.journal.is_empty(),
+            chat: self.is_chat(),
+            chat_capable: self.purpose == Purpose::Session && self.kind.supports_chat(),
         }
     }
 
@@ -256,6 +329,8 @@ struct Inner {
 pub struct AgentHost {
     inner: Arc<Mutex<Inner>>,
     sink: Arc<dyn EventSink>,
+    /// The host itself, for the threads a chat session starts.
+    me: Weak<AgentHost>,
 }
 
 fn b64(data: &[u8]) -> String {
@@ -277,7 +352,8 @@ pub fn restarts_now(status: AgentStatus) -> bool {
 
 impl AgentHost {
     pub fn new(sink: Arc<dyn EventSink>) -> Arc<Self> {
-        let host = Arc::new(AgentHost {
+        let host = Arc::new_cyclic(|me| AgentHost {
+            me: me.clone(),
             inner: Arc::new(Mutex::new(Inner {
                 runs: vec![],
                 terminals: HashMap::new(),
@@ -361,8 +437,10 @@ impl AgentHost {
         purpose: Purpose,
         options: LaunchOptions,
         resume_session: Option<String>,
+        chat: bool,
     ) -> HearthResult<String> {
         let mut run = Run::new(kind, directory, purpose, options);
+        run.chat_mode = chat && kind.supports_chat() && purpose == Purpose::Session;
         if let Some(sid) = resume_session.filter(|s| valid_session_id(s)) {
             run.session_id = Some(sid);
         }
@@ -386,18 +464,14 @@ impl AgentHost {
     pub fn stop(&self, id: &str) {
         let mut inner = self.inner.lock();
         if let Some(r) = inner.runs.iter_mut().find(|r| r.id == id) {
-            if let Some(p) = r.pty.as_mut() {
-                let _ = p.killer.kill();
-            }
+            r.kill();
         }
     }
 
     pub fn stop_all(&self) {
         let mut inner = self.inner.lock();
         for r in inner.runs.iter_mut() {
-            if let Some(p) = r.pty.as_mut() {
-                let _ = p.killer.kill();
-            }
+            r.kill();
         }
         for t in inner.terminals.values_mut() {
             if let Some(p) = t.pty.as_mut() {
@@ -477,9 +551,7 @@ impl AgentHost {
         if let Some(r) = inner.runs.iter_mut().find(|r| r.id == id) {
             r.restart_pending = false;
             r.restart_after_exit = true;
-            if let Some(p) = r.pty.as_mut() {
-                let _ = p.killer.kill();
-            }
+            r.kill();
         }
     }
 
@@ -497,6 +569,24 @@ impl AgentHost {
             r.exit_code = None;
             let args = if r.purpose == Purpose::Login {
                 r.kind.login_arguments().unwrap_or_default()
+            } else if r.is_chat() {
+                if !r.session_id.as_deref().map(valid_session_id).unwrap_or(true) {
+                    r.session_id = None;
+                }
+                let mut a = r.kind.chat_arguments();
+                // Copilot opens the conversation over the protocol (session/load); Claude takes
+                // it on the command line: continue it, or start one with an ID we choose.
+                if r.kind == AgentKind::Claude {
+                    if r.can_resume() {
+                        a.extend(r.kind.resume_arguments(r.session_id.as_deref()));
+                    } else {
+                        let sid = uuid::Uuid::new_v4().to_string();
+                        a.extend(["--session-id".to_string(), sid.clone()]);
+                        r.session_id = Some(sid);
+                    }
+                    a.extend(r.kind.option_arguments(&r.options));
+                }
+                a
             } else {
                 if !r.can_resume() || !r.session_id.as_deref().map(valid_session_id).unwrap_or(true) {
                     r.session_id = None;
@@ -538,6 +628,17 @@ impl AgentHost {
                 return;
             }
         };
+        if self
+            .inner
+            .lock()
+            .runs
+            .iter()
+            .find(|r| r.id == id)
+            .is_some_and(Run::is_chat)
+        {
+            self.launch_chat(id, launch, restarted);
+            return;
+        }
         let events = paths::run_dir(id).join("events.jsonl");
         let spawned = spawn_pty(&launch.executable, &launch.arguments, &launch.environment, &launch.directory);
         let mut inner = self.inner.lock();
@@ -639,6 +740,12 @@ impl AgentHost {
             let Some(r) = inner.runs.iter_mut().find(|r| r.id == id) else { return };
             r.is_running = false;
             r.pty = None;
+            r.conn = None;
+            r.chat.meta.busy = false;
+            r.chat.meta.connected = false;
+            r.chat.cancel_open();
+            r.chat_queue.clear();
+            r.persist_chat();
             r.progress = None;
             r.restart_pending = false;
             r.exit_code = code;
@@ -715,7 +822,18 @@ impl AgentHost {
     }
 
     /// Types a prompt into the agent's terminal and submits it (bracketed paste, then Enter).
+    /// A chat session gets it as a chat message.
     pub fn send_prompt(&self, id: &str, text: &str) -> HearthResult<()> {
+        if self
+            .inner
+            .lock()
+            .runs
+            .iter()
+            .find(|r| r.id == id)
+            .is_some_and(Run::is_chat)
+        {
+            return self.chat_send(id, text);
+        }
         let line = hooks::one_line(text);
         {
             let mut inner = self.inner.lock();
@@ -873,7 +991,9 @@ impl AgentHost {
             for l in &lines {
                 changed |= r.journal.apply(l);
             }
-            (r.event_reader.poll(&dir.join("events.jsonl")), changed)
+            let events = r.event_reader.poll(&dir.join("events.jsonl"));
+            // A chat's status comes from its protocol; Claude's hooks would report it twice.
+            (if r.is_chat() { vec![] } else { events }, changed)
         };
         if journal_changed {
             self.sink.emit(HostEvent::Journal { id: id.into() });
@@ -1251,6 +1371,19 @@ impl AgentHost {
             r.created = from_ref_date(rec.created);
             r.updated = from_ref_date(rec.updated);
             r.clock = TurnClock::new(r.updated);
+            r.chat_mode = rec.chat && r.kind.supports_chat();
+            if r.chat_mode {
+                if let Some(c) = std::fs::read(r.chat_path())
+                    .ok()
+                    .and_then(|d| serde_json::from_slice::<Chat>(&d).ok())
+                {
+                    r.chat = c;
+                    r.chat.meta = ChatMeta {
+                        options: r.chat.meta.options.clone(),
+                        ..Default::default()
+                    };
+                }
+            }
             let dir = r.run_dir();
             for l in r.journal_reader.poll(&hearth_sandbox::journal_support::path(&dir)) {
                 r.journal.apply(&l);
@@ -1273,6 +1406,7 @@ impl AgentHost {
                     title: r.title.clone(),
                     session_id: r.session_id.clone(),
                     options: (!r.options.is_none()).then(|| r.options.clone()),
+                    chat: r.chat_mode,
                     created: to_ref_date(r.created),
                     updated: to_ref_date(r.updated),
                 })
@@ -1285,6 +1419,743 @@ impl AgentHost {
                 let _ = std::fs::rename(tmp, Self::store_path());
             }
         }
+    }
+}
+
+// MARK: Chat sessions (Agent Client Protocol)
+
+const CHAT_OPEN_TIMEOUT: Duration = Duration::from_secs(180);
+const CHAT_CALL_TIMEOUT: Duration = Duration::from_secs(30);
+
+impl AgentHost {
+    fn emit_item(&self, id: &str, item: ChatItem) {
+        self.sink.emit(HostEvent::ChatItem { id: id.into(), item });
+    }
+
+    fn emit_meta(&self, id: &str, meta: ChatMeta) {
+        self.sink.emit(HostEvent::ChatMeta { id: id.into(), meta });
+    }
+
+    /// Runs `f` on the session, if it exists and (with `generation`) still has that connection.
+    fn with_run<T>(&self, id: &str, generation: Option<u64>, f: impl FnOnce(&mut Run) -> T) -> Option<T> {
+        let mut inner = self.inner.lock();
+        let r = inner.runs.iter_mut().find(|r| r.id == id)?;
+        if generation.is_some_and(|g| g != r.conn_gen) {
+            return None;
+        }
+        Some(f(r))
+    }
+
+    pub fn chat(&self, id: &str) -> Option<ChatView> {
+        self.with_run(id, None, |r| ChatView {
+            items: r.chat.items.clone(),
+            meta: r.chat.meta.clone(),
+        })
+    }
+
+    /// Switches a session between native chat and terminal. A running session restarts in
+    /// the other mode and continues the same conversation.
+    pub fn set_chat_mode(&self, id: &str, on: bool) -> HearthResult<()> {
+        let running = self
+            .with_run(id, None, |r| {
+                if r.purpose != Purpose::Session || !r.kind.supports_chat() {
+                    return Err(HearthError::invalid("This agent has no chat view."));
+                }
+                if r.chat_mode == on {
+                    return Ok(None);
+                }
+                r.chat_mode = on;
+                Ok(Some(r.is_running))
+            })
+            .ok_or_else(|| HearthError::not_found("Session not found"))??;
+        let Some(running) = running else { return Ok(()) };
+        self.save();
+        if running {
+            self.restart_now(id);
+        }
+        self.emit_runs();
+        Ok(())
+    }
+
+    fn launch_chat(&self, id: &str, launch: hearth_sandbox::Launch, restarted: bool) {
+        let Some(generation) = self.with_run(id, None, |r| {
+            r.conn_gen += 1;
+            r.conn_gen
+        }) else {
+            return;
+        };
+        let (w1, w2) = (self.me.clone(), self.me.clone());
+        let (i1, i2) = (id.to_string(), id.to_string());
+        let claude = self.with_run(id, None, |r| r.kind == AgentKind::Claude).unwrap_or(false);
+        let spawned = acp::Connection::spawn(
+            &launch,
+            paths::run_dir(id).join("agent.log"),
+            claude,
+            move |m| {
+                if let Some(h) = w1.upgrade() {
+                    h.chat_incoming(&i1, generation, m);
+                }
+            },
+            move |code| {
+                if let Some(h) = w2.upgrade() {
+                    h.chat_exited(&i2, generation, code);
+                }
+            },
+        );
+        let started = self.with_run(id, None, |r| {
+            r.sandboxed = launch.sandboxed;
+            match spawned {
+                Err(e) => {
+                    r.error = Some(e.to_string());
+                    r.clock.transition(r.status, AgentStatus::Blocked, now_ms());
+                    r.status = AgentStatus::Blocked;
+                    None
+                }
+                Ok(conn) => {
+                    let notice = restarted.then(|| r.chat.notice("info", "Session resumed."));
+                    r.conn = Some(conn.clone());
+                    r.is_running = true;
+                    r.launch_count += 1;
+                    r.progress = None;
+                    r.chat.meta.busy = false;
+                    r.chat.meta.connected = false;
+                    r.chat.meta.needs_login = false;
+                    // Read hook events from now on only (chats ignore them, see poll_run).
+                    r.event_reader = LineReader::at_end(&paths::run_dir(&r.id).join("events.jsonl"));
+                    r.clock.transition(r.status, AgentStatus::Idle, now_ms());
+                    r.status = AgentStatus::Idle;
+                    r.updated = now_ms();
+                    Some((
+                        conn,
+                        r.session_id.clone(),
+                        notice.map(|i| r.chat.items[i].clone()),
+                    ))
+                }
+            }
+        });
+        let Some(Some((conn, sid, notice))) = started else {
+            return;
+        };
+        if let Some(item) = notice {
+            self.emit_item(id, item);
+        }
+        let me = self.me.clone();
+        let id2 = id.to_string();
+        let cwd = launch.directory.clone();
+        std::thread::Builder::new()
+            .name(format!("acp-{id}"))
+            .spawn(move || {
+                if let Some(h) = me.upgrade() {
+                    h.chat_open(&id2, generation, conn, sid, cwd);
+                }
+            })
+            .ok();
+        self.reconcile_watchers();
+    }
+
+    /// Handshake: `initialize`, then continue the session (`session/load`) or start one.
+    fn chat_open(
+        &self,
+        id: &str,
+        generation: u64,
+        conn: Arc<acp::Connection>,
+        sid: Option<String>,
+        cwd: String,
+    ) {
+        let init = conn.request(
+            "initialize",
+            json!({
+                "protocolVersion": 1,
+                "clientInfo": {"name": "hearthidea", "title": "HearthIDEA ADE", "version": env!("CARGO_PKG_VERSION")},
+                "clientCapabilities": {
+                    // The agent reads, writes and runs commands itself, inside the sandbox.
+                    "fs": {"readTextFile": false, "writeTextFile": false},
+                    "terminal": false,
+                    "elicitation": {"form": {}},
+                    // A person drives this session (Copilot treats other clients as automation).
+                    "_meta": {"github.com/copilot": {"interactive": true}}
+                }
+            }),
+            Some(Duration::from_secs(60)),
+        );
+        let init = match init {
+            Ok(v) => v,
+            Err(e) => return self.chat_failed(id, generation, &e),
+        };
+        let steering = init
+            .pointer("/_meta/steering/supported")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let can_load = init
+            .pointer("/agentCapabilities/loadSession")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let agent = init.get("agentInfo").map(|a| {
+            let name = a
+                .get("title")
+                .or_else(|| a.get("name"))
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            let version = a.get("version").and_then(Value::as_str).unwrap_or("");
+            format!("{name} {version}").trim().to_string()
+        });
+        let params = |sid: Option<&str>| {
+            let mut p = json!({"cwd": cwd, "mcpServers": []});
+            if let Some(s) = sid {
+                p["sessionId"] = s.into();
+            }
+            p
+        };
+        let mut opened = None;
+        if let Some(sid) = sid.filter(|_| can_load) {
+            self.with_run(id, Some(generation), |r| r.chat.begin_replay());
+            let res = conn.request("session/load", params(Some(&sid)), Some(CHAT_OPEN_TIMEOUT));
+            let failed = res.as_ref().err().map(|e| e.message.clone());
+            self.with_run(id, Some(generation), |r| {
+                r.chat.end_replay(failed.is_none());
+                if let Some(e) = &failed {
+                    r.chat.notice(
+                        "warning",
+                        format!("The earlier conversation could not be continued ({e}). A new one starts."),
+                    );
+                }
+            });
+            match res {
+                Ok(v) => opened = Some((sid, v)),
+                Err(e) if e.is_auth_required() => return self.chat_failed(id, generation, &e),
+                Err(_) => {}
+            }
+        }
+        if opened.is_none() {
+            match conn.request("session/new", params(None), Some(CHAT_OPEN_TIMEOUT)) {
+                Ok(v) => match v
+                    .get("sessionId")
+                    .and_then(Value::as_str)
+                    .filter(|s| valid_session_id(s))
+                {
+                    Some(s) => opened = Some((s.to_string(), v.clone())),
+                    None => {
+                        return self.chat_failed(
+                            id,
+                            generation,
+                            &acp::RpcError {
+                                code: -32603,
+                                message: "The agent returned no session.".into(),
+                            },
+                        );
+                    }
+                },
+                Err(e) => return self.chat_failed(id, generation, &e),
+            }
+        }
+        let Some((sid, result)) = opened else { return };
+        let queued = self.with_run(id, Some(generation), |r| {
+            r.session_id = Some(sid);
+            r.chat.meta.set_session(&result);
+            r.chat.meta.connected = true;
+            r.chat.meta.steering = steering;
+            r.chat.meta.agent = agent;
+            r.persist_chat();
+            std::mem::take(&mut r.chat_queue)
+        });
+        let Some(queued) = queued else { return };
+        self.save();
+        self.sink.emit(HostEvent::ChatReset { id: id.into() });
+        self.emit_runs();
+        if !queued.is_empty() {
+            self.chat_prompt(id, generation, queued.join("\n\n"));
+        }
+    }
+
+    fn chat_failed(&self, id: &str, generation: u64, e: &acp::RpcError) {
+        let auth = e.is_auth_required();
+        let out = self.with_run(id, Some(generation), |r| {
+            let text = if auth {
+                format!(
+                    "{} is not signed in. Log in, then resume the session.",
+                    r.kind.display_name()
+                )
+            } else {
+                format!("The chat session could not be opened: {e}")
+            };
+            r.chat.meta.needs_login = auth;
+            let i = r.chat.notice("error", text.clone());
+            r.error = Some(text.clone());
+            r.persist_chat();
+            if let Some(c) = &r.conn {
+                c.kill();
+            }
+            (
+                r.chat.items[i].clone(),
+                r.chat.meta.clone(),
+                r.title.clone(),
+                text,
+            )
+        });
+        let Some((item, meta, title, text)) = out else {
+            return;
+        };
+        self.emit_item(id, item);
+        self.emit_meta(id, meta);
+        self.sink.emit(HostEvent::Attention {
+            id: id.into(),
+            title,
+            status: AgentStatus::Blocked,
+            detail: Some(text),
+        });
+    }
+
+    fn chat_exited(self: &Arc<Self>, id: &str, generation: u64, code: Option<i32>) {
+        if self.with_run(id, Some(generation), |_| ()).is_some() {
+            self.process_exited(id, code);
+            if let Some(meta) = self.with_run(id, None, |r| r.chat.meta.clone()) {
+                self.emit_meta(id, meta);
+            }
+        }
+    }
+
+    fn chat_incoming(&self, id: &str, generation: u64, msg: acp::Incoming) {
+        match msg {
+            acp::Incoming::Notification { method, params } if method == "session/update" => {
+                let update = params.get("update").cloned().unwrap_or(Value::Null);
+                let out = self.with_run(id, Some(generation), |r| {
+                    let a = r.chat.apply(&update);
+                    // A replay is sent as a whole when the load finishes.
+                    let items: Vec<ChatItem> = if r.chat.replaying() {
+                        vec![]
+                    } else {
+                        a.items.iter().map(|i| r.chat.items[*i].clone()).collect()
+                    };
+                    let titled = match a
+                        .title
+                        .and_then(|t| hearth_core::text::clean_spaced(Some(&t), 120))
+                    {
+                        Some(t) if !r.has_custom_title() => {
+                            r.title = t;
+                            true
+                        }
+                        _ => false,
+                    };
+                    (items, a.meta.then(|| r.chat.meta.clone()), a.files, titled)
+                });
+                let Some((items, meta, files, titled)) = out else {
+                    return;
+                };
+                for item in items {
+                    self.emit_item(id, item);
+                }
+                if let Some(m) = meta {
+                    self.emit_meta(id, m);
+                }
+                if files {
+                    self.files_changed(id);
+                }
+                if titled {
+                    self.save();
+                    self.emit_runs();
+                }
+            }
+            acp::Incoming::Notification { .. } => {}
+            acp::Incoming::Request {
+                id: rid,
+                method,
+                params,
+            } => {
+                let out = self.with_run(id, Some(generation), |r| {
+                    let added = match method.as_str() {
+                        "session/request_permission" => {
+                            let (i, title) = r.chat.add_permission(rid.clone(), &params);
+                            Some((i, format!("Waiting for approval: {title}")))
+                        }
+                        "elicitation/create" => {
+                            let (i, message) = r.chat.add_question(rid.clone(), &params);
+                            Some((i, message))
+                        }
+                        _ => None,
+                    };
+                    (added.map(|(i, d)| (r.chat.items[i].clone(), d)), r.conn.clone())
+                });
+                match out {
+                    Some((Some((item, detail)), _)) => {
+                        self.emit_item(id, item);
+                        self.set(
+                            id,
+                            AgentStatus::NeedsInput,
+                            hearth_core::text::clean_spaced(Some(&detail), 200),
+                        );
+                    }
+                    // fs/* and terminal/* are not offered: the agent works on its own.
+                    Some((None, Some(conn))) => {
+                        conn.respond_error(&rid, -32601, "Not supported by HearthIDEA.")
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    /// Sends a chat message: a new turn, an addition to the running one (steering), or
+    /// queued until the session is open.
+    pub fn chat_send(&self, id: &str, text: &str) -> HearthResult<()> {
+        let text = text.trim().to_string();
+        if text.is_empty() {
+            return Err(HearthError::invalid("The message is empty."));
+        }
+        enum Next {
+            Done,
+            Prompt(u64),
+            Steer(u64, Arc<acp::Connection>, String),
+        }
+        let (next, item, titled) = self
+            .with_run(id, None, |r| {
+                if !r.is_chat() {
+                    return Err(HearthError::invalid("This session runs in a terminal."));
+                }
+                if !r.is_running {
+                    return Err(HearthError::invalid("The session is not running."));
+                }
+                let titled = !r.has_custom_title() && !text.starts_with("[Hook ") && !text.starts_with('/');
+                if titled {
+                    let line = text.lines().next().unwrap_or(&text);
+                    r.title = line.chars().take(60).collect();
+                }
+                let next = if !r.chat.meta.connected {
+                    r.chat_queue.push(text.clone());
+                    Next::Done
+                } else if r.chat.meta.busy {
+                    if !r.chat.meta.steering {
+                        return Err(HearthError::invalid(
+                            "The agent is still working. Wait for the turn to end or stop it.",
+                        ));
+                    }
+                    let (Some(conn), Some(sid)) = (r.conn.clone(), r.session_id.clone()) else {
+                        return Err(HearthError::invalid("The session is not running."));
+                    };
+                    Next::Steer(r.conn_gen, conn, sid)
+                } else {
+                    Next::Prompt(r.conn_gen)
+                };
+                let i = r.chat.user(&text, matches!(next, Next::Steer(..)));
+                Ok((next, r.chat.items[i].clone(), titled))
+            })
+            .ok_or_else(|| HearthError::not_found("Session not found"))??;
+        self.emit_item(id, item);
+        if titled {
+            self.save();
+            self.emit_runs();
+        }
+        match next {
+            Next::Done => {}
+            Next::Prompt(generation) => self.chat_prompt(id, generation, text),
+            Next::Steer(generation, conn, sid) => {
+                let me = self.me.clone();
+                let id = id.to_string();
+                std::thread::spawn(move || {
+                    let res = conn.request(
+                        "_session/steering",
+                        json!({"sessionId": sid, "prompt": [{"type": "text", "text": text}]}),
+                        Some(CHAT_CALL_TIMEOUT),
+                    );
+                    let Some(h) = me.upgrade() else { return };
+                    match res {
+                        // The turn ended in the meantime: the message starts the next one.
+                        Ok(v) if v.get("outcome").and_then(Value::as_str) == Some("promptRequired") => {
+                            h.chat_prompt(&id, generation, text)
+                        }
+                        Ok(_) => {}
+                        Err(e) => {
+                            if let Some(item) = h.with_run(&id, Some(generation), |r| {
+                                let i = r
+                                    .chat
+                                    .notice("error", format!("The message could not be added: {e}"));
+                                r.chat.items[i].clone()
+                            }) {
+                                h.emit_item(&id, item);
+                            }
+                        }
+                    }
+                });
+            }
+        }
+        Ok(())
+    }
+
+    /// Starts a prompt turn; the user's message is already in the conversation.
+    fn chat_prompt(&self, id: &str, generation: u64, text: String) {
+        let out = self.with_run(id, Some(generation), |r| {
+            r.chat.meta.busy = true;
+            (r.conn.clone(), r.session_id.clone(), r.chat.meta.clone())
+        });
+        let Some((Some(conn), Some(sid), meta)) = out else {
+            return;
+        };
+        self.emit_meta(id, meta);
+        self.set(id, AgentStatus::Running, None);
+        let me = self.me.clone();
+        let id = id.to_string();
+        std::thread::Builder::new()
+            .name(format!("acp-turn-{id}"))
+            .spawn(move || {
+                let res = conn.request(
+                    "session/prompt",
+                    json!({"sessionId": sid, "prompt": [{"type": "text", "text": text}]}),
+                    None,
+                );
+                if let Some(h) = me.upgrade() {
+                    h.chat_turn_ended(&id, generation, res);
+                }
+            })
+            .ok();
+    }
+
+    fn chat_turn_ended(&self, id: &str, generation: u64, res: Result<Value, acp::RpcError>) {
+        let out = self.with_run(id, Some(generation), |r| {
+            r.chat.meta.busy = false;
+            let mut changed: Vec<usize> = r.chat.cancel_open().into_iter().map(|(i, ..)| i).collect();
+            let mut note = |r: &mut Run, level: &str, text: &str| changed.push(r.chat.notice(level, text));
+            let status = match &res {
+                Ok(v) => match v.get("stopReason").and_then(Value::as_str).unwrap_or("end_turn") {
+                    "cancelled" => {
+                        note(r, "info", "Stopped.");
+                        Some((AgentStatus::Idle, None))
+                    }
+                    reason => {
+                        match reason {
+                            "max_tokens" => note(r, "warning", "The reply reached the token limit."),
+                            "max_turn_requests" => note(r, "warning", "The turn reached its request limit."),
+                            "refusal" => note(r, "warning", "The agent declined to continue."),
+                            _ => {}
+                        }
+                        Some((AgentStatus::Done, r.chat.last_reply()))
+                    }
+                },
+                // The process ended (stopped or crashed): process_exited takes over.
+                Err(_) if r.conn.is_none() => None,
+                Err(e) if e.is_auth_required() => {
+                    r.chat.meta.needs_login = true;
+                    let text = format!("{} is not signed in. Log in, then send the message again.", r.kind.display_name());
+                    note(r, "error", &text);
+                    Some((AgentStatus::Blocked, Some(text)))
+                }
+                Err(e) => {
+                    note(r, "error", &e.message);
+                    Some((
+                        AgentStatus::Blocked,
+                        hearth_core::text::clean_spaced(Some(&e.message), 200),
+                    ))
+                }
+            };
+            r.persist_chat();
+            let items: Vec<ChatItem> = changed
+                .iter()
+                .filter_map(|i| r.chat.items.get(*i).cloned())
+                .collect();
+            (items, r.chat.meta.clone(), status)
+        });
+        let Some((items, meta, status)) = out else { return };
+        for item in items {
+            self.emit_item(id, item);
+        }
+        self.emit_meta(id, meta);
+        self.files_changed(id);
+        if let Some((status, detail)) = status {
+            self.set(id, status, detail);
+        }
+    }
+
+    /// Stops the running turn (the session stays open).
+    pub fn chat_cancel(&self, id: &str) -> HearthResult<()> {
+        let (conn, sid, open) = self
+            .with_run(id, None, |r| {
+                r.chat_queue.clear();
+                let open: Vec<(ChatItem, Value, Value)> = r
+                    .chat
+                    .cancel_open()
+                    .into_iter()
+                    .map(|(i, req, ans)| (r.chat.items[i].clone(), req, ans))
+                    .collect();
+                (r.conn.clone(), r.session_id.clone(), open)
+            })
+            .ok_or_else(|| HearthError::not_found("Session not found"))?;
+        let conn = conn.ok_or_else(|| HearthError::invalid("The session is not running."))?;
+        for (item, req, answer) in open {
+            conn.respond(&req, answer);
+            self.emit_item(id, item);
+        }
+        if let Some(sid) = sid {
+            conn.notify("session/cancel", json!({"sessionId": sid}));
+        }
+        Ok(())
+    }
+
+    /// Answers an approval: one of its options, or `None` to cancel it.
+    pub fn chat_permission(&self, id: &str, item: &str, option: Option<String>) -> HearthResult<()> {
+        let (conn, request, view, open) = self
+            .with_run(id, None, |r| {
+                let i = r
+                    .chat
+                    .index_of(item)
+                    .ok_or_else(|| HearthError::not_found("Request not found"))?;
+                let ChatItem::Permission {
+                    request,
+                    choice,
+                    options,
+                    ..
+                } = &mut r.chat.items[i]
+                else {
+                    return Err(HearthError::invalid("Not an approval."));
+                };
+                if choice.is_some() {
+                    return Err(HearthError::invalid("Already answered."));
+                }
+                if let Some(o) = &option {
+                    if !options.iter().any(|x| &x.option_id == o) {
+                        return Err(HearthError::invalid("Unknown option."));
+                    }
+                }
+                *choice = Some(option.clone().unwrap_or_else(|| "cancelled".into()));
+                let request = request.clone();
+                Ok((
+                    r.conn.clone(),
+                    request,
+                    r.chat.items[i].clone(),
+                    r.chat.has_open(),
+                ))
+            })
+            .ok_or_else(|| HearthError::not_found("Session not found"))??;
+        let conn = conn.ok_or_else(|| HearthError::invalid("The session is not running."))?;
+        let outcome = match option {
+            Some(o) => json!({"outcome": {"outcome": "selected", "optionId": o}}),
+            None => json!({"outcome": {"outcome": "cancelled"}}),
+        };
+        conn.respond(&request, outcome);
+        self.emit_item(id, view);
+        if !open {
+            self.set(id, AgentStatus::Running, None);
+        }
+        Ok(())
+    }
+
+    /// Answers a question form: `accept` with the values, `decline` or `cancel`.
+    pub fn chat_answer(
+        &self,
+        id: &str,
+        item: &str,
+        action: &str,
+        content: Option<Value>,
+    ) -> HearthResult<()> {
+        if !matches!(action, "accept" | "decline" | "cancel") {
+            return Err(HearthError::invalid("Unknown answer."));
+        }
+        let summary = match (action, &content) {
+            ("accept", Some(Value::Object(m))) => m
+                .iter()
+                .map(|(k, v)| {
+                    format!(
+                        "{k}: {}",
+                        v.as_str().map(String::from).unwrap_or_else(|| v.to_string())
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join(", "),
+            ("accept", _) => "accepted".into(),
+            ("decline", _) => "declined".into(),
+            _ => "cancelled".into(),
+        };
+        let (conn, request, view, open) = self
+            .with_run(id, None, |r| {
+                let i = r
+                    .chat
+                    .index_of(item)
+                    .ok_or_else(|| HearthError::not_found("Question not found"))?;
+                let ChatItem::Question { request, answer, .. } = &mut r.chat.items[i] else {
+                    return Err(HearthError::invalid("Not a question."));
+                };
+                if answer.is_some() {
+                    return Err(HearthError::invalid("Already answered."));
+                }
+                *answer = Some(summary);
+                let request = request.clone();
+                Ok((
+                    r.conn.clone(),
+                    request,
+                    r.chat.items[i].clone(),
+                    r.chat.has_open(),
+                ))
+            })
+            .ok_or_else(|| HearthError::not_found("Session not found"))??;
+        let conn = conn.ok_or_else(|| HearthError::invalid("The session is not running."))?;
+        let mut answer = json!({ "action": action });
+        if action == "accept" {
+            answer["content"] = content.unwrap_or_else(|| json!({}));
+        }
+        conn.respond(&request, answer);
+        self.emit_item(id, view);
+        if !open {
+            self.set(id, AgentStatus::Running, None);
+        }
+        Ok(())
+    }
+
+    /// Changes a session setting (model, mode, effort …) the agent offers.
+    pub fn chat_set_option(&self, id: &str, option: &str, value: &str) -> HearthResult<ChatMeta> {
+        let (conn, sid, legacy) = self
+            .with_run(id, None, |r| {
+                let o = r
+                    .chat
+                    .meta
+                    .options
+                    .iter()
+                    .find(|o| o.id == option)
+                    .ok_or_else(|| HearthError::not_found("Setting not found"))?;
+                if !o.choices.iter().any(|c| c.value == value) {
+                    return Err(HearthError::invalid("Unknown value."));
+                }
+                Ok((r.conn.clone(), r.session_id.clone(), o.legacy.clone()))
+            })
+            .ok_or_else(|| HearthError::not_found("Session not found"))??;
+        let (Some(conn), Some(sid)) = (conn, sid) else {
+            return Err(HearthError::invalid("The session is not running."));
+        };
+        let res = match legacy.as_deref() {
+            Some("mode") => conn
+                .request(
+                    "session/set_mode",
+                    json!({"sessionId": sid, "modeId": value}),
+                    Some(CHAT_CALL_TIMEOUT),
+                )
+                .map(|_| None),
+            Some("model") => conn
+                .request(
+                    "session/set_model",
+                    json!({"sessionId": sid, "modelId": value}),
+                    Some(CHAT_CALL_TIMEOUT),
+                )
+                .map(|_| None),
+            _ => conn
+                .request(
+                    "session/set_config_option",
+                    json!({"sessionId": sid, "configId": option, "value": value}),
+                    Some(CHAT_CALL_TIMEOUT),
+                )
+                .map(|v| v.get("configOptions").cloned()),
+        }
+        .map_err(|e| HearthError::invalid(e.message))?;
+        let meta = self
+            .with_run(id, None, |r| {
+                match res {
+                    Some(list) => {
+                        r.chat
+                            .apply(&json!({"sessionUpdate": "config_option_update", "configOptions": list}));
+                    }
+                    None => r.chat.meta.set_current(option, value),
+                }
+                r.persist_chat();
+                r.chat.meta.clone()
+            })
+            .ok_or_else(|| HearthError::not_found("Session not found"))?;
+        self.emit_meta(id, meta.clone());
+        Ok(meta)
     }
 }
 
@@ -1306,6 +2177,8 @@ struct Record {
     session_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     options: Option<LaunchOptions>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    chat: bool,
     created: f64,
     updated: f64,
 }

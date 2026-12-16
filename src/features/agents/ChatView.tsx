@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { isShown, set, useStore } from "../../lib/store";
 import { ToolWindow } from "../../workbench/ToolWindow";
-import { Empty, IconButton, agentIcon } from "../../ui";
+import { Empty, Icon, IconButton, agentIcon } from "../../ui";
+import { startAgent } from "../../lib/actions";
 import { AgentTab } from "./AgentTab";
 import { dotClass } from "./status";
 import { useRunMenu } from "./AgentsView";
@@ -20,6 +21,7 @@ export default function ChatView() {
   const current = runs.find((r) => r.id === selected) ?? runs.find((r) => r.isRunning) ?? runs[0];
   const open = useStore((s) => isShown(s.layout, "chat"));
   const runMenu = useRunMenu();
+  const copilotChat = useStore((s) => s.prefs.copilotChat);
   // Keep visited sessions mounted so switching keeps the terminal state.
   const [mounted, setMounted] = useState<string[]>([]);
   useEffect(() => {
@@ -47,7 +49,12 @@ export default function ChatView() {
       {!current ? (
         <Empty title={t("No agent session in this workspace")}>
           <span className="subtle">{t("Claude Code, Codex, Copilot, Gemini and OpenCode run in the nono sandbox.")}</span>
-          <button className="btn primary" style={{ marginTop: 10 }} onClick={() => set({ dialog: { kind: "startAgent" } })}>{t("New Agent Session…")}</button>
+          <div className="row" style={{ marginTop: 10, gap: 8 }}>
+            <button className="btn primary" onClick={() => startAgent("copilot")}>
+              <Icon name="agent-copilot" size={16} />{copilotChat ? t("Start Copilot Chat") : t("Start GitHub Copilot")}
+            </button>
+            <button className="btn" onClick={() => set({ dialog: { kind: "startAgent" } })}>{t("New Agent Session…")}</button>
+          </div>
         </Empty>
       ) : (
         mounted.filter((id) => runs.some((r) => r.id === id)).map((id) => (

@@ -1,5 +1,12 @@
 # HearthIDEA ADE – Änderungen
 
+## Unveröffentlicht
+
+- **Experimentell – natives Chatfenster für GitHub Copilot CLI:** Copilot-Sitzungen lassen sich statt im Terminal als Chat führen. Es gibt Modell-, Modus- und Effort-Auswahl, Slash-Befehle mit Vervollständigung, Diffs der Änderungen, einen Plan, Freigaben als Karten mit „Erlauben / Immer / Ablehnen“, Rückfragen als Formular und eine Anzeige des Kontextfensters. Die CLI läuft weiter in der nono-Sandbox (Agent Client Protocol, `copilot --acp`). Einschalten unter Einstellungen › Werkzeuge › Agenten › Experimentell oder im Startdialog („Ansicht: Chat“). Jede Sitzung wechselt per Toolbar-Button zwischen Chat und Terminal und setzt dabei dieselbe Unterhaltung fort.
+- **Experimentell – natives Chatfenster für Claude Code:** Claude-Code-Sitzungen lassen sich ebenfalls als Chat führen, mit Modell, Aufwand und Modus (Fragen, Änderungen annehmen, Plan, Auto), Freigaben als Karten („Erlauben“, „Alle Änderungen in dieser Sitzung erlauben“, „Ablehnen“), Rückfragen von Claude als Formular, Plan-Freigabe, Diffs und Kontextanzeige. Claude läuft dafür im Protokoll des Agent SDK (`claude -p --input-format stream-json …`) in der nono-Sandbox; HearthIDEA übersetzt es in dieselbe Chat-Ansicht. Die Sitzung bleibt eine normale Claude-Sitzung und lässt sich im Terminal fortsetzen. Einschalten unter Einstellungen › Werkzeuge › Agenten › Experimentell.
+- **Einstellungen der GitHub Copilot CLI:** Neue Seite unter Werkzeuge › Agenten. Dort lassen sich Modell, Denkaufwand, Freigabemodus, erlaubte und gesperrte URLs, Gedächtnis, MCP-Server und Skills einstellen, für den Nutzer, das Repository oder lokal. Alle weiteren Schlüssel aus `copilot help config` sind ebenfalls setzbar. HearthIDEA schreibt sie mit `copilot config` in der Sandbox. Erreichbar auch über das Zahnrad in jeder Copilot-Sitzung.
+- **Copilot im Vordergrund:** GitHub Copilot CLI steht im Startdialog an erster Stelle, und der leere Agent-Chat bietet „GitHub Copilot starten“ direkt an. „Anmelden…“ führt jetzt `copilot login` aus.
+
 ## 2.8.2 · 2026-12-15
 
 - **Behoben – Commit-Nachricht mit Copilot und OpenCode:** „Generieren“ im Commit-Tab meldete bei GitHub Copilot CLI und OpenCode als Standard-Agent „Can't generate a commit message“. Beide schreiben die Nachricht jetzt wie Claude Code, Codex und Gemini in einem einmaligen Lauf ohne Werkzeuge; OpenCode legt dafür keine sichtbare Sitzung an.

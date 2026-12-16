@@ -40,6 +40,10 @@ export interface Prefs {
   autoSave: boolean;
   journal: boolean;
   defaultAgent: string;
+  /** Experimental: GitHub Copilot CLI sessions start as native chat (ACP) instead of a terminal. */
+  copilotChat: boolean;
+  /** Experimental: new Claude Code sessions open as a native chat (SDK stream-json). */
+  claudeChat: boolean;
   terminalOnHost: boolean;
   notifyAttention: boolean;
   checkUpdates: boolean;
@@ -130,6 +134,8 @@ const defaultPrefs: Prefs = {
   autoSave: true,
   journal: true,
   defaultAgent: "claude",
+  copilotChat: false,
+  claudeChat: false,
   terminalOnHost: false,
   notifyAttention: true,
   checkUpdates: true,

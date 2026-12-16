@@ -92,7 +92,7 @@ flowchart TD
 |---|---|
 | `hearth-core` | Errors (`HearthError`), data paths, shared settings, env resolution (login-shell `PATH`/`JAVA_HOME`), text helpers |
 | `hearth-sandbox` | Agent kinds, `SandboxPolicy` → nono profile, per-agent config homes, keychain, status hooks, builds the `Launch` (executable, args, env, cwd) |
-| `hearth-agents` | PTY host for agent sessions and terminals, status detection (hooks, notify, OSC 7501, bell), journal, agent hooks, session persistence |
+| `hearth-agents` | PTY host for agent sessions and terminals, status detection (hooks, notify, OSC 7501, bell), journal, agent hooks, session persistence; Agent Client Protocol client for chat sessions (`acp.rs`, `chat.rs`, Claude Code via `claude_sdk.rs`) and GitHub Copilot CLI settings (`copilot_config.rs`) |
 | `hearth-git` | Hardened host Git (read-only, `sandbox-exec`, no network) and sandboxed Git ops (fetch, pull, commit, clone) |
 | `hearth-ci` | GitLab/GitHub pipelines and pull/merge requests; remote detection via `hearth-git` |
 | `hearth-build` | Build tool detection (Maven, Gradle, npm, Go, Make, `.hearth/tasks.json`), Maven model, sandboxed runner, service health probes |
@@ -176,6 +176,35 @@ sequenceDiagram
     H->>H: on turn end: run matching agent hooks
     H->>H: save sessions (restart_running on next launch)
 ```
+
+### 4.2a Chat sessions (experimental, Agent Client Protocol)
+
+A session can run as a **native chat** instead of a terminal: GitHub Copilot CLI (`copilot --acp`) and Claude Code, see `AgentKind::supports_chat`. The agent starts in the same nono sandbox, but with pipes instead of a PTY. Copilot talks JSON-RPC 2.0, one message per line. Claude Code has no ACP: it runs in print mode with the Agent SDK's stream-json protocol (`--input-format stream-json --output-format stream-json --permission-prompt-tool stdio`), and `claude_sdk.rs` translates it to ACP inside `acp::Connection`, so the host and the UI treat both alike. Claude's conversation is chosen on the command line (`--session-id`, `--resume`), its approvals arrive as `can_use_tool` control requests, its settings change through control requests (`set_permission_mode`, `set_model`, `apply_flag_settings`), and its status hooks are ignored in chat mode.
+
+```mermaid
+sequenceDiagram
+    participant UI as ChatPanel (webview)
+    participant H as AgentHost (hearth-agents)
+    participant A as copilot --acp (in nono)
+
+    H->>A: initialize (interactive client, no fs/terminal capabilities)
+    H->>A: session/load (resume) or session/new
+    A-->>H: configOptions (mode, model, effort …), available commands
+    UI->>H: agent_chat_send
+    H->>A: session/prompt (or _session/steering while a turn runs)
+    A-->>H: session/update (message chunks, tool calls, diffs, plan)
+    H-->>UI: host event chatItem / chatMeta
+    A->>H: session/request_permission
+    H-->>UI: approval card, status "needs input"
+    UI->>H: agent_chat_permission
+    H->>A: selected option
+    A-->>H: prompt result (stopReason) → status "done", hooks fire
+```
+
+- `acp.rs` is the transport (with `claude_sdk.rs` for Claude Code), `chat.rs` turns `session/update` into the items the UI shows; the conversation is saved in the run folder (`chat.json`).
+- The agent reads, writes and runs commands itself inside the sandbox: Hearth offers no `fs/*` or `terminal/*` methods.
+- Each session can switch between chat and terminal; the session ID carries over (`session/load` ⇄ `--session-id`).
+- The Copilot settings page runs `copilot config` (list, set, `--rm`) and `copilot help config` in the sandbox.
 
 ### 4.3 Build, run and services
 

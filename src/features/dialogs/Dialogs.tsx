@@ -3,7 +3,7 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { api, type AgentInfo, type AgentKind, type CIRemoteInfo, type HookTrigger, type Issue } from "../../lib/ipc";
 import { get, set, useStore } from "../../lib/store";
-import { attempt, notify, openProject, startAgent } from "../../lib/actions";
+import { attempt, notify, openProject, startAgent, startsAsChat } from "../../lib/actions";
 import type { ConfirmData, InputData } from "../../lib/prompt";
 import { Button, Check, Dialog, Icon, agentIcon, cx } from "../../ui";
 import { createBranch, gitOp, update } from "../vcs/gitActions";
@@ -55,17 +55,21 @@ function StartAgentDialog({ data }: { data?: { kind?: AgentKind; login?: boolean
   const [effort, setEffort] = useState("");
   const [resume, setResume] = useState("");
   const [login, setLogin] = useState(!!data?.login);
+  const [chat, setChat] = useState(startsAsChat(kind));
+  useEffect(() => setChat(startsAsChat(kind)), [kind]);
   useEffect(() => { api.agentKinds().then(setAgents).catch(() => {}); }, []);
   const info = agents.find((a) => a.kind === kind);
+  // GitHub Copilot CLI comes first: we put it in the foreground.
+  const ordered = [...agents.filter((a) => a.kind === "copilot"), ...agents.filter((a) => a.kind !== "copilot")];
   const go = async () => {
     close();
-    await startAgent(kind, { model: model || undefined, effort: effort || undefined }, project?.root, resume || undefined, login);
+    await startAgent(kind, { model: model || undefined, effort: effort || undefined }, project?.root, resume || undefined, login, !!info?.chat && chat);
   };
   return (
     <Dialog title={t("New Agent Session")} onClose={close} width={560}
       footer={<><Button onClick={close}>{t("Cancel")}</Button><Button variant="primary" disabled={!info?.installed || !project} onClick={go}>{login ? t("Log In") : t("Start")}</Button></>}>
       <div className="agent-picker">
-        {agents.map((a) => (
+        {ordered.map((a) => (
           <button key={a.kind} className={cx("agent-pick", kind === a.kind && "selected", !a.installed && "dim")} onClick={() => { setKind(a.kind); setModel(""); setEffort(""); }} title={a.installed ? a.path ?? "" : a.installHint}>
             <Icon name={agentIcon(a.kind)} size={24} />
             <span>{a.displayName}</span>
@@ -74,6 +78,18 @@ function StartAgentDialog({ data }: { data?: { kind?: AgentKind; login?: boolean
       </div>
       {info && !info.installed && <div className="banner warning"><Icon name="warning" /><span className="grow mono small selectable">{info.installHint}</span></div>}
       <div className="form-grid">
+        {info?.chat && !login && (
+          <>
+            <label>{t("View")}</label>
+            <div className="row">
+              <div className="seg" role="radiogroup" aria-label={t("View")}>
+                <button role="radio" aria-checked={chat} className={cx(chat && "on")} onClick={() => setChat(true)}><Icon name="agent-chat" size={14} />{t("Chat")}</button>
+                <button role="radio" aria-checked={!chat} className={cx(!chat && "on")} onClick={() => setChat(false)}><Icon name="terminal" size={14} />{t("Terminal")}</button>
+              </div>
+              {chat && <span className="chip">{t("Experimental")}</span>}
+            </div>
+          </>
+        )}
         {info && info.modelChoices.length > 0 && (
           <>
             <label>{t("Model")}</label>

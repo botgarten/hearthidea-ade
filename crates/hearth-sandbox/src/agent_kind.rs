@@ -65,6 +65,8 @@ pub struct AgentInfo {
     pub status_source: StatusSource,
     pub model_choices: Vec<String>,
     pub effort_choices: Vec<String>,
+    /// Can run as a native chat (Agent Client Protocol) instead of in a terminal.
+    pub chat: bool,
     pub installed: bool,
     pub path: Option<String>,
 }
@@ -187,12 +189,43 @@ impl AgentKind {
         a
     }
 
+    /// Whether Hearth can show the agent as a native chat (experimental): GitHub Copilot CLI
+    /// over the Agent Client Protocol, Claude Code over the Agent SDK's stream-json protocol.
+    pub fn supports_chat(self) -> bool {
+        matches!(self, Self::Copilot | Self::Claude)
+    }
+
+    /// Arguments that start the agent for a chat on stdio. Copilot chooses the conversation over
+    /// the protocol (`session/load`); Claude's is added on the command line (see the host).
+    pub fn chat_arguments(self) -> Vec<String> {
+        match self {
+            Self::Copilot => vec!["--acp".into(), "--no-auto-update".into()],
+            Self::Claude => [
+                "-p",
+                "--input-format",
+                "stream-json",
+                "--output-format",
+                "stream-json",
+                "--verbose",
+                "--include-partial-messages",
+                "--permission-prompts",
+                "host",
+                "--permission-prompt-tool",
+                "stdio",
+            ]
+            .map(String::from)
+            .to_vec(),
+            _ => vec![],
+        }
+    }
+
     /// Arguments that start the agent's own login flow (`None`: log in from inside the agent).
     pub fn login_arguments(self) -> Option<Vec<String>> {
         match self {
             Self::Claude => Some(vec!["auth".into(), "login".into()]),
             Self::Codex => Some(vec!["login".into()]),
             Self::Opencode => Some(vec!["auth".into(), "login".into()]),
+            Self::Copilot => Some(vec!["login".into()]),
             _ => None,
         }
     }
@@ -201,7 +234,7 @@ impl AgentKind {
         match self {
             Self::Claude => "Runs “claude auth login” in the sandbox. Or type /login in a session.",
             Self::Codex => "Runs “codex login” in the sandbox.",
-            Self::Copilot => "Type /login in a session.",
+            Self::Copilot => "Runs “copilot login” in the sandbox. Or type /login in a session.",
             Self::Opencode => "Runs “opencode auth login” and asks for the provider.",
             Self::Gemini => "Gemini asks you to sign in on first start.",
             Self::Shell => "",
@@ -283,6 +316,7 @@ impl AgentKind {
             status_source: self.status_source(),
             model_choices: self.model_choices(),
             effort_choices: self.effort_choices(),
+            chat: self.supports_chat(),
             installed: path.is_some(),
             path: path.map(|p| p.to_string_lossy().into_owned()),
         }
@@ -306,5 +340,13 @@ mod tests {
         assert_eq!(AgentKind::Shell.resume_arguments(None), vec!["-f", "-i"]);
         assert!(AgentKind::Gemini.resume_arguments(Some("x")).is_empty());
         assert_eq!(AgentKind::Copilot.resume_arguments(Some("abc")), vec!["--session-id", "abc"]);
+    }
+
+    #[test]
+    fn chat() {
+        assert!(AgentKind::Copilot.supports_chat());
+        assert_eq!(AgentKind::Copilot.chat_arguments()[0], "--acp");
+        assert!(AgentKind::Claude.supports_chat() && AgentKind::Claude.chat_arguments().contains(&"stream-json".to_string()));
+        assert!(!AgentKind::Codex.supports_chat() && AgentKind::Codex.chat_arguments().is_empty());
     }
 }
