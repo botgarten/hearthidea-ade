@@ -1,6 +1,6 @@
 # HearthIDEA ADE – Änderungen
 
-## Unveröffentlicht
+## 2.10.0 · 2026-12-16
 
 - **Architektur-Diagramme in neuem Look:** Mermaid-Flowcharts erscheinen im Architektur-Fenster als Architekturmodell. Elemente haben je nach Typ eigene Farben und Formen (Person, App, Service, Datenbank als Zylinder, Queue/Events, Fremdsystem). `subgraph`s werden zu farbigen Bereichen, Kanten laufen orthogonal mit Beschriftung. Den Typ erkennt HearthIDEA an einer Klasse (`:::database`), am Typwort in der zweiten Zeile (`"Orders<br/>service · Go"`), an der Form oder an Stichwörtern wie Kafka oder Postgres. Das Layout übernimmt ELK.
 - **Diagramme selbst anordnen:** Kästen und ganze Bereiche lassen sich verschieben. Bereiche wachsen mit, betroffene Kanten werden um andere Kästen herum neu gezogen, und die Anordnung bleibt gespeichert, solange sich nur Texte ändern. „Automatisch anordnen“ verwirft sie wieder. Ein Klick hebt ein Element mit seinen Nachbarn hervor, ein Doppelklick springt zur Definition im Markdown. In der Toolbar lassen sich Bereiche ausblenden und die Richtung wechseln, über die Legende Elementtypen.
