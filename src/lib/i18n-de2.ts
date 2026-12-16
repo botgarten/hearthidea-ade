@@ -90,7 +90,7 @@ export const DE2: Record<string, string> = {
   "Show Log": "Log anzeigen", "Show Passed": "Bestandene zeigen", "Show This Project Only": "Nur dieses Projekt zeigen", "Show in Log": "Im Log zeigen",
   "Smaller rows, toolbars and tabs.": "Kleinere Zeilen, Toolbars und Tabs.",
   "Spring Boot, Node dev servers and tasks marked as service in .hearth/tasks.json appear here.": "Spring Boot, Node-Dev-Server und Tasks mit kind „service“ in .hearth/tasks.json erscheinen hier.",
-  "Squash": "Squash", "Stage": "Vormerken", "Start Task": "Task starten", "Stash Changes": "Änderungen stashen", "Stash Changes…": "Änderungen stashen…", "Stash applied": "Stash angewendet",
+  "Squash": "Squash", "Stage": "Vormerken", "Can't stage": "Vormerken fehlgeschlagen", "Can't unstage": "Vormerkung ließ sich nicht zurücknehmen", "Start Task": "Task starten", "Stash Changes": "Änderungen stashen", "Stash Changes…": "Änderungen stashen…", "Stash applied": "Stash angewendet",
   "Stash popped": "Stash angewendet und entfernt", "Stopped": "Gestoppt", "Stored": "Gespeichert",
   "Strongly recommended. Without it agents can read and change everything your user account can.": "Dringend empfohlen. Ohne Sandbox können Agenten alles lesen und ändern, was dein Benutzerkonto darf.",
   "Subject": "Betreff", "Switch to Dark Theme": "Dunkles Theme", "Switch to Light Theme": "Helles Theme", "Symbols": "Symbole", "Sync with OS": "Wie System", "System Settings": "System",

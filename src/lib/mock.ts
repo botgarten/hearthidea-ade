@@ -47,6 +47,7 @@ const changes = [
   { path: "src/main/java/shop/CheckoutService.java", code: " M", added: 24, removed: 7, staged: false, unstaged: true, conflict: false, marker: "M" },
   { path: "src/main/java/shop/Voucher.java", code: "A ", added: 58, removed: 0, staged: true, unstaged: false, conflict: false, marker: "A" },
   { path: "docs/vouchers.md", code: "??", added: 0, removed: 0, staged: false, unstaged: false, conflict: false, marker: "?" },
+  { path: "src/test/java/shop/VoucherServiceTest.java", code: "??", added: 0, removed: 0, staged: false, unstaged: false, conflict: false, marker: "?" },
 ];
 const sandbox = { enabled: true, domains: ["registry.npmjs.org", "repo.maven.apache.org"], ports: [5432], folders: [{ path: "~/.m2", write: true }], projects: [], credentials: [{ name: "OPENAI_API_KEY", mode: "proxy", upstream: "https://api.openai.com", header: "Authorization", format: "Bearer {}", enabled: true }], agentKeychain: true, gitSSH: false };
 const agents = ["claude:Claude Code", "codex:Codex", "copilot:GitHub Copilot", "gemini:Gemini CLI", "opencode:OpenCode"].map((x, i) => {

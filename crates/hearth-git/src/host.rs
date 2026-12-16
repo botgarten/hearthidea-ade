@@ -393,7 +393,9 @@ impl OpResult {
 /// A mutating command that only touches the index or switches branches locally.
 pub fn mutate(args: &[&str], dir: &str) -> OpResult {
     let Some(command) = args.first() else { return OpResult::fail(SANDBOX_REQUIRED) };
-    if !["add", "apply", "branch", "switch", "clean", "restore"].contains(command) {
+    // `rm` only ever touches the index here, never the working tree.
+    let index_only = *command == "rm" && args.contains(&"--cached");
+    if !index_only && !["add", "apply", "branch", "switch", "clean", "restore"].contains(command) {
         return OpResult::fail(SANDBOX_REQUIRED);
     }
     let Some(filters) = filter_overrides(dir) else {
@@ -465,15 +467,25 @@ pub fn stage_all(dir: &str) -> OpResult {
     mutate(&["add", "-A"], dir)
 }
 
+/// Takes paths out of the index; a newly added file becomes unversioned again. Before the
+/// first commit there is no HEAD to restore from, so the paths are dropped from the index.
 pub fn unstage(paths: &[String], dir: &str) -> OpResult {
     let Some(p) = checked_paths(paths) else { return OpResult::fail("Invalid path.") };
-    let mut a = vec!["restore", "--staged", "--"];
+    let mut a = if has_head(dir) { vec!["restore", "--staged", "--"] } else { vec!["rm", "--cached", "-r", "-q", "--"] };
     a.extend(p);
     mutate(&a, dir)
 }
 
 pub fn unstage_all(dir: &str) -> OpResult {
-    mutate(&["restore", "--staged", "--", "."], dir)
+    if has_head(dir) {
+        mutate(&["restore", "--staged", "--", "."], dir)
+    } else {
+        mutate(&["rm", "--cached", "-r", "-q", "--ignore-unmatch", "--", "."], dir)
+    }
+}
+
+fn has_head(dir: &str) -> bool {
+    read(&["rev-parse", "--verify", "-q", "HEAD"], dir).is_some()
 }
 
 /// Throws away local changes of tracked files (index and working tree back to HEAD) and
@@ -701,6 +713,29 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&file).unwrap(), "/$MAVEN_REPOSITORY$/\n/.project\n");
         let left: Vec<String> = snapshot(&dir).changes.into_iter().map(|c| c.path).collect();
         assert_eq!(left, vec![".gitignore", "keep.txt"]);
+    }
+
+    #[test]
+    fn unstaged_new_files_become_unversioned_again() {
+        let repo = tempfile::tempdir().unwrap();
+        let dir = repo.path().canonicalize().unwrap().to_string_lossy().into_owned();
+        assert!(Command::new("/usr/bin/git").args(["init", "-q", &dir]).status().unwrap().success());
+        let codes = || snapshot(&dir).changes.into_iter().map(|c| (c.path, c.code)).collect::<Vec<_>>();
+        std::fs::write(format!("{dir}/a.txt"), "a").unwrap();
+        std::fs::write(format!("{dir}/b.txt"), "b").unwrap();
+        let both = vec!["a.txt".to_string(), "b.txt".to_string()];
+        // Before the first commit there is no HEAD.
+        assert!(stage(&both, &dir).ok);
+        assert_eq!(codes(), vec![("a.txt".into(), "A ".into()), ("b.txt".into(), "A ".into())]);
+        assert!(unstage(&both, &dir).ok);
+        assert_eq!(codes(), vec![("a.txt".into(), "??".into()), ("b.txt".into(), "??".into())]);
+        // After it, as usual.
+        let git = |a: &[&str]| Command::new("/usr/bin/git").arg("-C").arg(&dir).args(a).status().unwrap().success();
+        assert!(git(&["add", "a.txt"]) && git(&["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "a"]));
+        assert!(stage(&["b.txt".into()], &dir).ok);
+        assert!(unstage(&["b.txt".into()], &dir).ok);
+        assert_eq!(codes(), vec![("b.txt".into(), "??".into())]);
+        assert!(std::fs::read_to_string(format!("{dir}/b.txt")).is_ok(), "the file itself stays");
     }
 
     #[test]

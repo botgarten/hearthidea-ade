@@ -27,7 +27,9 @@ export default function CommitView() {
   const menu = useMenu();
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-  const [selected, setSelected] = useState<string | null>(null);
+  // Selected rows (⌘-click adds, ⇧-click selects a range); context menu actions apply to all of them.
+  const [selection, setSelection] = useState<string[]>([]);
+  const [anchor, setAnchor] = useState<string | null>(null);
   const [message, setMessage] = useState(() => localStorage.getItem(draftKey(root)) ?? "");
   const [amend, setAmend] = useState(false);
   const [busy, setBusy] = useState<null | "commit" | "generate">(null);
@@ -43,6 +45,18 @@ export default function CommitView() {
     { id: "changes", label: t("Changes"), items: changes.filter((c) => !c.conflict && !c.code.includes("?")) },
     { id: "unversioned", label: t("Unversioned Files"), items: changes.filter((c) => c.code.includes("?")) },
   ].filter((g) => g.items.length), [changes, t]);
+  const order = groups.flatMap((g) => (collapsed.has(g.id) ? [] : g.items.map((c) => c.path)));
+  const selected = changes.filter((c) => selection.includes(c.path));
+  const select = (e: React.MouseEvent, c: FileChange) => {
+    if (e.shiftKey && anchor && order.includes(anchor)) {
+      const [a, b] = [order.indexOf(anchor), order.indexOf(c.path)].sort((x, y) => x - y);
+      setSelection(order.slice(a, b + 1));
+      return;
+    }
+    setAnchor(c.path);
+    if (e.metaKey || e.ctrlKey) setSelection((s) => (s.includes(c.path) ? s.filter((p) => p !== c.path) : [...s, c.path]));
+    else setSelection([c.path]);
+  };
   // IDEA excludes unversioned files by default.
   const included = changes.filter((c) => !excluded.has(c.path) && (!c.code.includes("?") || excluded.has(`+${c.path}`)));
   const isIncluded = (c: FileChange) => included.includes(c);
@@ -99,17 +113,27 @@ export default function CommitView() {
     if (msg) setMessage(msg.trim());
   };
 
+  const stage = async (items: FileChange[], on: boolean) => {
+    const paths = items.map((c) => c.path);
+    await attempt(() => (on ? api.gitStage(root, paths) : api.gitUnstage(root, paths)), on ? "Can't stage" : "Can't unstage");
+    refreshGit();
+  };
+
   const rowMenu = (e: React.MouseEvent, c: FileChange) => {
-    setSelected(c.path);
-    const untracked = c.code.includes("?");
+    const items = selection.includes(c.path) ? selected : [c];
+    if (!selection.includes(c.path)) { setSelection([c.path]); setAnchor(c.path); }
+    const one = items.length === 1;
+    const untracked = one && c.code.includes("?");
+    const count = one ? "" : ` (${items.length})`;
+    const toStage = items.filter((x) => x.code.includes("?") || x.unstaged);
+    const toUnstage = items.filter((x) => x.staged);
     menu(e, [
-      { label: t("Show Diff"), icon: "diff", shortcut: "⌘D", run: () => openDiff(c.path, false, untracked) },
-      { label: t("Jump to Source"), icon: "edit", shortcut: "F4", run: () => openFile(c.path), disabled: c.code.includes("D") },
+      { label: t("Show Diff"), icon: "diff", shortcut: "⌘D", run: () => openDiff(c.path, false, c.code.includes("?")), disabled: !one },
+      { label: t("Jump to Source"), icon: "edit", shortcut: "F4", run: () => openFile(c.path), disabled: !one || c.code.includes("D") },
       { separator: true },
-      c.staged
-        ? { label: t("Unstage"), icon: "remove", run: () => attempt(() => api.gitUnstage(root, [c.path])).then(refreshGit) }
-        : { label: t("Stage"), icon: "add", run: () => attempt(() => api.gitStage(root, [c.path])).then(refreshGit) },
-      { label: t("Rollback…"), icon: "rollback", shortcut: "⌥⌘Z", run: () => rollback([c]) },
+      ...(toStage.length ? [{ label: t("Stage") + (toStage.length > 1 ? ` (${toStage.length})` : ""), icon: "add" as const, run: () => stage(toStage, true) }] : []),
+      ...(toUnstage.length ? [{ label: t("Unstage") + (toUnstage.length > 1 ? ` (${toUnstage.length})` : ""), icon: "remove" as const, run: () => stage(toUnstage, false) }] : []),
+      { label: t("Rollback…") + count, icon: "rollback", shortcut: "⌥⌘Z", run: () => rollback(items) },
       ...(untracked
         ? [
             { separator: true },
@@ -149,14 +173,30 @@ export default function CommitView() {
     <>
       <IconButton icon="refresh" title={t("Refresh")} onClick={refreshGit} />
       <IconButton icon="rollback" title={t("Rollback…")} shortcut="⌥⌘Z" disabled={!included.length} onClick={() => rollback(included)} />
-      <IconButton icon="diff" title={t("Show Diff")} shortcut="⌘D" disabled={!selected} onClick={() => { const c = changes.find((x) => x.path === selected); if (c) openDiff(c.path, false, c.code.includes("?")); }} />
+      <IconButton icon="diff" title={t("Show Diff")} shortcut="⌘D" disabled={selected.length !== 1} onClick={() => { const c = selected[0]; if (c) openDiff(c.path, false, c.code.includes("?")); }} />
     </>
   );
 
   return (
     <ToolWindow id="commit" title={t("Commit")} actions={actions}>
       <div className="col fill">
-        <div className="tree fill" role="tree" aria-label={t("Changes")} style={{ overflowX: "hidden" }}>
+        <div
+          className="tree fill"
+          role="tree"
+          aria-label={t("Changes")}
+          aria-multiselectable
+          tabIndex={0}
+          style={{ overflowX: "hidden" }}
+          onKeyDown={(e) => {
+            if ((e.metaKey || e.ctrlKey) && e.key === "a") { e.preventDefault(); setSelection(order); }
+            else if (e.key === "Escape") setSelection([]);
+            else if (e.key === " " && selected.length) {
+              e.preventDefault();
+              const on = !selected.every(isIncluded);
+              selected.forEach((c) => isIncluded(c) !== on && toggle(c));
+            }
+          }}
+        >
           {!changes.length && <Empty title={t("No changes")}>{git?.branch && <span className="subtle">{t("Working tree of")} {git.branch} {t("is clean.")}</span>}</Empty>}
           {groups.map((g) => {
             const all = g.items.every(isIncluded);
@@ -176,10 +216,11 @@ export default function CommitView() {
                     <div
                       key={c.path}
                       role="treeitem"
-                      aria-selected={selected === c.path}
-                      className={cx("tree-row", selected === c.path && "selected")}
+                      aria-selected={selection.includes(c.path)}
+                      className={cx("tree-row", selection.includes(c.path) && "selected")}
                       style={{ paddingLeft: 26 }}
-                      onClick={() => setSelected(c.path)}
+                      onMouseDown={(e) => e.shiftKey && e.preventDefault()}
+                      onClick={(e) => select(e, c)}
                       onDoubleClick={() => (c.conflict || c.code.includes("D") ? openDiff(c.path, false, false) : openDiff(c.path, false, c.code.includes("?")))}
                       onContextMenu={(e) => rowMenu(e, c)}
                       title={c.path}

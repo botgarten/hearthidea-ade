@@ -1,5 +1,10 @@
 # HearthIDEA ADE – Änderungen
 
+## Unveröffentlicht
+
+- **Commit: mehrere Dateien auf einmal:** Im Commit-Fenster wählt <kbd>⌘</kbd>-Klick weitere Dateien aus, <kbd>⇧</kbd>-Klick einen Bereich, <kbd>⌘A</kbd> alle; die Leertaste nimmt die Auswahl in den Commit auf oder heraus. „Vormerken“, „Nicht mehr vormerken“ und „Zurücksetzen…“ im Kontextmenü gelten für alle ausgewählten Dateien.
+- **Commit: Vormerkung zurücknehmen:** Vorgemerkte Änderungen haben im Kontextmenü „Nicht mehr vormerken“. Eine neu vorgemerkte Datei wandert damit zurück zu den unversionierten Dateien; das klappt jetzt auch vor dem ersten Commit eines Repositorys.
+
 ## 2.9.1 · 2026-12-16
 
 - **Behoben – Chat: Antwort unter „task_complete“:** GitHub Copilot schließt Durchläufe (besonders im Autopilot) mit dem Werkzeug `task_complete` ab. Steckte die Antwort darin, erschien sie als zugeklappte Werkzeug-Karte und als Rohtext. Sie steht jetzt direkt als Antwort im Chat; das leere Abschluss-Werkzeug wird nicht mehr angezeigt.
