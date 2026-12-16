@@ -10,7 +10,13 @@ import { Button, Icon, IconButton, agentIcon, cx, type IconName } from "../../ui
 import { useT, t } from "../../lib/i18n";
 import { chatMetaChanged, useChat } from "./chatStore";
 
-const md = (s: string) => DOMPurify.sanitize(marked.parse(s, { async: false, breaks: false }) as string);
+// GitHub-flavoured, with single line breaks kept, as the agents' CLIs show their answers.
+const md = (s: string) => DOMPurify.sanitize(marked.parse(s, { async: false, gfm: true, breaks: true }) as string);
+
+/** Copilot ends a turn with a `task_complete` tool: its summary is the answer (see chat.rs). */
+export function isCompletion(title: string) {
+  return ["task complete", "task completion", "task completed", "complete task"].includes(title.trim().toLowerCase().replace(/[_-]/g, " "));
+}
 
 function relative(path: string, root: string) {
   return root && path.startsWith(root + "/") ? path.slice(root.length + 1) : path;
@@ -239,6 +245,9 @@ const Item = memo(function Item({ runId, item, root, login }: { runId: string; i
         </details>
       );
     case "tool":
+      if (isCompletion(item.title)) {
+        return item.output.trim() ? <div className="chat-msg agent md-preview selectable" dangerouslySetInnerHTML={{ __html: md(item.output) }} /> : null;
+      }
       return <ToolCard item={item} root={root} />;
     case "plan":
       return <PlanCard item={item} />;

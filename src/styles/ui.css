@@ -1018,6 +1018,18 @@ mark, .hl { background: var(--bg-search-match); color: inherit; border-radius: 2
 .chat-msg.agent.md-preview { flex: none; padding: 0; max-width: none; overflow: visible; overflow-wrap: anywhere; }
 .chat-msg.agent.md-preview > :first-child { margin-top: 0; }
 .chat-msg.agent.md-preview > :last-child { margin-bottom: 0; }
+/* Agent answers: Markdown as the CLIs show it (tables, quotes, lists, rules). */
+.chat-msg.agent.md-preview p, .chat-msg.agent.md-preview ul, .chat-msg.agent.md-preview ol, .chat-msg.agent.md-preview pre, .chat-msg.agent.md-preview blockquote { margin: 0 0 8px; }
+.chat-msg.agent.md-preview ul, .chat-msg.agent.md-preview ol { padding-left: 22px; }
+.chat-msg.agent.md-preview li + li { margin-top: 2px; }
+.chat-msg.agent.md-preview h1, .chat-msg.agent.md-preview h2, .chat-msg.agent.md-preview h3, .chat-msg.agent.md-preview h4 { margin: 14px 0 6px; }
+.chat-msg.agent.md-preview strong { color: var(--fg-strong); font-weight: 600; }
+.chat-msg.agent.md-preview table { display: block; max-width: 100%; overflow-x: auto; margin: 0 0 8px; overflow-wrap: normal; font-size: var(--fs-small); }
+.chat-msg.agent.md-preview th { background: var(--bg-elev); color: var(--fg-strong); font-weight: 600; text-align: left; }
+.chat-msg.agent.md-preview tr:nth-child(even) td { background: color-mix(in srgb, var(--bg-elev) 45%, transparent); }
+.chat-msg.agent.md-preview blockquote { padding: 2px 10px; border-left: 3px solid var(--border-strong); color: var(--fg-secondary); }
+.chat-msg.agent.md-preview hr { border: none; border-top: 1px solid var(--border); margin: 12px 0; }
+.chat-msg.agent.md-preview pre { overflow-wrap: normal; white-space: pre; }
 .chat-thought { color: var(--fg-subtle); font-size: var(--fs-small); }
 .chat-thought summary { display: inline-flex; align-items: center; gap: 4px; cursor: default; list-style: none; }
 .chat-thought summary::-webkit-details-marker { display: none; }

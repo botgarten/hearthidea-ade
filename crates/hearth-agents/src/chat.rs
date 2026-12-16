@@ -268,6 +268,28 @@ fn opt(v: &Value, k: &str) -> Option<String> {
         .map(String::from)
 }
 
+/// Copilot ends a turn with a `task_complete` tool ("Task completion"); its summary is the
+/// answer, not a tool to inspect.
+pub fn is_completion(title: &str) -> bool {
+    let t = title.trim().to_lowercase().replace(['_', '-'], " ");
+    matches!(t.as_str(), "task complete" | "task completion" | "task completed" | "complete task")
+}
+
+/// The summary a completion tool carries in its arguments or result, when it has no content.
+fn completion_text(u: &Value) -> Option<String> {
+    for v in [u.get("rawInput"), u.get("rawOutput")].into_iter().flatten() {
+        if let Some(t) = v.as_str().filter(|t| !t.trim().is_empty()) {
+            return Some(t.to_string());
+        }
+        for k in ["summary", "message", "result", "content", "text"] {
+            if let Some(t) = v.get(k).and_then(Value::as_str).filter(|t| !t.trim().is_empty()) {
+                return Some(t.to_string());
+            }
+        }
+    }
+    None
+}
+
 fn cut(mut text: String, max: usize) -> String {
     if text.len() > max {
         let mut end = max;
@@ -471,6 +493,9 @@ impl Chat {
                 ChatItem::Agent { text, .. } if !text.trim().is_empty() => {
                     return hearth_core::text::clean_spaced(Some(text), 140);
                 }
+                ChatItem::Tool { title, output, .. } if is_completion(title) && !output.trim().is_empty() => {
+                    return hearth_core::text::clean_spaced(Some(output), 140);
+                }
                 ChatItem::User { .. } => return None,
                 _ => {}
             }
@@ -611,6 +636,13 @@ impl Chat {
                     }),
                 };
                 a.files = Self::tool_fields(&mut self.items[idx], u);
+                if let ChatItem::Tool { title, output, .. } = &mut self.items[idx] {
+                    if output.is_empty() && is_completion(title) {
+                        if let Some(t) = completion_text(u) {
+                            *output = cut(t, MAX_OUTPUT);
+                        }
+                    }
+                }
                 a.items.push(idx);
             }
             "plan" => {
@@ -801,6 +833,19 @@ impl Chat {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn completion_tool_carries_the_answer() {
+        let mut c = Chat::default();
+        c.user("hi", false);
+        c.apply(&json!({"sessionUpdate": "tool_call", "toolCallId": "t", "title": "task_complete", "kind": "other",
+            "status": "pending", "rawInput": {"summary": "| A | B |\n|---|---|\n| 1 | 2 |"}}));
+        c.apply(&json!({"sessionUpdate": "tool_call_update", "toolCallId": "t", "status": "completed"}));
+        let ChatItem::Tool { output, .. } = &c.items[1] else { panic!() };
+        assert!(output.starts_with("| A | B |"));
+        assert_eq!(c.last_reply().as_deref(), Some("| A | B | |---|---| | 1 | 2 |"));
+        assert!(is_completion("Task completion") && is_completion("task_complete") && !is_completion("Read file"));
+    }
 
     #[test]
     fn chunks_join_into_one_message() {

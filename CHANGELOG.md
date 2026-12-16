@@ -1,5 +1,10 @@
 # HearthIDEA ADE – Änderungen
 
+## Unveröffentlicht
+
+- **Behoben – Chat: Antwort unter „task_complete“:** GitHub Copilot schließt Durchläufe (besonders im Autopilot) mit dem Werkzeug `task_complete` ab. Steckte die Antwort darin, erschien sie als zugeklappte Werkzeug-Karte und als Rohtext. Sie steht jetzt direkt als Antwort im Chat; das leere Abschluss-Werkzeug wird nicht mehr angezeigt.
+- **Chat: Antworten formatiert wie in der CLI:** Markdown mit Tabellen (scrollbar, mit Kopfzeile), Hervorhebungen, Listen, Zitaten und Trennlinien; einzelne Zeilenumbrüche bleiben erhalten.
+
 ## 2.9.0 · 2026-12-16
 
 - **Experimentell – natives Chatfenster für GitHub Copilot CLI:** Copilot-Sitzungen lassen sich statt im Terminal als Chat führen. Es gibt Modell-, Modus- und Effort-Auswahl, Slash-Befehle mit Vervollständigung, Diffs der Änderungen, einen Plan, Freigaben als Karten mit „Erlauben / Immer / Ablehnen“, Rückfragen als Formular und eine Anzeige des Kontextfensters. Die CLI läuft weiter in der nono-Sandbox (Agent Client Protocol, `copilot --acp`). Einschalten unter Einstellungen › Werkzeuge › Agenten › Experimentell oder im Startdialog („Ansicht: Chat“). Jede Sitzung wechselt per Toolbar-Button zwischen Chat und Terminal und setzt dabei dieselbe Unterhaltung fort.
