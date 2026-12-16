@@ -1,6 +1,6 @@
 # HearthIDEA ADE – Änderungen
 
-## Unveröffentlicht
+## 2.9.1 · 2026-12-16
 
 - **Behoben – Chat: Antwort unter „task_complete“:** GitHub Copilot schließt Durchläufe (besonders im Autopilot) mit dem Werkzeug `task_complete` ab. Steckte die Antwort darin, erschien sie als zugeklappte Werkzeug-Karte und als Rohtext. Sie steht jetzt direkt als Antwort im Chat; das leere Abschluss-Werkzeug wird nicht mehr angezeigt.
 - **Chat: Antworten formatiert wie in der CLI:** Markdown mit Tabellen (scrollbar, mit Kopfzeile), Hervorhebungen, Listen, Zitaten und Trennlinien; einzelne Zeilenumbrüche bleiben erhalten.
