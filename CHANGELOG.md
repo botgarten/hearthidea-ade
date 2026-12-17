@@ -1,6 +1,6 @@
 # HIDE – Änderungen
 
-## Unveröffentlicht
+## 2.11.0 · 2026-12-17
 
 - **Neuer Name: HIDE.** Aus „HearthIDEA ADE“ wird „HIDE“, in der App und auf der Website. Die App heißt jetzt `HIDE.app`; Einstellungen, Sitzungen und Zugangsdaten bleiben erhalten. `install.sh` entfernt die App unter dem alten Namen. Repository, Homebrew-Cask und Download behalten ihre Adressen.
 - **Tabs mit dem Mausrad scrollen:** Passen nicht alle Tabs in die Leiste, scrollt das Mausrad sie seitlich, im Editor und in allen Toolfenstern. Der letzte Tab verschwindet nicht mehr unter den Aktionen im Kopf des Fensters.
