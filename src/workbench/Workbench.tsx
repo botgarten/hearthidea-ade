@@ -290,8 +290,9 @@ function useKeymap() {
       if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "a") { e.preventDefault(); set({ dialog: { kind: "startAgent" } }); return; }
       if (mod && e.shiftKey && e.key.toLowerCase() === "c") { e.preventDefault(); toggleToolWindow("chat"); return; }
       if (e.altKey && e.key === "F12") { e.preventDefault(); toggleToolWindow("terminal"); return; }
-      // ⇧⌘#: with ⌘ held the WebView may report the German # key as "#" or as its shifted "'".
-      if (mod && e.shiftKey && !e.altKey && (e.key === "#" || e.key === "'")) { e.preventDefault(); if (!e.repeat) toggleMaximized(); return; }
+      // ⇧⌘. (German: ⇧⌘:): matched by the physical key, since with ⌘ held the reported
+      // character depends on layout and WebView ("." / ":" / ">").
+      if (mod && e.shiftKey && !e.altKey && (e.code === "Period" || [".", ":", ">"].includes(e.key))) { e.preventDefault(); if (!e.repeat) toggleMaximized(); return; }
       if (e.shiftKey && e.key === "Escape" && active !== "editor") { e.preventDefault(); hideSide(active); return; }
       if (e.key === "Escape" && active !== "editor" && !document.querySelector(".popup, .dialog, .se")) {
         set({ active: "editor" });

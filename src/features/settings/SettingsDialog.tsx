@@ -471,7 +471,7 @@ const KEYMAP: { group: string; items: [string, string][] }[] = [
   { group: "General", items: [["Settings…", "⌘,"], ["Search Everywhere", "⇧⇧"], ["Find Action…", "⌘⇧A"], ["Open Project…", "⌘O"], ["Close Tab", "⌘W"]] },
   { group: "Navigation", items: [["Go to File…", "⌘⇧O"], ["Go to Symbol…", "⌘⌥O"], ["Recent Files", "⌘E"], ["Go to Declaration", "⌘B"], ["Find Usages", "⌥F7"], ["Find in Files…", "⌘⇧F"]] },
   { group: "Agents", items: [["New Agent Session…", "⌃⇧A"], ["Switch Session…", "⌃⇥"], ["All Sessions…", "⌘⇧E"], ["Agent Chat", "⌘⇧C"], ["Agents", "⌘2"]] },
-  { group: "Tool Windows", items: [["Project", "⌘1"], ["Commit", "⌘0"], ["Find", "⌘3"], ["Run", "⌘4"], ["Services", "⌘8"], ["Git", "⌘9"], ["Terminal", "⌥F12"], ["Maximize Tool Window", "⌘⇧#"], ["Hide Tool Window", "⇧Esc"], ["Back to Editor", "Esc"]] },
+  { group: "Tool Windows", items: [["Project", "⌘1"], ["Commit", "⌘0"], ["Find", "⌘3"], ["Run", "⌘4"], ["Services", "⌘8"], ["Git", "⌘9"], ["Terminal", "⌥F12"], ["Maximize Tool Window", "⌘⇧."], ["Hide Tool Window", "⇧Esc"], ["Back to Editor", "Esc"]] },
   { group: "Version Control", items: [["Commit…", "⌘K"], ["Update Project…", "⌘T"]] },
   { group: "Editor", items: [["Save", "⌘S"], ["Duplicate Line", "⌘D"], ["Delete Line", "⌘⌫"], ["Find", "⌘F"], ["Basic Completion", "⌃Space"], ["Undo", "⌘Z"], ["Redo", "⌘⇧Z"]] },
 ];

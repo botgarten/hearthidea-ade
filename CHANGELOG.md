@@ -1,5 +1,9 @@
 # HIDE – Änderungen
 
+## Unveröffentlicht
+
+- **Maximieren jetzt mit <kbd>⇧⌘.</kbd>** (auf deutschen Tastaturen also <kbd>⇧⌘:</kbd>). Das Kürzel <kbd>⇧⌘#</kbd> aus 2.11.0 funktionierte nicht zuverlässig. Die App erkennt jetzt die Taste selbst, unabhängig davon, welches Zeichen das Tastaturlayout meldet.
+
 ## 2.11.0 · 2026-12-17
 
 - **Neuer Name: HIDE.** Aus „HearthIDEA ADE“ wird „HIDE“, in der App und auf der Website. Die App heißt jetzt `HIDE.app`; Einstellungen, Sitzungen und Zugangsdaten bleiben erhalten. `install.sh` entfernt die App unter dem alten Namen. Repository, Homebrew-Cask und Download behalten ihre Adressen.

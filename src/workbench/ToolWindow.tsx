@@ -43,7 +43,7 @@ export function ToolWindow<T extends string>({ id, title, tabs, actions, childre
       : { label: t("Show Split (Next to the Other)"), run: () => setSplit(id, true) },
     ...(splitShown ? [{ label: get().layout.stacked[side] ? t("Show Side by Side") : t("Show Stacked"), run: () => toggleStacked(side) }] : []),
     { separator: true },
-    { label: get().layout.maximized ? t("Restore Size") : t("Maximize Tool Window"), shortcut: "⇧⌘#", run: toggleMaximized },
+    { label: get().layout.maximized ? t("Restore Size") : t("Maximize Tool Window"), shortcut: "⇧⌘.", run: toggleMaximized },
   ];
   };
   return (
