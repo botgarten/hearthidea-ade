@@ -14,11 +14,11 @@ The app itself also serves any Mac developer who runs agent CLIs; the website le
 
 ## Product Purpose
 
-HearthIDEA ADE ("agentic development environment") is a desktop IDE for macOS in which coding agents work next to an IntelliJ-style IDE, each agent, build and Git network operation inside its own nono sandbox (macOS Seatbelt). Success: a developer can let agents change real projects, review, build, run, debug and ship them in one window, without the agent being able to read credentials or write outside the project.
+HIDE ("agentic development environment") is a desktop IDE for macOS in which coding agents work next to an IntelliJ-style IDE, each agent, build and Git network operation inside its own nono sandbox (macOS Seatbelt). Success: a developer can let agents change real projects, review, build, run, debug and ship them in one window, without the agent being able to read credentials or write outside the project.
 
 ## Positioning
 
-The IntelliJ workflow (tool windows, shortcuts, Maven, Spring, debugger) and agent orchestration in one native-feeling Mac app, with every agent sandboxed by default. Hearth brings no model of its own; it keeps the agents the user already pays for in check.
+The IntelliJ workflow (tool windows, shortcuts, Maven, Spring, debugger) and agent orchestration in one native-feeling Mac app, with every agent sandboxed by default. HIDE brings no model of its own; it keeps the agents the user already pays for in check.
 
 ## Operating Context
 
@@ -43,7 +43,7 @@ Current version 2.4.3. Confirmed capabilities:
 
 ## Brand Commitments
 
-- Name "HearthIDEA ADE" (Hearth = hearth/fireplace). The glowing core of the app icon (`src-tauri/icons/icon.png`) is the brand image; the sandbox is the ring around it. Fire wordplay is allowed but used sparingly (confirmed 2026-12-10: "keep Hearth/core, quieter fire").
+- Name "HIDE", always in capitals (from "Hearth IDE"; called "HearthIDEA ADE" until 2.10). Repository, website URL, Homebrew cask and download file keep the `hearthidea` name. The glowing core of the app icon (`src-tauri/icons/icon.png`) is the brand image; the sandbox is the ring around it. Fire wordplay is allowed but used sparingly (confirmed 2026-12-10: "keep Hearth/core, quieter fire").
 - Bilingual site: English and German, same content.
 - Honest tone: a "what works / what's next" status section without overclaiming.
 

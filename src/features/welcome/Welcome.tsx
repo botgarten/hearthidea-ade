@@ -17,7 +17,7 @@ export function Welcome() {
         <div className="welcome-brand">
           <img src="/app-icon.png" alt="" width={40} height={40} />
           <div className="col">
-            <span style={{ fontWeight: 600, color: "var(--fg-strong)" }}>HearthIDEA ADE</span>
+            <span style={{ fontWeight: 600, color: "var(--fg-strong)" }}>HIDE</span>
             <span className="small subtle">2.0</span>
           </div>
         </div>
@@ -39,7 +39,7 @@ export function Welcome() {
         </div>
         {!recent.length ? (
           <div className="welcome-empty">
-            <h2>{t("Welcome to HearthIDEA ADE")}</h2>
+            <h2>{t("Welcome to HIDE")}</h2>
             <p className="muted">{t("Open a folder or clone a repository. Agents, terminals and builds run in the nono sandbox.")}</p>
           </div>
         ) : (

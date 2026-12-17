@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Downloads the pinned nono release for Apple Silicon into Vendor/nono/<version>/nono
 # and verifies it against the checksum pinned below. The Tauri bundle copies it
-# into "HearthIDEA ADE.app/Contents/Helpers/nono" (src-tauri/tauri.conf.json → bundle.macOS.files).
+# into "HIDE.app/Contents/Helpers/nono" (src-tauri/tauri.conf.json → bundle.macOS.files).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

@@ -290,7 +290,7 @@ export default function TestsView() {
   };
   const startTask = async (task: BuildTask) => started(await attempt(() => api.buildStart(root, task.id, lastProfile(task.id)), t("Can't start the tests")));
   const runTests = (e: React.MouseEvent) => {
-    if (!testTasks.length) return notify("info", t("No test task found"), t("HearthIDEA runs the test task of Maven, Gradle, Go, npm (\"test\" script) or make."));
+    if (!testTasks.length) return notify("info", t("No test task found"), t("HIDE runs the test task of Maven, Gradle, Go, npm (\"test\" script) or make."));
     if (testTasks.length === 1) return startTask(testTasks[0].task);
     menu(e, testTasks.map(({ task, project }) => ({ label: `${project.name || project.path || "/"} · ${task.title}`, icon: "run-play" as IconName, run: () => startTask(task) })));
   };

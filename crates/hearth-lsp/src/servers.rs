@@ -1,4 +1,4 @@
-//! The language servers HearthIDEA knows: which files they serve, where they are (HearthIDEA's
+//! The language servers HIDE knows: which files they serve, where they are (HIDE's
 //! own install folder first, then the login shell's PATH), how to start and how to install them.
 //! Servers run on the host, like the editor itself.
 
@@ -106,7 +106,7 @@ impl ServerId {
     }
 }
 
-/// HearthIDEA's own install folder of a server.
+/// HIDE's own install folder of a server.
 pub fn install_dir(id: ServerId) -> PathBuf {
     paths::support_dir().join("language-servers").join(id.key())
 }
@@ -270,7 +270,7 @@ pub struct ServerStatus {
     pub languages: &'static str,
     /// Where it was found; `None` when it isn't installed.
     pub path: Option<String>,
-    /// Installed by HearthIDEA (can be removed again).
+    /// Installed by HIDE (can be removed again).
     pub managed: bool,
     /// What is missing to run or install it.
     pub problem: Option<String>,
@@ -475,7 +475,7 @@ fn tool(name: &str, missing: &str) -> HearthResult<PathBuf> {
     env::which(name).ok_or_else(|| HearthError::not_found(missing))
 }
 
-/// Installs a server into HearthIDEA's own folder (replacing an earlier install). Blocking.
+/// Installs a server into HIDE's own folder (replacing an earlier install). Blocking.
 pub fn install(id: ServerId) -> HearthResult<()> {
     let dir = install_dir(id);
     let parent = dir.parent().expect("install dir has a parent");
@@ -631,7 +631,7 @@ pub fn install_java_debug() -> HearthResult<PathBuf> {
     Ok(jar)
 }
 
-/// Removes HearthIDEA's own install of a server.
+/// Removes HIDE's own install of a server.
 pub fn uninstall(id: ServerId) -> HearthResult<()> {
     let dir = install_dir(id);
     if dir.exists() {

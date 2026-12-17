@@ -55,7 +55,7 @@ pub async fn check_update() -> HearthResult<UpdateInfo> {
     let client = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::limited(5))
         .timeout(std::time::Duration::from_secs(15))
-        .user_agent("HearthIDEA-ADE")
+        .user_agent("HIDE")
         .build()
         .map_err(|e| HearthError::Network(e.to_string()))?;
     let text = client.get(FEED).send().await.and_then(|r| r.error_for_status()).map_err(|e| HearthError::Network(e.to_string()))?;
@@ -92,7 +92,7 @@ pub async fn preview_settings_import(path: String) -> HearthResult<share::Import
         let mut data = Vec::new();
         std::fs::File::open(path)?.take(share::MAX_BYTES + 1).read_to_end(&mut data)?;
         if data.len() as u64 > share::MAX_BYTES {
-            return Err(HearthError::invalid("This is not a HearthIDEA settings file."));
+            return Err(HearthError::invalid("This is not a HIDE settings file."));
         }
         share::preview(&data, &SandboxSettings::load(), &hearth_core::paths::home_str(), &hearth_core::paths::support_str())
     })

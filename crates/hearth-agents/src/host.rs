@@ -1566,7 +1566,7 @@ impl AgentHost {
             "initialize",
             json!({
                 "protocolVersion": 1,
-                "clientInfo": {"name": "hearthidea", "title": "HearthIDEA ADE", "version": env!("CARGO_PKG_VERSION")},
+                "clientInfo": {"name": "hearthidea", "title": "HIDE", "version": env!("CARGO_PKG_VERSION")},
                 "clientCapabilities": {
                     // The agent reads, writes and runs commands itself, inside the sandbox.
                     "fs": {"readTextFile": false, "writeTextFile": false},
@@ -1786,7 +1786,7 @@ impl AgentHost {
                     }
                     // fs/* and terminal/* are not offered: the agent works on its own.
                     Some((None, Some(conn))) => {
-                        conn.respond_error(&rid, -32601, "Not supported by HearthIDEA.")
+                        conn.respond_error(&rid, -32601, "Not supported by HIDE.")
                     }
                     _ => {}
                 }

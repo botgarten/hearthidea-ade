@@ -248,7 +248,7 @@ fn spring_property(dir: &Path, key: &str) -> Option<String> {
     None
 }
 
-/// `management.endpoints.web.exposure.include` for a Spring Boot run started from HearthIDEA:
+/// `management.endpoints.web.exposure.include` for a Spring Boot run started from HIDE:
 /// the project's own list plus the endpoints the Spring view reads (`*` stays `*`).
 pub fn actuator_exposure(dir: &Path) -> String {
     let own = spring_property(dir, "management.endpoints.web.exposure.include").unwrap_or_else(|| "health".into());

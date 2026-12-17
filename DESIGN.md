@@ -1,5 +1,5 @@
 ---
-name: HearthIDEA ADE
+name: HIDE
 description: The app icon at room scale. A glowing core between two pillars, with agents on a dotted orbit, set in midnight indigo.
 colors:
   ink-0: "#090a17"
@@ -131,7 +131,7 @@ components:
     padding: "0.38rem 0.72rem 0.38rem 0.55rem"
 ---
 
-# Design System: HearthIDEA ADE
+# Design System: HIDE
 
 ## Overview
 

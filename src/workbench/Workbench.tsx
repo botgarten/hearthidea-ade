@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useRef, type CSSProperties } from "react";
 import { Icon, IconButton, Split, cx, useMenu, type MenuItem } from "../ui";
 import { get, set, useStore, type Side, type ToolWindowId } from "../lib/store";
-import { chooseProject, closeProject, closeTab, dismiss, hideSide, moveToolWindow, openProject, setSplit, showToolWindow, sideOf, slotOf, toggleToolWindow, refreshGit, isMac } from "../lib/actions";
+import { chooseProject, closeProject, closeTab, dismiss, hideSide, maximizedArea, moveToolWindow, openProject, setSplit, showToolWindow, sideOf, slotOf, toggleMaximized, toggleToolWindow, refreshGit, isMac } from "../lib/actions";
 import { TOOL_WINDOWS, byId } from "./registry";
 import { isSpringRun, useBuildProjects } from "../features/run/buildState";
 import { useT } from "../lib/i18n";
@@ -33,7 +33,7 @@ function ProjectWidget() {
   return (
     <button className="widget bold" aria-haspopup="menu" onClick={(e) => menu(e, items())}>
       <span className="avatar">{(project?.name ?? "H").slice(0, 2).toUpperCase()}</span>
-      <span className="w-text">{project?.name ?? "HearthIDEA ADE"}</span>
+      <span className="w-text">{project?.name ?? "HIDE"}</span>
       <Icon name="chevron-down" className="chev" />
     </button>
   );
@@ -139,7 +139,7 @@ function Area({ side }: { side: Side }) {
   const second = useStore((s) => s.layout.split[side]);
   const stacked = useStore((s) => !!s.layout.stacked[side]);
   const size = useStore((s) => s.layout.size[side]);
-  const maximized = useStore((s) => s.layout.maximized && s.active === side);
+  const maximized = useStore((s) => maximizedArea(s) === side);
   if (!id && !second) return null;
   return (
     <div
@@ -259,7 +259,7 @@ function useKeymap() {
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const mod = isMac() ? e.metaKey : e.ctrlKey;
-      const { project, activeTab, layout, active } = get();
+      const { project, activeTab, active } = get();
       if (e.key === "Shift" && !e.repeat && !mod && !e.altKey) {
         const now = Date.now();
         if (now - lastShift.current < 350 && project) {
@@ -290,7 +290,8 @@ function useKeymap() {
       if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "a") { e.preventDefault(); set({ dialog: { kind: "startAgent" } }); return; }
       if (mod && e.shiftKey && e.key.toLowerCase() === "c") { e.preventDefault(); toggleToolWindow("chat"); return; }
       if (e.altKey && e.key === "F12") { e.preventDefault(); toggleToolWindow("terminal"); return; }
-      if (mod && e.shiftKey && e.key === "'") { e.preventDefault(); set({ layout: { ...layout, maximized: !layout.maximized } }); return; }
+      // ⇧⌘#: with ⌘ held the WebView may report the German # key as "#" or as its shifted "'".
+      if (mod && e.shiftKey && !e.altKey && (e.key === "#" || e.key === "'")) { e.preventDefault(); if (!e.repeat) toggleMaximized(); return; }
       if (e.shiftKey && e.key === "Escape" && active !== "editor") { e.preventDefault(); hideSide(active); return; }
       if (e.key === "Escape" && active !== "editor" && !document.querySelector(".popup, .dialog, .se")) {
         set({ active: "editor" });
@@ -307,6 +308,7 @@ function useKeymap() {
 export function Workbench() {
   const project = useStore((s) => s.project);
   const layout = useStore((s) => s.layout);
+  const editorMaximized = useStore((s) => maximizedArea(s) === "editor");
   const searchOpen = useStore((s) => s.searchOpen);
   const settingsOpen = useStore((s) => s.settingsOpen);
   useKeymap();
@@ -337,7 +339,7 @@ export function Workbench() {
           <div className="grid" style={style} data-maximized={layout.maximized || undefined}>
             <Area side="left" />
             {shown("left") && <GapHandle side="left" />}
-            <div className="island area-editor" data-focus-scope onMouseDown={() => get().active !== "editor" && set({ active: "editor" })}>
+            <div className="island area-editor" data-max={editorMaximized || undefined} data-focus-scope onMouseDown={() => get().active !== "editor" && set({ active: "editor" })}>
               <EditorArea />
             </div>
             {shown("right") && <GapHandle side="right" />}

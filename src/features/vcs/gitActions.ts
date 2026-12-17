@@ -3,7 +3,7 @@ import { get } from "../../lib/store";
 import { fail, notify, refreshGit } from "../../lib/actions";
 import { t } from "../../lib/i18n";
 
-/** Git console: every command HearthIDEA runs, with its output (IDEA's Git › Console tab). */
+/** Git console: every command HIDE runs, with its output (IDEA's Git › Console tab). */
 export interface ConsoleEntry { time: number; command: string; output: string; ok: boolean }
 const entries: ConsoleEntry[] = [];
 const subs = new Set<() => void>();

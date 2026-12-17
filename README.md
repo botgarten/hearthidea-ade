@@ -1,6 +1,6 @@
-# HearthIDEA ADE
+# HIDE
 
-HearthIDEA ADE (agentic development environment) is Hearth IDE rebuilt on Rust + Tauri 2 + React/TypeScript, with an IntelliJ (Islands) look and feel
+HIDE (agentic development environment) is Hearth IDE rebuilt on Rust + Tauri 2 + React/TypeScript, with an IntelliJ (Islands) look and feel
 modelled on OpenIDEA.
 
 Website: https://botgarten.github.io/hearthidea-ade/
@@ -21,7 +21,7 @@ The cask follows new releases automatically (hourly). Until releases are notariz
 the quarantine flag after installing so that Gatekeeper lets the app start.
 
 The script downloads the latest release, checks its SHA-256 and installs
-"HearthIDEA ADE.app" into Applications. Run it again to update; the app also checks for updates
+"HIDE.app" into Applications. Run it again to update; the app also checks for updates
 on start. Releases are cut with `scripts/release.sh vX.Y.Z` (GitHub Actions builds and publishes them).
 
 ## Layout
@@ -61,6 +61,6 @@ cargo test --workspace # backend tests
 npm run tauri build    # .app / .dmg
 ```
 
-HearthIDEA ADE uses its own bundle identifier (`dev.hearth.ide2`) and therefore runs side by side
+HIDE was called "HearthIDEA ADE" up to 2.10; repository, cask and download keep that name. It uses its own bundle identifier (`dev.hearth.ide2`) and therefore runs side by side
 with the classic Hearth IDE. Project files (`.hearth/specs`, `.hearth/steering`, `.hearth/hooks`,
 `.hearth/tasks.json`) are compatible with the classic Hearth IDE.

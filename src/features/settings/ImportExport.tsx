@@ -15,7 +15,7 @@ export function ImportExport({ onImported }: { onImported: () => void }) {
   const [pending, setPending] = useState<SettingsImport | null>(null);
 
   const exportFile = async () => {
-    const path = await saveDialog({ defaultPath: "hearthidea-settings.json", filters: FILTERS });
+    const path = await saveDialog({ defaultPath: "hide-settings.json", filters: FILTERS });
     if (!path) return;
     const ok = await attempt(() => api.exportSettings(path, sharedPrefs(get().prefs)).then(() => true), "Can't export the settings");
     if (ok) notify("success", t("Settings exported"), t("Without credentials and project-specific rules."));

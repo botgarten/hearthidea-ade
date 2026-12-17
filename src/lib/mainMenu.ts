@@ -30,7 +30,7 @@ export async function checkForUpdates() {
   const u = await attempt(() => api.checkUpdate());
   if (!u) return;
   if (u.available) notifyUpdate(u);
-  else notify("success", t("HearthIDEA is up to date."));
+  else notify("success", t("HIDE is up to date."));
 }
 
 /** Handles ids sent by the native menu (src-tauri/src/menu.rs). */

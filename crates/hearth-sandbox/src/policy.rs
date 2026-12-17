@@ -118,7 +118,7 @@ impl SandboxPolicy {
         let keychains = format!("{}/Library/Keychains", c.home);
         let mut p = SandboxPolicy {
             name: format!("hearth-{}", purpose.slug()),
-            description: format!("HearthIDEA ADE: {} (generated, do not edit)", purpose.title()),
+            description: format!("HIDE: {} (generated, do not edit)", purpose.title()),
             ..Default::default()
         };
         p.groups = RUNTIME_GROUPS.iter().chain(spec.groups.iter()).map(|s| s.to_string()).collect();

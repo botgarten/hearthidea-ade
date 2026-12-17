@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HearthIDEA ADE – Dein IntelliJ-Workflow. Die Agents bleiben im Orbit.</title>
-<meta name="description" content="HearthIDEA ADE ist eine IDE im IntelliJ-Stil für macOS mit Spring Boot, Maven und Java-Debugger, in der Claude Code, Codex, GitHub Copilot CLI, OpenCode und Gemini CLI in einer nono-Sandbox laufen.">
-<meta property="og:title" content="HearthIDEA ADE">
+<title>HIDE – Dein IntelliJ-Workflow. Die Agents bleiben im Orbit.</title>
+<meta name="description" content="HIDE ist eine IDE im IntelliJ-Stil für macOS mit Spring Boot, Maven und Java-Debugger, in der Claude Code, Codex, GitHub Copilot CLI, OpenCode und Gemini CLI in einer nono-Sandbox laufen.">
+<meta property="og:title" content="HIDE">
 <meta property="og:description" content="Dein IntelliJ-Workflow. Die Agents bleiben im Orbit. Spring Boot, Maven und ein echter Debugger – jeder Agent in einer Sandbox auf deinem Mac.">
 <meta property="og:image" content="https://botgarten.github.io/hearthidea-ade/assets/app-de.webp">
 <meta property="og:locale" content="de_DE">
@@ -23,9 +23,9 @@
 <body>
 <div class="wrap">
   <header class="top">
-    <a class="mark" href="./" aria-label="HearthIDEA ADE – Startseite">
+    <a class="mark" href="./" aria-label="HIDE – Startseite">
       <img src="../assets/hearth-icon.webp" alt="" width="38" height="38">
-      HearthIDEA ADE <span class="version">v2.9</span>
+      HIDE <span class="version">v2.9</span>
     </a>
     <nav aria-label="Abschnitte">
       <a href="#ide">IDE + Agents</a>
@@ -95,7 +95,7 @@
         </div>
         <div class="pillar">
           <h3>Agents, die du schon bezahlst</h3>
-          <p>Kein eigenes Modell: Hearth startet die CLIs, die du nutzt, mit deinen Logins, nebeneinander.</p>
+          <p>Kein eigenes Modell: HIDE startet die CLIs, die du nutzt, mit deinen Logins, nebeneinander.</p>
           <ul>
             <li><b>Agent-Chat</b><span>Ganz oben in der linken Leiste, bei Neuinstallationen geöffnet: ein Tab pro Sitzung (<kbd>⌘⇧C</kbd>) mit Status, Laufzeit und Sandbox-Badge</span></li>
             <li><b>Nativer Chat</b><span>Experimentell: GitHub Copilot CLI und Claude Code als echtes Chatfenster – formatierte Antworten, Diffs, Plan, Freigabe-Karten, Modell- und Aufwand-Auswahl; jederzeit zum Terminal und zurück</span></li>
@@ -201,7 +201,7 @@
 
     <section id="specs" aria-labelledby="specs-h">
       <h2 id="specs-h">Erst die Spec. <span class="lit">Dann der Code.</span></h2>
-      <p class="section-lede">Bei größeren Änderungen führt Hearth deinen Agent in sieben Schritten vom Issue bis zum gepushten Commit (KissSDD). Agents schreiben und prüfen; du gibst an jedem Tor frei.</p>
+      <p class="section-lede">Bei größeren Änderungen führt HIDE deinen Agent in sieben Schritten vom Issue bis zum gepushten Commit (KissSDD). Agents schreiben und prüfen; du gibst an jedem Tor frei.</p>
       <ol class="journey">
         <li><span class="node" aria-hidden="true"></span><span class="file">requirements.md</span><h3>Funktionale Spec</h3><p>User Stories und Akzeptanzkriterien: <code>WHEN … THEN … SHALL</code></p><span class="gate">du gibst frei · parallel zu 2</span></li>
         <li><span class="node" aria-hidden="true"></span><span class="file">steering/tech.md</span><h3>Technische Spec</h3><p>Projektweit: Java, Spring Boot, Angular oder Vue, Build- und Testbefehle.</p><span class="gate">du gibst frei</span></li>
@@ -213,7 +213,7 @@
       </ol>
 
       <h3 class="subhead">Hooks halten den Agent ehrlich.</h3>
-      <p>Am Ende eines Durchgangs schaut Hearth, was der Agent geändert hat, und führt deine Hooks aus – einen Prompt für den Agent oder einen Befehl in der Sandbox. Kiros <code>.kiro/specs</code> und <code>.kiro/hooks</code> funktionieren auch.</p>
+      <p>Am Ende eines Durchgangs schaut HIDE, was der Agent geändert hat, und führt deine Hooks aus – einen Prompt für den Agent oder einen Befehl in der Sandbox. Kiros <code>.kiro/specs</code> und <code>.kiro/hooks</code> funktionieren auch.</p>
       <ul class="hooks">
         <li><span class="when">Agent speichert <code>\.java$</code></span><span class="then">„Passe die Tests für diese Klassen an und führe sie aus.“</span></li>
         <li><span class="when">Agent speichert <code>pom.xml</code></span><span class="then"><code>mvn -q verify</code> in der Sandbox; schlägt es fehl, geht die Ausgabe zurück an den Agent.</span></li>
@@ -223,7 +223,7 @@
 
     <section id="checks" aria-labelledby="checks-h">
       <h2 id="checks-h">Prüf, was <span class="lit">der Agent gebaut hat.</span></h2>
-      <p class="section-lede">Einen Diff freizugeben fällt leichter, wenn du seine Form siehst. Hearth zeigt, wie deine Tests verteilt sind, wie die Architektur zusammenhängt und warum der Agent so entschieden hat.</p>
+      <p class="section-lede">Einen Diff freizugeben fällt leichter, wenn du seine Form siehst. HIDE zeigt, wie deine Tests verteilt sind, wie die Architektur zusammenhängt und warum der Agent so entschieden hat.</p>
 
       <div class="spread">
         <figure class="shot">
@@ -235,7 +235,7 @@
         </figure>
         <div class="copytext">
           <h3>Eine Testpyramide aus deinen Quellen</h3>
-          <p>Hearth zählt Unit-, Komponenten-, Integrations- und Systemtests nach Name, Ordner und Imports – JUnit, Testcontainers, Playwright oder Cypress –, noch bevor etwas läuft.</p>
+          <p>HIDE zählt Unit-, Komponenten-, Integrations- und Systemtests nach Name, Ordner und Imports – JUnit, Testcontainers, Playwright oder Cypress –, noch bevor etwas läuft.</p>
           <ul class="points teal">
             <li><b>Ein Urteil über die Form</b>Pyramide, Sanduhr, Eistüte oder Trophy, mit konkreten Hinweisen – und einem Agent, der sie ausbalanciert.</li>
             <li><b>Ebene × Qualitätsziel</b>Welche Ebenen Korrektheit, Performance, Zuverlässigkeit, Security und Usability prüfen – und wo nichts prüft.</li>
@@ -277,7 +277,7 @@
       <figure class="shot" style="margin-top: clamp(3rem, 6vw, 5rem)">
         <div class="shot-frame">
           <img src="../assets/app-de.webp" width="2400" height="1433" loading="lazy" decoding="async"
-               alt="HearthIDEA ADE im dunklen Theme: links Projektbaum und eine Java-Datei, rechts der Agent-Chat mit Claude Code bei der Arbeit in der Sandbox, unten der CI/CD-Pipeline-Graph.">
+               alt="HIDE im dunklen Theme: links Projektbaum und eine Java-Datei, rechts der Agent-Chat mit Claude Code bei der Arbeit in der Sandbox, unten der CI/CD-Pipeline-Graph.">
         </div>
         <figcaption>Claude Code baut Gutscheine in den Checkout des Demo-Shops ein, in der Sandbox, während unten CI läuft.</figcaption>
       </figure>
@@ -350,7 +350,7 @@
   </main>
 
   <footer>
-    <span>HearthIDEA ADE · MIT-Lizenz · kein Konto, keine Telemetrie · Nachfolger von <a href="https://botgarten.github.io/hearth-ide/">Hearth IDE</a></span>
+    <span>HIDE · MIT-Lizenz · kein Konto, keine Telemetrie · Nachfolger von <a href="https://botgarten.github.io/hearth-ide/">Hearth IDE</a></span>
     <span>Sandbox: <a href="https://github.com/nolabs-ai/nono">nono</a> (Apache-2.0)</span>
   </footer>
 </div>

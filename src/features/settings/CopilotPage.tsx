@@ -1,5 +1,5 @@
 // Settings › Tools › Agents › GitHub Copilot CLI: the CLI's own settings, read and changed with
-// `copilot config` inside the sandbox, plus HearthIDEA's experimental native chat.
+// `copilot config` inside the sandbox, plus HIDE's experimental native chat.
 import { useEffect, useMemo, useState } from "react";
 import { api, type CopilotScope, type CopilotSettingHelp } from "../../lib/ipc";
 import { set, setPrefs, useStore } from "../../lib/store";
@@ -76,7 +76,7 @@ export function CopilotPage() {
   if (!root) {
     return (
       <Section title="GitHub Copilot CLI">
-        <div className="banner"><Icon name="info" /><span className="grow">{t("Open a project: HearthIDEA reads the Copilot settings with the CLI in the sandbox of a project.")}</span></div>
+        <div className="banner"><Icon name="info" /><span className="grow">{t("Open a project: HIDE reads the Copilot settings with the CLI in the sandbox of a project.")}</span></div>
       </Section>
     );
   }
@@ -128,12 +128,12 @@ export function CopilotPage() {
         <Icon name="agent-copilot" size={28} />
         <div className="col grow">
           <strong>GitHub Copilot CLI</strong>
-          <span className="small subtle">{t("These are the CLI's own settings. HearthIDEA changes them with “copilot config” in the sandbox; the CLI checks every value. They apply to new sessions.")}</span>
+          <span className="small subtle">{t("These are the CLI's own settings. HIDE changes them with “copilot config” in the sandbox; the CLI checks every value. They apply to new sessions.")}</span>
         </div>
         <Button small icon="add" onClick={() => set({ settingsOpen: null, dialog: { kind: "startAgent", data: { kind: "copilot" } } })}>{t("New Copilot Session…")}</Button>
       </div>
 
-      <Section title={t("HearthIDEA")}>
+      <Section title={t("HIDE")}>
         <Row label={t("Native chat window (experimental)")} hint={t("New Copilot sessions open as chat instead of a terminal. Switch any session with the button in its toolbar.")}>
           <Toggle on={prefs.copilotChat} onChange={(v) => setPrefs({ copilotChat: v })} />
         </Row>
@@ -165,7 +165,7 @@ export function CopilotPage() {
             {user && select("defaultPermissionMode", t("Approvals"), ["manual", "assisted", "allow-all"],
               t("manual: Copilot asks before writing files and running commands. assisted: an AI judge approves what looks safe (not a security boundary). allow-all: never asks."))}
             {user && select("defaultMode", t("Start in mode"), ["interactive", "plan", "autopilot"])}
-            {user && bool("askUser", t("Clarifying questions"), t("Copilot may ask structured questions; HearthIDEA shows them as a form in the chat."))}
+            {user && bool("askUser", t("Clarifying questions"), t("Copilot may ask structured questions; HIDE shows them as a form in the chat."))}
           </Section>
           {user && list("allowedUrls", t("Allowed URLs"), "github.com, *.example.com, https://docs.example.com")}
           {list("deniedUrls", t("Denied URLs"), "example.com")}

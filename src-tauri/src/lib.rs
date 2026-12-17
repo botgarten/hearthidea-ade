@@ -54,5 +54,5 @@ pub fn run() {
         })
         .invoke_handler(commands::handler())
         .run(tauri::generate_context!())
-        .expect("error while running HearthIDEA ADE");
+        .expect("error while running HIDE");
 }

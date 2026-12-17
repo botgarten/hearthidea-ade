@@ -328,7 +328,7 @@ export function CodeEditor({ tabId, path }: { tabId: string; path: string }) {
   if (!content) return <div className="editor-body" />;
   if (content.image) return <div className="image-view"><img src={content.image} alt={path} /></div>;
   if (content.tooLarge) return <Empty title={t("The file is too large to open")} />;
-  if (content.binary) return <Empty title={t("Binary file")}>{t("HearthIDEA doesn't show binary content.")}</Empty>;
+  if (content.binary) return <Empty title={t("Binary file")}>{t("HIDE doesn't show binary content.")}</Empty>;
   return (
     <div className="editor-body" style={{ flexDirection: "row" }}>
       {isMarkdown && (

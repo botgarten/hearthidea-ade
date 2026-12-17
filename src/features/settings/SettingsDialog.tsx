@@ -24,7 +24,7 @@ interface PageDef { id: Page; label: string; icon?: IconName; children?: PageDef
 const TREE: PageDef[] = [
   {
     id: "group:appearance", label: "Appearance & Behavior",
-    description: "Look and feel of HearthIDEA: theme, fonts, notifications and how the IDE starts.",
+    description: "Look and feel of HIDE: theme, fonts, notifications and how the IDE starts.",
     children: [
       { id: "appearance", label: "Appearance", keywords: ["theme", "dark", "light", "storm", "solarized", "font", "compact", "size", "scroll"] },
       { id: "notifications", label: "Notifications", keywords: ["balloon", "attention", "popup", "agent"] },
@@ -250,7 +250,7 @@ function JdkPage() {
     if (await attempt(() => api.saveSandboxSettings(next), "Can't save the JDK") !== undefined) setS(next);
   };
   return (
-    <Section title={t("JDK for builds")} hint={t("Used for Maven and Gradle runs in this project, with or without the sandbox. Without a choice HearthIDEA uses JAVA_HOME of your login shell, otherwise the default of the build tool.")}>
+    <Section title={t("JDK for builds")} hint={t("Used for Maven and Gradle runs in this project, with or without the sandbox. Without a choice HIDE uses JAVA_HOME of your login shell, otherwise the default of the build tool.")}>
       <div className="set-sub"><span className="subtle mono">{root.replace(/^\/Users\/[^/]+/, "~")}</span></div>
       <Row label={t("JDK")} hint={defaultJdk ? `JAVA_HOME: ${defaultInfo ? label(defaultInfo) : defaultJdk}` : undefined}>
         <select className="select" style={{ width: 260 }} value={chosen} onChange={(e) => choose(e.target.value)}>
@@ -413,7 +413,7 @@ function LanguageServersPage() {
     if (done) notify("success", done, s.name);
   };
   return (
-    <Section title={t("Language Servers")} hint={t("Code completion in the editor comes from these servers. HearthIDEA starts them on the host when you open a file of their language. Servers installed here live in HearthIDEA's own folder; servers on your PATH are used otherwise.")}>
+    <Section title={t("Language Servers")} hint={t("Code completion in the editor comes from these servers. HIDE starts them on the host when you open a file of their language. Servers installed here live in HIDE's own folder; servers on your PATH are used otherwise.")}>
       <div className="list-editor">
         <div className="le-body">
           {!servers && <div className="le-empty">{t("Loading…")}</div>}
@@ -456,12 +456,12 @@ function UpdatesPage() {
   useEffect(() => { api.appInfo().then(setInfo).catch(() => {}); }, []);
   return (
     <Section title={t("Updates")}>
-      <Row label={`HearthIDEA ADE ${info?.version ?? ""}`} hint={`nono ${info?.nonoVersion ?? ""} ${info?.nono ? `· ${info.nono}` : `· ${t("not found")}`}`}>
+      <Row label={`HIDE ${info?.version ?? ""}`} hint={`nono ${info?.nonoVersion ?? ""} ${info?.nono ? `· ${info.nono}` : `· ${t("not found")}`}`}>
         <Button onClick={() => attempt(() => api.checkUpdate()).then((u) => u && setUpd(u))}>{t("Check Now")}</Button>
       </Row>
       {upd && (upd.available ? (
         <div className="banner rounded"><Icon name="info" /><span className="grow">{t("Version")} {upd.latest} {t("is available")}.{upd.homebrew && <> {t("Update with Homebrew:")} <code>{BREW_UPGRADE}</code></>}</span><Button small variant="primary" onClick={updateAction(upd).run}>{updateAction(upd).label}</Button></div>
-      ) : <div className="subtle">{t("HearthIDEA is up to date.")}</div>)}
+      ) : <div className="subtle">{t("HIDE is up to date.")}</div>)}
       <Row label={t("Check for updates on start")}><Toggle on={prefs.checkUpdates} onChange={(v) => setPrefs({ checkUpdates: v })} /></Row>
     </Section>
   );
@@ -471,7 +471,7 @@ const KEYMAP: { group: string; items: [string, string][] }[] = [
   { group: "General", items: [["Settings…", "⌘,"], ["Search Everywhere", "⇧⇧"], ["Find Action…", "⌘⇧A"], ["Open Project…", "⌘O"], ["Close Tab", "⌘W"]] },
   { group: "Navigation", items: [["Go to File…", "⌘⇧O"], ["Go to Symbol…", "⌘⌥O"], ["Recent Files", "⌘E"], ["Go to Declaration", "⌘B"], ["Find Usages", "⌥F7"], ["Find in Files…", "⌘⇧F"]] },
   { group: "Agents", items: [["New Agent Session…", "⌃⇧A"], ["Switch Session…", "⌃⇥"], ["All Sessions…", "⌘⇧E"], ["Agent Chat", "⌘⇧C"], ["Agents", "⌘2"]] },
-  { group: "Tool Windows", items: [["Project", "⌘1"], ["Commit", "⌘0"], ["Find", "⌘3"], ["Run", "⌘4"], ["Services", "⌘8"], ["Git", "⌘9"], ["Terminal", "⌥F12"], ["Maximize Tool Window", "⌘⇧'"], ["Hide Tool Window", "⇧Esc"], ["Back to Editor", "Esc"]] },
+  { group: "Tool Windows", items: [["Project", "⌘1"], ["Commit", "⌘0"], ["Find", "⌘3"], ["Run", "⌘4"], ["Services", "⌘8"], ["Git", "⌘9"], ["Terminal", "⌥F12"], ["Maximize Tool Window", "⌘⇧#"], ["Hide Tool Window", "⇧Esc"], ["Back to Editor", "Esc"]] },
   { group: "Version Control", items: [["Commit…", "⌘K"], ["Update Project…", "⌘T"]] },
   { group: "Editor", items: [["Save", "⌘S"], ["Duplicate Line", "⌘D"], ["Delete Line", "⌘⌫"], ["Find", "⌘F"], ["Basic Completion", "⌃Space"], ["Undo", "⌘Z"], ["Redo", "⌘⇧Z"]] },
 ];
@@ -563,7 +563,7 @@ function NotificationsPage() {
         </Row>
       </Section>
       <Section title={t("Agents")}>
-        <Row label={t("System notification when an agent needs input")} hint={t("Only while HearthIDEA is in the background.")}>
+        <Row label={t("System notification when an agent needs input")} hint={t("Only while HIDE is in the background.")}>
           <Toggle on={prefs.notifyAttention} onChange={(v) => setPrefs({ notifyAttention: v })} />
         </Row>
       </Section>

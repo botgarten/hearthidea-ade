@@ -119,7 +119,7 @@ pub async fn fs_write(directory: String, path: String, text: String) -> HearthRe
     blocking(move || {
         let p = safe(&r, &path)?;
         if std::fs::symlink_metadata(&p).map(|m| m.file_type().is_symlink()).unwrap_or(false) {
-            return Err(HearthError::invalid("Hearth doesn't write through symbolic links."));
+            return Err(HearthError::invalid("HIDE doesn't write through symbolic links."));
         }
         std::fs::write(p, text)?;
         Ok(())

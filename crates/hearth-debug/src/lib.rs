@@ -121,7 +121,7 @@ impl Debugger {
             s.request(
                 "initialize",
                 json!({
-                    "clientID": "hearthidea", "clientName": "HearthIDEA", "adapterID": "java", "locale": "en",
+                    "clientID": "hearthidea", "clientName": "HIDE", "adapterID": "java", "locale": "en",
                     "linesStartAt1": true, "columnsStartAt1": true, "pathFormat": "path",
                     "supportsVariableType": true, "supportsVariablePaging": false, "supportsRunInTerminalRequest": false,
                 }),

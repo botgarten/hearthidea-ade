@@ -1,6 +1,6 @@
 # Architecture
 
-HearthIDEA ADE is a desktop app built on **Tauri 2**: a React/TypeScript frontend in a webview, and a Rust backend split into domain crates (`crates/hearth-*`). `src-tauri` is only glue: it owns the app state, exposes the crates as IPC commands and forwards their events to the UI. Agents, builds, Git and language servers run as child processes, most of them inside a **nono** sandbox (Seatbelt on macOS).
+HIDE is a desktop app built on **Tauri 2**: a React/TypeScript frontend in a webview, and a Rust backend split into domain crates (`crates/hearth-*`). `src-tauri` is only glue: it owns the app state, exposes the crates as IPC commands and forwards their events to the UI. Agents, builds, Git and language servers run as child processes, most of them inside a **nono** sandbox (Seatbelt on macOS).
 
 ## 1. System overview
 

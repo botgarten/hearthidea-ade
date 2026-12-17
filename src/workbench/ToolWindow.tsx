@@ -1,7 +1,7 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { IconButton, Tabs, useMenu, type IconName, type MenuItem } from "../ui";
-import { hideToolWindow, moveToolWindow, setSplit, sideOf, slotOf, toggleStacked } from "../lib/actions";
-import { set, get, type ToolWindowId } from "../lib/store";
+import { hideToolWindow, moveToolWindow, setSplit, sideOf, slotOf, toggleMaximized, toggleStacked } from "../lib/actions";
+import { get, type ToolWindowId } from "../lib/store";
 import { t } from "../lib/i18n";
 
 /**
@@ -17,6 +17,16 @@ export function ToolWindow<T extends string>({ id, title, tabs, actions, childre
   children: ReactNode;
 }) {
   const menu = useMenu();
+  const header = useRef<HTMLElement>(null);
+  const actionsBox = useRef<HTMLDivElement>(null);
+  // The actions float over the tabs: the strip gets that much room at its end (ui.css), so the
+  // last tab can be scrolled out from under them.
+  useLayoutEffect(() => {
+    const box = actionsBox.current!;
+    const ro = new ResizeObserver(() => header.current?.style.setProperty("--tw-actions-w", `${box.offsetWidth}px`));
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, []);
   // Built on click: the layout may have changed since this window last rendered.
   const options = (): MenuItem[] => {
   const side = sideOf(id);
@@ -33,15 +43,15 @@ export function ToolWindow<T extends string>({ id, title, tabs, actions, childre
       : { label: t("Show Split (Next to the Other)"), run: () => setSplit(id, true) },
     ...(splitShown ? [{ label: get().layout.stacked[side] ? t("Show Side by Side") : t("Show Stacked"), run: () => toggleStacked(side) }] : []),
     { separator: true },
-    { label: get().layout.maximized ? t("Restore Size") : t("Maximize Tool Window"), shortcut: "⇧⌘'", run: () => set((s) => ({ layout: { ...s.layout, maximized: !s.layout.maximized } })) },
+    { label: get().layout.maximized ? t("Restore Size") : t("Maximize Tool Window"), shortcut: "⇧⌘#", run: toggleMaximized },
   ];
   };
   return (
     <section className="tw" data-focus-scope tabIndex={-1} aria-label={title}>
-      <header className={`tw-header${tabs ? " tabbed" : ""}`}>
+      <header ref={header} className={`tw-header${tabs ? " tabbed" : ""}`}>
         <span className="tw-title">{title}</span>
         {tabs && <Tabs items={tabs.items} value={tabs.value} onChange={tabs.onChange} onClose={tabs.onClose} />}
-        <div className="tw-actions">
+        <div ref={actionsBox} className="tw-actions">
           {actions}
           <IconButton icon="more" title={t("Options")} onClick={(e) => menu(e, options())} />
           <IconButton icon="hide" title={t("Hide")} shortcut="⇧⎋" onClick={() => hideToolWindow(id)} />

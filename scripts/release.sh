@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cuts a HearthIDEA ADE release (Apple Silicon only).
+# Cuts a HIDE release (Apple Silicon only).
 #
 #   scripts/release.sh v2.0.0          (or a pre-release: v2.1.0-beta.1)
 #
@@ -60,7 +60,7 @@ git add CHANGELOG.md package.json package-lock.json Cargo.toml src-tauri/tauri.c
 git commit -q -m "Release $VERSION"
 
 step "Tag and push"
-git tag -a "$VERSION" -m "HearthIDEA ADE $VERSION"
+git tag -a "$VERSION" -m "HIDE $VERSION"
 git push origin main "$VERSION"
 echo "GitHub Actions baut und veröffentlicht jetzt das Release: https://github.com/$REPO/actions"
 echo "Danach: https://github.com/$REPO/releases/tag/$VERSION"

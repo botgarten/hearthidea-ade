@@ -3,7 +3,7 @@ name = "hearth-ide"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "HearthIDEA ADE 2.0: agent sessions, sandbox and the IntelliJ workbench"
+description = "HIDE 2.0: agent sessions, sandbox and the IntelliJ workbench"
 
 [lib]
 name = "hearth_app"

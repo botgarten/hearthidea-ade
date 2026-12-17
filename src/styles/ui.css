@@ -387,6 +387,7 @@ kbd, .kbd { font-family: var(--font-keys, var(--font-ui)); font-size: var(--fs-s
 .tw-header.tabbed { border-bottom: 1px solid var(--border); }
 .tw-title { flex: none; padding: 0 4px; max-width: 50%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--fg-strong); font-weight: 500; }
 .tw-header .tabs { flex: 0 1 auto; min-width: 0; margin-left: 6px; }
+.tw-header .tabs::after { content: ""; flex: none; width: var(--tw-actions-w, 0px); height: 1px; }
 .tw-header { position: relative; }
 /* Actions float over the tabs while hovered instead of reserving space (narrow side windows). */
 .tw-header .tw-actions { position: absolute; right: 6px; top: 0; bottom: 0; padding-left: 16px; background: linear-gradient(to right, transparent, var(--bg-island) 14px); }

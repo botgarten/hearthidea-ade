@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <!-- HearthIDEA ADE app icon. Rendered by scripts/make-icon.sh. -->
+  <!-- HIDE app icon. Rendered by scripts/make-icon.sh. -->
   <defs>
     <linearGradient id="bg" x1="0.15" y1="0" x2="0.85" y2="1">
       <stop offset="0" stop-color="#1d1f3f"/>

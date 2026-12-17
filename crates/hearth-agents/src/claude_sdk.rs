@@ -628,7 +628,7 @@ impl Bridge {
         if req.get("subtype").and_then(Value::as_str) != Some("can_use_tool") {
             let _ = self.write(&json!({
                 "type": "control_response",
-                "response": {"subtype": "error", "request_id": request_id, "error": "Not supported by HearthIDEA."},
+                "response": {"subtype": "error", "request_id": request_id, "error": "Not supported by HIDE."},
             }));
             return;
         }

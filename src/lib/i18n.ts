@@ -32,7 +32,7 @@ const DE: Record<string, string> = {
   "Requirements": "Anforderungen", "Design": "Design", "Approve": "Freigeben", "New Spec…": "Neue Spec…",
   "Pipelines": "Pipelines", "Jobs": "Jobs", "Token": "Token", "Retry": "Erneut versuchen",
   "Passed": "Bestanden", "Failed": "Fehlgeschlagen", "Skipped": "Übersprungen", "Coverage": "Abdeckung",
-  "No changes": "Keine Änderungen", "Welcome to HearthIDEA": "Willkommen bei HearthIDEA",
+  "No changes": "Keine Änderungen",
 };
 
 export function t(s: string): string {

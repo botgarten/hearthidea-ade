@@ -247,7 +247,7 @@ function RequestsTab() {
   if (!remote.hasReadToken)
     return (
       <Empty title={`${t("Connect to")} ${remote.provider}`}>
-        <span className="subtle">{t("HearthIDEA needs an access token to read")} {noun}.</span>
+        <span className="subtle">{t("HIDE needs an access token to read")} {noun}.</span>
         <button className="btn primary" style={{ marginTop: 8 }} onClick={() => set({ dialog: { kind: "ciToken", data: remote } })}>{t("Add Token…")}</button>
       </Empty>
     );
@@ -301,7 +301,7 @@ function ConsoleTab() {
         <IconButton icon="delete" size="small" title={t("Clear All")} onClick={gitConsole.clear} />
       </div>
       <pre className="console wrap" role="log">
-        {!list.length && <div className="sys">{t("Git commands run by HearthIDEA appear here.")}</div>}
+        {!list.length && <div className="sys">{t("Git commands run by HIDE appear here.")}</div>}
         {list.map((e, i) => (
           <div key={i}>
             <div className="subtle">{new Date(e.time).toLocaleTimeString()}: <span className={e.ok ? undefined : "err"}>{e.command}</span></div>

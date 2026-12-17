@@ -236,7 +236,7 @@ pub fn protected_reason(resolved: &str, home: &str, support: &str) -> Option<Str
         return Some("This folder contains credentials and stays blocked.".into());
     }
     if configuration.iter().any(overlaps) {
-        return Some("This folder contains settings of Hearth, macOS or an agent and stays blocked.".into());
+        return Some("This folder contains settings of HIDE, macOS or an agent and stays blocked.".into());
     }
     None
 }

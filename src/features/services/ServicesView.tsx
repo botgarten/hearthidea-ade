@@ -207,7 +207,7 @@ function EnginePane({ e, error, count, offerLima, onNew, onStarted }: { e: Conta
       </div>
       {error && <div className="banner error"><Icon name="error" /><span className="grow selectable">{error}</span></div>}
       <Empty title={t(e.detail)}>
-        {e.kind === "lima" && e.running && <span className="subtle small">{t("This VM runs containerd; HearthIDEA uses nerdctl inside it.")}</span>}
+        {e.kind === "lima" && e.running && <span className="subtle small">{t("This VM runs containerd; HIDE uses nerdctl inside it.")}</span>}
         {e.canStart && <Button variant="primary" onClick={() => startEngine(e, onStarted)}>{t("Start VM")}</Button>}
         {e.running && <Button onClick={onNew}>{t("New Container…")}</Button>}
         {!e.running && !e.canStart && <span className="subtle small">{t("Start the engine (e.g. Docker Desktop) and refresh.")}</span>}

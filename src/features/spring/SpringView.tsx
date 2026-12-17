@@ -159,7 +159,7 @@ function Body({ reply, running, app, children }: {
   return (
     <Empty title={`${t("Endpoint not available")} (HTTP ${reply.code})`}>
       <span className="subtle">
-        {t("Restart the app from HearthIDEA – it then exposes beans, mappings, health and env on localhost. Or add them to management.endpoints.web.exposure.include.")}
+        {t("Restart the app from HIDE – it then exposes beans, mappings, health and env on localhost. Or add them to management.endpoints.web.exposure.include.")}
       </span>
       <span className="subtle mono small">{reply.url}</span>
     </Empty>

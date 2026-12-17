@@ -13,8 +13,8 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         b.build(app)
     };
 
-    let hearth = SubmenuBuilder::new(app, "HearthIDEA ADE")
-        .about(Some(AboutMetadata { name: Some("HearthIDEA ADE".into()), ..Default::default() }))
+    let hearth = SubmenuBuilder::new(app, "HIDE")
+        .about(Some(AboutMetadata { name: Some("HIDE".into()), ..Default::default() }))
         .item(&item("updates", "Check for Updates…", None)?)
         .separator()
         .item(&item("settings", "Settings…", Some("CmdOrCtrl+,"))?)

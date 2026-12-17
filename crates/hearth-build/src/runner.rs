@@ -74,7 +74,7 @@ fn jdwp(port: u16, suspend: bool) -> String {
     format!("-agentlib:jdwp=transport=dt_socket,server=y,suspend={},address=127.0.0.1:{port}", if suspend { "y" } else { "n" })
 }
 
-/// The task with a JDWP debug agent in its JVM, and the agent's port, if HearthIDEA can debug
+/// The task with a JDWP debug agent in its JVM, and the agent's port, if HIDE can debug
 /// it: Spring Boot (`spring-boot:run`, `bootRun`) and tests. Gradle's `--debug-jvm` always
 /// listens on 5005. Tests wait for the debugger (`suspend=y`), services don't.
 pub fn debug_task(task: &BuildTask, port: u16) -> Option<(BuildTask, u16)> {

@@ -116,6 +116,24 @@ export function Empty({ title, children }: { title?: ReactNode; children?: React
   );
 }
 
+/** Lets a plain mouse wheel scroll an overflowing tab strip sideways, also over the rest of its header. */
+function useWheelScroll() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current!;
+    const area = el.closest<HTMLElement>(".tw-header, .editor-tabs") ?? el;
+    const wheel = (e: WheelEvent) => {
+      // Sideways gestures over the strip (trackpad, ⇧ + wheel) scroll natively; ⌃ is pinch zoom.
+      if (e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY) || el.scrollWidth <= el.clientWidth) return;
+      e.preventDefault();
+      el.scrollLeft += e.deltaY * (e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 20 : e.deltaMode === WheelEvent.DOM_DELTA_PAGE ? el.clientWidth : 1);
+    };
+    area.addEventListener("wheel", wheel, { passive: false });
+    return () => area.removeEventListener("wheel", wheel);
+  }, []);
+  return ref;
+}
+
 export function Tabs<T extends string>({ items, value, onChange, onClose, onDoubleClick, extra }: {
   items: { id: T; label: ReactNode; icon?: IconName; badge?: ReactNode; closable?: boolean; title?: string; modified?: boolean; className?: string }[];
   value: T | null;
@@ -124,8 +142,9 @@ export function Tabs<T extends string>({ items, value, onChange, onClose, onDoub
   onDoubleClick?: (id: T) => void;
   extra?: ReactNode;
 }) {
+  const ref = useWheelScroll();
   return (
-    <div className="tabs" role="tablist">
+    <div ref={ref} className="tabs" role="tablist">
       {items.map((t) => (
         <div
           key={t.id}

@@ -1,4 +1,10 @@
-# HearthIDEA ADE – Änderungen
+# HIDE – Änderungen
+
+## Unveröffentlicht
+
+- **Neuer Name: HIDE.** Aus „HearthIDEA ADE“ wird „HIDE“, in der App und auf der Website. Die App heißt jetzt `HIDE.app`; Einstellungen, Sitzungen und Zugangsdaten bleiben erhalten. `install.sh` entfernt die App unter dem alten Namen. Repository, Homebrew-Cask und Download behalten ihre Adressen.
+- **Tabs mit dem Mausrad scrollen:** Passen nicht alle Tabs in die Leiste, scrollt das Mausrad sie seitlich, im Editor und in allen Toolfenstern. Der letzte Tab verschwindet nicht mehr unter den Aktionen im Kopf des Fensters.
+- **Maximieren mit <kbd>⇧⌘#</kbd>:** Das Kürzel ersetzt <kbd>⇧⌘'</kbd>, das auf deutschen Tastaturen nicht funktionierte. Es maximiert jetzt auch den Editor; bisher blieb das Fenster dann leer.
 
 ## 2.10.0 · 2026-12-16
 

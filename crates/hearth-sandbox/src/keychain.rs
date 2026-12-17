@@ -20,7 +20,7 @@ fn add_command(service: &str, account: &str, secret: &str, trusted_app: Option<&
     if secret.is_empty() || !secret.chars().all(|c| c == ' ' || c.is_ascii_graphic()) {
         return None;
     }
-    let label = format!("HearthIDEA ADE: {account}");
+    let label = format!("HIDE: {account}");
     let mut line = format!("add-generic-password -s {} -a {} -l {} -U", quoted(service), quoted(account), quoted(&label));
     if let Some(app) = trusted_app {
         line.push_str(&format!(" -T {}", quoted(app)));

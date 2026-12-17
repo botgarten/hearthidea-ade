@@ -34,7 +34,7 @@ pub struct Engine {
     pub running: bool,
     /// Endpoint, or why the engine is unavailable.
     pub detail: String,
-    /// A stopped Lima VM HearthIDEA can start.
+    /// A stopped Lima VM HIDE can start.
     pub can_start: bool,
 }
 

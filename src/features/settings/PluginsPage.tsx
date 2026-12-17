@@ -71,7 +71,7 @@ function AgentChecks({ value, onChange, supported, agents }: { value: AgentKind[
         const ok = supported.includes(k);
         const name = agents.find((a) => a.kind === k)?.displayName ?? k;
         return (
-          <span key={k} className={cx("plg-agent", !ok && "disabled")} title={ok ? undefined : t("This agent can't load plugins from HearthIDEA yet.")}>
+          <span key={k} className={cx("plg-agent", !ok && "disabled")} title={ok ? undefined : t("This agent can't load plugins from HIDE yet.")}>
             <Check on={value.includes(k)} disabled={!ok} onChange={(on) => onChange(on ? [...value, k] : value.filter((x) => x !== k))}
               label={<span className="row"><Icon name={agentIcon(k)} />{name}</span>} />
           </span>
@@ -162,7 +162,7 @@ function Detail({ entry, installed, catalog, agents, onCatalog }: { entry: Plugi
         {entry.installed && !entry.updateAvailable && <span className="chip success"><Icon name="checkmark" />{t("Installed")}</span>}
       </div>
       {!entry.supported && entry.source.kind === "unsupported" && (
-        <div className="banner rounded"><Icon name="info" /><span className="grow">{t("HearthIDEA can't install this plugin")} ({entry.source.description}).</span></div>
+        <div className="banner rounded"><Icon name="info" /><span className="grow">{t("HIDE can't install this plugin")} ({entry.source.description}).</span></div>
       )}
       <p className="plg-desc">{entry.description}</p>
       {entry.tags.length > 0 && <div className="row wrap">{entry.tags.map((x) => <span key={x} className="chip">{x}</span>)}</div>}
@@ -214,7 +214,7 @@ function Marketplaces({ catalog, onCatalog }: { catalog: PluginCatalog; onCatalo
   };
   return (
     <div className="plg-markets">
-      <div className="set-hint">{t("A marketplace is a Git repository or folder with a marketplace.json (Claude Code format). Plugins are installed into HearthIDEA's own store, never into ~/.claude.")}</div>
+      <div className="set-hint">{t("A marketplace is a Git repository or folder with a marketplace.json (Claude Code format). Plugins are installed into HIDE's own store, never into ~/.claude.")}</div>
       <div className="list-editor">
         <div className="le-body">
           {catalog.marketplaces.map((m) => (

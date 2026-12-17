@@ -62,12 +62,12 @@ pub fn export(current: &SandboxSettings, preferences: Map<String, Value>, home: 
 
 /// Checks a shared file and keeps what is valid here and not already allowed.
 pub fn preview(data: &[u8], current: &SandboxSettings, home: &str, support: &str) -> HearthResult<ImportPreview> {
-    let file: SharedSettings = serde_json::from_slice(data).map_err(|_| HearthError::invalid("This is not a HearthIDEA settings file."))?;
+    let file: SharedSettings = serde_json::from_slice(data).map_err(|_| HearthError::invalid("This is not a HIDE settings file."))?;
     if file.format != FORMAT {
-        return Err(HearthError::invalid("This is not a HearthIDEA settings file."));
+        return Err(HearthError::invalid("This is not a HIDE settings file."));
     }
     if file.version > VERSION {
-        return Err(HearthError::invalid("This settings file needs a newer version of HearthIDEA."));
+        return Err(HearthError::invalid("This settings file needs a newer version of HIDE."));
     }
     let mut out = ImportPreview { domains: vec![], ports: vec![], folders: vec![], preferences: file.preferences, rejected: vec![] };
     let mut reject = |entry: String, reason: &str| out.rejected.push(Rejected { entry, reason: reason.into() });

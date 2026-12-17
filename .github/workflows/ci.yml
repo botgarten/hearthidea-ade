@@ -66,10 +66,10 @@ jobs:
           key: nono-${{ hashFiles('scripts/fetch-nono.sh') }}
       - run: scripts/fetch-nono.sh
       - run: npm ci
-      - name: Build "HearthIDEA ADE.app"
+      - name: Build "HIDE.app"
         run: |
           npx tauri build --bundles app
-          APP="target/release/bundle/macos/HearthIDEA ADE.app"
+          APP="target/release/bundle/macos/HIDE.app"
           test -x "$APP/Contents/Helpers/nono"
           codesign --verify --verbose "$APP"
           # Not dist/: that is Vite's frontend output directory.
@@ -112,5 +112,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "HearthIDEA ADE $GITHUB_REF_NAME" \
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "HIDE $GITHUB_REF_NAME" \
             --notes-file notes.md --latest release/*

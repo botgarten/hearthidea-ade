@@ -461,7 +461,7 @@ pub fn preview(marketplace_name: &str, name: &str) -> HearthResult<Preview> {
                 (Some(commit), None)
             }
             PluginSource::Unsupported { description } => {
-                return Err(HearthError::invalid(format!("This plugin can't be installed by HearthIDEA ({description}).")));
+                return Err(HearthError::invalid(format!("This plugin can't be installed by HIDE ({description}).")));
             }
         };
         let from = match &entry.source {

@@ -2,7 +2,7 @@
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
 import { api, on, HearthError, type AgentKind, type BuildEvent, type HostEvent, type LaunchOptions, type RunView } from "./ipc";
-import { get, set, savedTabs, isShown, type Balloon, type EditorTab, type Layout, type Side, type ToolWindowId } from "./store";
+import { get, set, savedTabs, isShown, type Balloon, type EditorTab, type Layout, type Side, type State, type ToolWindowId } from "./store";
 import { t } from "./i18n";
 import { chatEvent } from "../features/agents/chatStore";
 
@@ -104,6 +104,17 @@ export function hideSide(side: Side) {
   set({ layout: { ...layout, open: { ...layout.open, [side]: null }, split: { ...layout.split, [side]: null }, maximized: false }, active: "editor" });
 }
 
+/** Maximizes the active area (tool window side or editor) or restores the layout. */
+export function toggleMaximized() {
+  set((s) => ({ layout: { ...s.layout, maximized: !s.layout.maximized } }));
+}
+
+/** What fills the window while maximized: the active side, or the editor if that side shows nothing. */
+export function maximizedArea({ layout, active }: Pick<State, "layout" | "active">): Side | "editor" | null {
+  if (!layout.maximized) return null;
+  return active !== "editor" && (layout.open[active] || layout.split[active]) ? active : "editor";
+}
+
 export function moveToolWindow(id: ToolWindowId, side: Side) {
   set({ layout: place(get().layout, id, side, slotOf(id)), active: side });
 }
@@ -138,13 +149,13 @@ export async function openProject(path: string) {
     git: null,
     selectedRun: keep ? keep.id : s.runs.find((r) => r.directory === info.root && r.purpose === "session")?.id ?? null,
   }));
-  document.title = `${info.name} – HearthIDEA ADE`;
+  document.title = `${info.name} – HIDE`;
   refreshGit();
 }
 
 export function closeProject() {
   set({ project: null, tabs: [], activeTab: null, git: null });
-  document.title = "HearthIDEA ADE";
+  document.title = "HIDE";
 }
 
 // ---------- Editor tabs ----------

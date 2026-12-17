@@ -17,7 +17,7 @@ export async function call<T>(cmd: string, args?: Record<string, unknown>): Prom
       const m = await import("./mock");
       if (m.mockEnabled) return (await m.mockCall(cmd, args)) as T;
     }
-    throw new HearthError("invalid", "HearthIDEA runs inside its app window (npm run app:dev).");
+    throw new HearthError("invalid", "HIDE runs inside its app window (npm run app:dev).");
   }
   try {
     return await invoke<T>(cmd, args);

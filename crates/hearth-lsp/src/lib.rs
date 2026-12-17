@@ -162,7 +162,7 @@ fn init_params(root: &str, id: ServerId) -> Value {
     };
     json!({
         "processId": std::process::id(),
-        "clientInfo": {"name": "HearthIDEA", "version": env!("CARGO_PKG_VERSION")},
+        "clientInfo": {"name": "HIDE", "version": env!("CARGO_PKG_VERSION")},
         "rootUri": uri,
         "rootPath": root,
         "workspaceFolders": [{"uri": uri, "name": name}],
