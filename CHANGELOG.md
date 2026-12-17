@@ -1,6 +1,6 @@
 # HIDE – Änderungen
 
-## Unveröffentlicht
+## 2.11.1 · 2026-12-17
 
 - **Maximieren jetzt mit <kbd>⇧⌘.</kbd>** (auf deutschen Tastaturen also <kbd>⇧⌘:</kbd>). Das Kürzel <kbd>⇧⌘#</kbd> aus 2.11.0 funktionierte nicht zuverlässig. Die App erkennt jetzt die Taste selbst, unabhängig davon, welches Zeichen das Tastaturlayout meldet.
 
