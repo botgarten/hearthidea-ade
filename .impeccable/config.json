@@ -35,6 +35,24 @@
         "value": "inter variable",
         "createdAt": "2026-12-16T19:18:27.652Z",
         "reason": "DESIGN.md covers the website; the app UI's --font-ui token is Inter Variable (src/styles/tokens.css), already used by the previous Mermaid renderer"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "scripts/og/card.html"
+        ],
+        "createdAt": "2026-12-18T07:10:41.674Z",
+        "reason": "Claude: rendered og-en/og-de.jpg checked visually; white/amber 60px text on dark indigo is high contrast, checker cannot resolve the layered gradient background"
+      },
+      {
+        "rule": "radial-spotlight-glow",
+        "value": "*",
+        "files": [
+          "scripts/og/card.html"
+        ],
+        "createdAt": "2026-12-18T07:11:14.175Z",
+        "reason": "Claude: glow toned down to the site's own body gradient values (site.css, .16 ember), placed behind the screenshot edge, not the copy; DESIGN.md builds the ground from layered radial gradients"
       }
     ]
   }

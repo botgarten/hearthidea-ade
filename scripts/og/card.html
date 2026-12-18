@@ -1,0 +1,49 @@
+<!doctype html>
+<!-- Link preview card (WhatsApp, Slack, iMessage, …), rendered to site/assets/og-<lang>.jpg by
+     scripts/make-og.sh. Open with ?lang=de for the German card. Important content stays in the
+     centre: WhatsApp crops small previews to a centred square. -->
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../site/assets/fonts.css">
+<style>
+  :root {
+    --ink-0: #090a17; --ink-1: #11122a; --ink-2: #1d1f3f; --ink-3: #2a2d57;
+    --pillar-hi: #f4f2ff; --text-2: #c3c0ea; --core-hi: #ffc46b;
+  }
+  html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; }
+  body {
+    position: relative;
+    font-family: "Bricolage Grotesque", sans-serif;
+    color: var(--pillar-hi);
+    background:
+      radial-gradient(640px 300px at 50% 360px, rgba(255, 106, 61, .16), rgba(224, 53, 111, .06) 45%, transparent 70%),
+      radial-gradient(700px 400px at 8% 0, rgba(124, 92, 255, .22), transparent 70%),
+      linear-gradient(170deg, var(--ink-2), var(--ink-1) 55%, var(--ink-0));
+    -webkit-font-smoothing: antialiased;
+    text-align: center;
+  }
+  .mark { display: flex; align-items: center; justify-content: center; gap: 16px; padding-top: 44px;
+          font-weight: 800; font-size: 46px; letter-spacing: -.02em; }
+  .mark img { width: 64px; height: 64px; }
+  h1 { margin: 22px 0 0; font-weight: 800; font-size: 60px; line-height: 1.02; letter-spacing: -.035em; }
+  h1 .lit { display: block; color: var(--core-hi); }
+  .shot { position: absolute; left: 50%; top: 318px; width: 980px; transform: translateX(-50%);
+          border-radius: 14px 14px 0 0; border: 1px solid var(--ink-3); border-bottom: 0;
+          box-shadow: 0 -10px 60px rgba(255, 106, 61, .18), 0 0 0 6px rgba(29, 31, 63, .6); }
+</style>
+</head>
+<body>
+  <div class="mark"><img src="../../site/assets/hearth-icon.webp" alt="">HIDE</div>
+  <h1 id="h"></h1>
+  <img class="shot" id="shot" src="../../site/assets/app-en.webp" alt="">
+  <script>
+    const de = new URLSearchParams(location.search).get("lang") === "de";
+    document.documentElement.lang = de ? "de" : "en";
+    document.getElementById("h").innerHTML = de
+      ? 'Dein IntelliJ-Workflow.<span class="lit">Die Agents bleiben im Orbit.</span>'
+      : 'Your IntelliJ workflow.<span class="lit">Agents kept in orbit.</span>';
+    document.getElementById("shot").src = `../../site/assets/app-${de ? "de" : "en"}.webp`;
+  </script>
+</body>
+</html>
