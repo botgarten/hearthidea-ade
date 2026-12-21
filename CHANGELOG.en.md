@@ -2,6 +2,11 @@
 
 English release notes, shown in the app after an update. Versions without an entry here fall back to CHANGELOG.md (German).
 
+## 2.14.0 · 2026-12-21
+
+- **The chat remembers mode, model and effort:** What you set in the chat window stays when a session restarts and becomes the default for new chat sessions of the same agent (Claude Code, Codex, Copilot). A model or effort from the start dialog takes precedence.
+- **More room in the chat:** The conversation and the input use the full width of the window; the input starts three lines high and grows as you type.
+
 ## 2.13.0 · 2026-12-21
 
 - **Experimental – native chat for Codex:** Codex sessions can now run as a chat like Copilot and Claude Code, with model, effort and mode (Ask, Accept edits, Auto), approvals as cards, diffs, plan, context use, `/review` and `/compact`. Messages can join the running turn. Switching to the terminal and back continues the same conversation. Turn it on in Settings › Tools › Agents or per session in the start dialog.
