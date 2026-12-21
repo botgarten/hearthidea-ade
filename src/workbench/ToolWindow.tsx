@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { IconButton, Tabs, useMenu, type IconName, type MenuItem } from "../ui";
 import { hideToolWindow, moveToolWindow, setSplit, sideOf, slotOf, toggleMaximized, toggleStacked } from "../lib/actions";
-import { get, type ToolWindowId } from "../lib/store";
+import { get, useStore, type ToolWindowId } from "../lib/store";
+import { isStaged } from "../lib/views";
 import { t } from "../lib/i18n";
 
 /**
@@ -17,6 +18,8 @@ export function ToolWindow<T extends string>({ id, title, tabs, actions, childre
   children: ReactNode;
 }) {
   const menu = useMenu();
+  const staged = useStore((s) => isStaged(s.prefs.view, id));
+  const agentsView = useStore((s) => s.prefs.view === "agents");
   const header = useRef<HTMLElement>(null);
   const actionsBox = useRef<HTMLDivElement>(null);
   // The actions float over the tabs: the strip gets that much room at its end (ui.css), so the
@@ -34,7 +37,8 @@ export function ToolWindow<T extends string>({ id, title, tabs, actions, childre
   const splitShown = !!(open[side] && split[side]);
   return [
     { header: t("Move to") },
-    { label: t("Left"), icon: "chevron-left", run: () => moveToolWindow(id, "left"), disabled: sideOf(id) === "left" },
+    // The left side of the Agents view is the session list.
+    ...(agentsView ? [] : [{ label: t("Left"), icon: "chevron-left" as const, run: () => moveToolWindow(id, "left"), disabled: sideOf(id) === "left" }]),
     { label: t("Right"), icon: "chevron-right", run: () => moveToolWindow(id, "right"), disabled: sideOf(id) === "right" },
     { label: t("Bottom"), icon: "chevron-down", run: () => moveToolWindow(id, "bottom"), disabled: sideOf(id) === "bottom" },
     { separator: true },
@@ -53,8 +57,8 @@ export function ToolWindow<T extends string>({ id, title, tabs, actions, childre
         {tabs && <Tabs items={tabs.items} value={tabs.value} onChange={tabs.onChange} onClose={tabs.onClose} />}
         <div ref={actionsBox} className="tw-actions">
           {actions}
-          <IconButton icon="more" title={t("Options")} onClick={(e) => menu(e, options())} />
-          <IconButton icon="hide" title={t("Hide")} shortcut="⇧⎋" onClick={() => hideToolWindow(id)} />
+          {!staged && <IconButton icon="more" title={t("Options")} onClick={(e) => menu(e, options())} />}
+          {!staged && <IconButton icon="hide" title={t("Hide")} shortcut="⇧⎋" onClick={() => hideToolWindow(id)} />}
         </div>
       </header>
       <div className="tw-body">{children}</div>

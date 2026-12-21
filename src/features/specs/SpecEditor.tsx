@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 import { api, type SpecPhase, type SpecView } from "../../lib/ipc";
@@ -9,6 +9,8 @@ import { inputDialog } from "../../lib/prompt";
 import { deleteSpec, putSpec, specStep, useSpecs } from "./specState";
 import { useT } from "../../lib/i18n";
 import { KissEditor } from "./KissEditor";
+import { progressOf } from "./progress";
+import { SpecTrack, TurnPill } from "./SpecTrack";
 
 const PHASES: SpecPhase[] = ["requirements", "design", "tasks"];
 const FILES: Record<SpecPhase, string> = { requirements: "requirements.md", design: "design.md", tasks: "tasks.md" };
@@ -18,8 +20,11 @@ export function Markdown({ text }: { text: string }) {
   return <div className="md-preview" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(marked.parse(text, { async: false }) as string) }} />;
 }
 
-/** Spec editor tab: phase stepper, document preview, checklist, findings, tasks with Run buttons. */
-export function SpecEditor({ specId }: { specId: string }) {
+/**
+ * A spec: phase stepper, document preview, checklist, findings, tasks with Run buttons. `stage`
+ * (Agents view: its extra toolbar buttons) shows the steps as a track across the stage.
+ */
+export function SpecEditor({ specId, stage }: { specId: string; stage?: ReactNode }) {
   const t = useT();
   const root = useStore((s) => s.project?.root ?? "");
   const specs = useSpecs();
@@ -27,12 +32,12 @@ export function SpecEditor({ specId }: { specId: string }) {
   const [phase, setPhase] = useState<SpecPhase | null>(null);
   if (!specs) return <div className="editor-body" />;
   if (!spec) return <Empty title={t("This spec no longer exists.")} />;
-  if (spec.record.guided && spec.kiss) return <KissEditor spec={spec} />;
-  return <FreeSpecEditor spec={spec} phase={phase} setPhase={setPhase} root={root} />;
+  if (spec.record.guided && spec.kiss) return <KissEditor spec={spec} stage={stage} />;
+  return <FreeSpecEditor spec={spec} phase={phase} setPhase={setPhase} root={root} stage={stage} />;
 }
 
 /** The free flow (as in Kiro): requirements → design → tasks. */
-function FreeSpecEditor({ spec, phase, setPhase, root }: { spec: SpecView; phase: SpecPhase | null; setPhase: (p: SpecPhase) => void; root: string }) {
+function FreeSpecEditor({ spec, phase, setPhase, root, stage }: { stage?: ReactNode; spec: SpecView; phase: SpecPhase | null; setPhase: (p: SpecPhase) => void; root: string }) {
   const t = useT();
   const current = phase ?? spec.currentPhase ?? "tasks";
   const status = spec.status[current];
@@ -42,6 +47,7 @@ function FreeSpecEditor({ spec, phase, setPhase, root }: { spec: SpecView; phase
   const findings = spec.findings.filter((f) => f.phase === current);
   const checklist = spec.checklists[current] ?? [];
   const checks = spec.record.checks[current] ?? [];
+  const progress = progressOf(spec);
 
   const generate = () => {
     if (current === "requirements") return specStep(spec.id, { action: "requirements", clarify: spec.record.guided });
@@ -58,8 +64,8 @@ function FreeSpecEditor({ spec, phase, setPhase, root }: { spec: SpecView; phase
       <div className="toolbar" style={{ borderBottom: "1px solid var(--border)", gap: 4 }}>
         <Icon name="documentation" />
         <span style={{ fontWeight: 600 }} className="ellipsis">{spec.name}</span>
-        <span className="sep" />
-        <div className="steps" role="tablist">
+        {!stage && <span className="sep" />}
+        {!stage && <div className="steps" role="tablist">
           {PHASES.map((p, i) => (
             <button key={p} role="tab" aria-selected={current === p} className={cx("step", current === p && "current", spec.status[p])} onClick={() => setPhase(p)}>
               <span className="step-n">{spec.status[p] === "approved" ? <Icon name="green-check" size={12} /> : i + 1}</span>
@@ -67,13 +73,17 @@ function FreeSpecEditor({ spec, phase, setPhase, root }: { spec: SpecView; phase
               {spec.status[p] === "changed" && <Icon name="warning" size={12} title={t("Changed after approval")} />}
             </button>
           ))}
-        </div>
+        </div>}
+        {stage && <TurnPill progress={progress} />}
         <span className="grow" />
         <Check on={spec.record.guided} label={t("Guided")} onChange={(v) => apply(attempt(() => api.specSetGuided(root, spec.id, v)))} />
         <IconButton icon="delete" title={t("Delete Spec…")} onClick={() => deleteSpec(spec)} />
         <IconButton icon="edit" title={t("Open in Editor")} disabled={!doc} onClick={() => openFile(`${spec.id}/${FILES[current]}`)} />
+        {stage}
       </div>
-      <div className="row fill" style={{ alignItems: "stretch" }}>
+      {/* Implementing happens on the tasks page, so both steps select it. */}
+      {stage && <SpecTrack progress={progress} selected={current === "tasks" && status === "approved" ? "implement" : current} onPick={(id) => setPhase(id === "implement" ? "tasks" : id as SpecPhase)} />}
+      <div className="row fill spec-main" style={{ alignItems: "stretch" }}>
         <div className="col fill">
           {!prevApproved && <div className="banner warning"><Icon name="warning" /><span className="grow">{t("Approve the previous phase first.")}</span></div>}
           {status === "changed" && <div className="banner warning"><Icon name="warning" /><span className="grow">{t("The document changed after approval. Review and approve it again.")}</span></div>}
@@ -155,7 +165,7 @@ function FreeSpecEditor({ spec, phase, setPhase, root }: { spec: SpecView; phase
             </section>
           )}
 
-          <section>
+          <section className="spec-idea">
             <h4>{t("Idea")}</h4>
             <div className="small muted selectable" style={{ whiteSpace: "pre-wrap" }}>{spec.record.idea}</div>
           </section>

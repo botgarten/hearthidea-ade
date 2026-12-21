@@ -2,7 +2,8 @@
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
 import { api, on, HearthError, type AgentKind, type BuildEvent, type HostEvent, type LaunchOptions, type RunView } from "./ipc";
-import { get, set, savedTabs, isShown, type Balloon, type EditorTab, type Layout, type Side, type State, type ToolWindowId } from "./store";
+import { get, set, savedTabs, isShown, type Balloon, type EditorTab, type Layout, type Side, type Stage, type ToolWindowId } from "./store";
+import { defaultSide, homeOf, isStaged, type WorkbenchView } from "./views";
 import { t } from "./i18n";
 import { chatEvent } from "../features/agents/chatStore";
 
@@ -45,14 +46,48 @@ export async function attempt<T>(f: () => Promise<T>, title?: string): Promise<T
 
 // ---------- Tool windows ----------
 
-export const DEFAULT_SIDE: Record<ToolWindowId, Side> = {
-  agents: "left", project: "left", commit: "left", specs: "left", hooks: "left",
-  chat: "right", journal: "right", architecture: "right", notifications: "right", maven: "right", spring: "right",
-  run: "bottom", debug: "bottom", services: "bottom", git: "bottom", ci: "bottom", terminal: "bottom", find: "bottom", tests: "bottom",
-};
-
 export function sideOf(id: ToolWindowId): Side {
-  return get().layout.sides[id] ?? DEFAULT_SIDE[id];
+  return get().layout.sides[id] ?? defaultSide(get().prefs.view, id);
+}
+
+// ---------- Views ----------
+
+const home = () => homeOf(get().prefs.view);
+
+/** Switches between the Agents view and the classic one; sessions, tabs and tool windows stay. */
+export function setView(view: WorkbenchView) {
+  const { prefs, tabs, activeTab } = get();
+  if (prefs.view === view) return;
+  set({ prefs: { ...prefs, view } });
+  if (view === "classic") return;
+  // Specs live on the stage there: an open spec tab moves over.
+  const tab = tabs.find((x) => x.id === activeTab);
+  if (tab?.kind === "spec") showStage({ view: "spec", spec: tab.specId });
+  const rest = tabs.filter((x) => x.kind !== "spec");
+  if (rest.length !== tabs.length) set({ tabs: rest, activeTab: tab?.kind === "spec" ? rest[0]?.id ?? null : activeTab });
+}
+export const toggleView = () => setView(get().prefs.view === "agents" ? "classic" : "agents");
+
+/** Shows something in the centre of the Agents view. */
+export function showStage(patch: Partial<Stage>) {
+  set((s) => ({ stage: { ...s.stage, ...patch }, active: "stage", layout: s.layout.maximized && s.active !== "stage" ? { ...s.layout, maximized: false } : s.layout }));
+}
+
+function stageWindow(id: ToolWindowId) {
+  if (id === "specs") showStage({ view: "spec" });
+  else showStage({ view: id === "journal" ? "journal" : "session" });
+}
+
+/** Whether the user can see an agent session's conversation right now. */
+function sessionVisible(id: string) {
+  const { selectedRun, layout, prefs, stage } = get();
+  if (selectedRun !== id) return false;
+  return prefs.view === "agents" ? stage.view === "session" || (stage.view === "spec" && !!stage.spec && stage.dock) : isShown(layout, "chat");
+}
+
+/** Agents view: shows or hides the editor on the right; its tabs stay open. */
+export function showEditor(on: boolean) {
+  set((s) => ({ layout: { ...s.layout, editor: on, maximized: on ? s.layout.maximized : false }, active: on ? "editor" : home() }));
 }
 
 export const slotOf = (id: ToolWindowId): "open" | "split" => (get().layout.slots[id] === "split" ? "split" : "open");
@@ -73,6 +108,7 @@ function place(layout: Layout, id: ToolWindowId, side: Side, slot: "open" | "spl
 }
 
 export function toggleToolWindow(id: ToolWindowId) {
+  if (isStaged(get().prefs.view, id)) return stageWindow(id);
   const side = sideOf(id);
   const slot = slotOf(id);
   const { layout, active } = get();
@@ -83,6 +119,7 @@ export function toggleToolWindow(id: ToolWindowId) {
 }
 
 export function showToolWindow(id: ToolWindowId) {
+  if (isStaged(get().prefs.view, id)) return stageWindow(id);
   const side = sideOf(id);
   const slot = slotOf(id);
   const { layout } = get();
@@ -96,23 +133,17 @@ export function hideToolWindow(id: ToolWindowId) {
   const open = { ...layout.open, [side]: layout.open[side] === id ? null : layout.open[side] };
   const split = { ...layout.split, [side]: layout.split[side] === id ? null : layout.split[side] };
   const empty = !open[side] && !split[side];
-  set({ layout: { ...layout, open, split, maximized: empty ? false : layout.maximized }, ...(empty ? { active: "editor" as const } : {}) });
+  set({ layout: { ...layout, open, split, maximized: empty ? false : layout.maximized }, ...(empty ? { active: home() } : {}) });
 }
 
 export function hideSide(side: Side) {
   const { layout } = get();
-  set({ layout: { ...layout, open: { ...layout.open, [side]: null }, split: { ...layout.split, [side]: null }, maximized: false }, active: "editor" });
+  set({ layout: { ...layout, open: { ...layout.open, [side]: null }, split: { ...layout.split, [side]: null }, maximized: false }, active: home() });
 }
 
 /** Maximizes the active area (tool window side or editor) or restores the layout. */
 export function toggleMaximized() {
   set((s) => ({ layout: { ...s.layout, maximized: !s.layout.maximized } }));
-}
-
-/** What fills the window while maximized: the active side, or the editor if that side shows nothing. */
-export function maximizedArea({ layout, active }: Pick<State, "layout" | "active">): Side | "editor" | null {
-  if (!layout.maximized) return null;
-  return active !== "editor" && (layout.open[active] || layout.split[active]) ? active : "editor";
 }
 
 export function moveToolWindow(id: ToolWindowId, side: Side) {
@@ -149,6 +180,7 @@ export async function openProject(path: string) {
     git: null,
     selectedRun: keep ? keep.id : s.runs.find((r) => r.directory === info.root && r.purpose === "session")?.id ?? null,
   }));
+  if (get().stage.spec || get().stage.view === "new") set((s) => ({ stage: { ...s.stage, view: "session", spec: null } }));
   document.title = `${info.name} – HIDE`;
   refreshGit();
 }
@@ -169,6 +201,10 @@ export function onReveal(f: (path: string) => void) {
 }
 
 export function openTab(tab: EditorTab) {
+  if (get().prefs.view === "agents") {
+    if (tab.kind === "spec") return showStage({ view: "spec", spec: tab.specId });
+    if (!get().layout.editor) set((s) => ({ layout: { ...s.layout, editor: true } }));
+  }
   set((s) => {
     const existing = s.tabs.find((x) => x.id === tab.id);
     // A pinned tab never falls back to preview when it is single-clicked again.
@@ -208,11 +244,19 @@ export function pinTab(id: string) {
   set((s) => ({ tabs: s.tabs.map((x) => (x.id === id && x.kind === "file" ? { ...x, preview: false } : x)) }));
 }
 
-/** Shows an agent session in the Agent Chat tool window (switching the workspace if needed). */
-export async function openAgentTab(run: RunView) {
+/** Closes all editor tabs. */
+export function closeAllTabs() {
+  set({ tabs: [], activeTab: null });
+  if (get().prefs.view === "agents") showEditor(false);
+}
+
+/** Shows an agent session (switching the workspace if needed). `beside` keeps an open spec on the stage. */
+export async function openAgentTab(run: RunView, beside = false) {
   if (get().project?.root !== run.directory) await openProject(run.directory);
   set({ selectedRun: run.id });
-  showToolWindow("chat");
+  const { prefs, stage } = get();
+  if (beside && prefs.view === "agents" && stage.view === "spec" && stage.spec) showStage({ dock: true });
+  else showToolWindow("chat");
   if (run.status === "done" || run.status === "needsInput" || run.status === "blocked") api.agentAcknowledge(run.id).catch(() => {});
 }
 
@@ -234,6 +278,7 @@ export function closeTab(id: string) {
     delete dirty[id];
     return { tabs, activeTab, dirty };
   });
+  if (get().prefs.view === "agents" && !get().tabs.length) showEditor(false);
 }
 
 // ---------- Git ----------
@@ -272,8 +317,17 @@ export async function startAgent(kind: AgentKind, options?: LaunchOptions, direc
   const runs = await api.agents();
   set({ runs });
   const run = runs.find((r) => r.id === id);
-  if (run) openAgentTab(run);
+  if (run) openAgentTab(run, true);
   return id;
+}
+
+/** Starts a new session and gives it its first prompt. */
+export async function startAgentWith(kind: AgentKind, text: string) {
+  const id = await startAgent(kind);
+  if (!id) return false;
+  // Give the CLI a moment to draw its prompt.
+  await new Promise((r) => setTimeout(r, 2500));
+  return (await attempt(() => api.agentSendPrompt(id, text).then(() => true), "Can't send the prompt")) ?? false;
 }
 
 /** Types a prompt into an agent session (the default one if none is given), starting one if needed. */
@@ -289,7 +343,7 @@ export async function sendToAgent(text: string, runId?: string) {
     await new Promise((r) => setTimeout(r, 2500));
   } else {
     id = run.id;
-    openAgentTab(run);
+    openAgentTab(run, true);
   }
   await attempt(() => api.agentSendPrompt(id!, text), "Can't send the prompt");
 }
@@ -299,10 +353,7 @@ export async function sendToAgentKind(kind: AgentKind, text: string) {
   const { runs, project } = get();
   const run = runs.find((r) => r.isRunning && r.kind === kind && r.directory === project?.root && r.purpose === "session");
   if (run) return sendToAgent(text, run.id);
-  const id = await startAgent(kind);
-  if (!id) return;
-  await new Promise((r) => setTimeout(r, 2500));
-  await attempt(() => api.agentSendPrompt(id, text), "Can't send the prompt");
+  await startAgentWith(kind, text);
 }
 
 // ---------- Terminal output bus (xterm instances subscribe per id) ----------
@@ -356,8 +407,8 @@ export function initEvents() {
           outputSubs.get(e.id)?.forEach((f) => f(e.data));
           break;
         case "attention": {
-          const { prefs, selectedRun, layout } = get();
-          const visible = selectedRun === e.id && isShown(layout, "chat");
+          const { prefs } = get();
+          const visible = sessionVisible(e.id);
           const label = e.status === "done" ? t("Done") : e.status === "blocked" ? t("Blocked") : t("Needs input");
           if (!visible || !document.hasFocus()) {
             notify(e.status === "done" ? "success" : "warning", `${e.title}: ${label}`, e.detail ?? undefined, {

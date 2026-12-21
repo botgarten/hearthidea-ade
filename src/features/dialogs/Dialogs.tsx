@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { api, type AgentInfo, type AgentKind, type CIRemoteInfo, type HookTrigger, type Issue } from "../../lib/ipc";
@@ -11,6 +11,8 @@ import { findInFiles } from "../find/findActions";
 import { openSpec, reloadSpecs } from "../specs/specState";
 import { useT } from "../../lib/i18n";
 import { NewContainerDialog } from "../services/NewContainerDialog";
+
+const WhatsNewDialog = lazy(() => import("../whatsnew/WhatsNewDialog"));
 
 const close = () => set({ dialog: null });
 
@@ -394,6 +396,7 @@ export function Dialogs() {
     case "ciToken": return <TokenDialog remote={data} />;
     case "createCR": return <CreateCRDialog remote={data} />;
     case "newContainer": return <NewContainerDialog data={data} />;
+    case "whatsNew": return <Suspense fallback={null}><WhatsNewDialog data={data} /></Suspense>;
     default: return null;
   }
 }

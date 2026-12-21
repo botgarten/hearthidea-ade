@@ -40,6 +40,13 @@ on start. Releases are cut with `scripts/release.sh vX.Y.Z` (GitHub Actions buil
 | `src-tauri` | Tauri app, IPC commands, file watcher |
 | `src` | React frontend: `workbench/` (title bar, stripes, islands, status bar), `features/` (tool windows), `ui/` (components, icons) |
 
+## Views
+
+- **Agents view** (default): the agent in the centre, sessions and specs on the left, files and editor on the right. Specs show their steps, whose turn it is and the agent working on them.
+- **Classic view:** the IntelliJ layout with the editor in the centre.
+
+Switch with the window icon in the title bar or ⌥⌘A. Each view keeps its own layout; the sides below are those of the classic view.
+
 ## Tool windows
 
 - **Left:** Project ⌘1, Agents ⌘2, Commit ⌘0, Specs, Agent Hooks

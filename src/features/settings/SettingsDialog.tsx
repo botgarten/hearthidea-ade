@@ -7,6 +7,8 @@ import { THEMES, resolveTheme } from "../../lib/themes";
 import { attempt, notify } from "../../lib/actions";
 import { Button, Check, Dialog, Icon, IconButton, SearchField, Toggle, cx, agentIcon, type IconName } from "../../ui";
 import { useT } from "../../lib/i18n";
+import { ViewCards } from "../whatsnew/ViewCards";
+import { openWhatsNew } from "../whatsnew/whatsNew";
 import { PluginsPage } from "./PluginsPage";
 import { ImportExport } from "./ImportExport";
 import { CopilotPage } from "./CopilotPage";
@@ -26,7 +28,7 @@ const TREE: PageDef[] = [
     id: "group:appearance", label: "Appearance & Behavior",
     description: "Look and feel of HIDE: theme, fonts, notifications and how the IDE starts.",
     children: [
-      { id: "appearance", label: "Appearance", keywords: ["theme", "dark", "light", "storm", "solarized", "font", "compact", "size", "scroll"] },
+      { id: "appearance", label: "Appearance", keywords: ["view", "agents", "classic", "layout", "theme", "dark", "light", "storm", "solarized", "font", "compact", "size", "scroll"] },
       { id: "notifications", label: "Notifications", keywords: ["balloon", "attention", "popup", "agent"] },
       {
         id: "general", label: "System Settings", keywords: ["language", "deutsch", "english", "startup", "reopen", "project"],
@@ -457,6 +459,7 @@ function UpdatesPage() {
   return (
     <Section title={t("Updates")}>
       <Row label={`HIDE ${info?.version ?? ""}`} hint={`nono ${info?.nonoVersion ?? ""} ${info?.nono ? `· ${info.nono}` : `· ${t("not found")}`}`}>
+        <Button onClick={() => openWhatsNew()}>{t("What's New…")}</Button>
         <Button onClick={() => attempt(() => api.checkUpdate()).then((u) => u && setUpd(u))}>{t("Check Now")}</Button>
       </Row>
       {upd && (upd.available ? (
@@ -468,7 +471,7 @@ function UpdatesPage() {
 }
 
 const KEYMAP: { group: string; items: [string, string][] }[] = [
-  { group: "General", items: [["Settings…", "⌘,"], ["Search Everywhere", "⇧⇧"], ["Find Action…", "⌘⇧A"], ["Open Project…", "⌘O"], ["Close Tab", "⌘W"]] },
+  { group: "General", items: [["Settings…", "⌘,"], ["Search Everywhere", "⇧⇧"], ["Find Action…", "⌘⇧A"], ["Switch between Agents and Classic View", "⌥⌘A"], ["Open Project…", "⌘O"], ["Close Tab", "⌘W"]] },
   { group: "Navigation", items: [["Go to File…", "⌘⇧O"], ["Go to Symbol…", "⌘⌥O"], ["Recent Files", "⌘E"], ["Go to Declaration", "⌘B"], ["Find Usages", "⌥F7"], ["Find in Files…", "⌘⇧F"]] },
   { group: "Agents", items: [["New Agent Session…", "⌃⇧A"], ["Switch Session…", "⌃⇥"], ["All Sessions…", "⌘⇧E"], ["Agent Chat", "⌘⇧C"], ["Agents", "⌘2"]] },
   { group: "Tool Windows", items: [["Project", "⌘1"], ["Commit", "⌘0"], ["Find", "⌘3"], ["Run", "⌘4"], ["Services", "⌘8"], ["Git", "⌘9"], ["Terminal", "⌥F12"], ["Maximize Tool Window", "⌘⇧."], ["Hide Tool Window", "⇧Esc"], ["Back to Editor", "Esc"]] },
@@ -518,6 +521,9 @@ function AppearancePage() {
   const sys = resolveTheme("system");
   return (
     <>
+      <Section title={t("View")}>
+        <ViewCards />
+      </Section>
       <Section title={t("Theme")}>
         <div className="theme-grid">
           {[...THEMES, null].map((th) => {
@@ -731,7 +737,7 @@ export function SettingsDialog({ initial }: { initial: string }) {
   const node = crumbs[crumbs.length - 1];
   const reset = () => {
     const keys: Partial<Record<Page, (keyof typeof DEFAULT_PREFS)[]>> = {
-      appearance: ["theme", "uiFontSize", "compact", "smoothScroll"],
+      appearance: ["view", "theme", "uiFontSize", "compact", "smoothScroll"],
       notifications: ["balloons", "notifyAttention"],
       general: ["lang", "reopenProject"],
       editor: ["autoSave", "lineNumbers", "highlightLine", "showWhitespace", "wordWrap", "tabSize"],

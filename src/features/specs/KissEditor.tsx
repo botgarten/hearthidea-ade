@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { api, type AgentInfo, type AgentKind, type KissStep, type ReviewKind, type SpecReview, type SpecView, type StepState } from "../../lib/ipc";
 import { get, useStore } from "../../lib/store";
 import { attempt, notify, openFile, refreshGit } from "../../lib/actions";
@@ -6,17 +6,19 @@ import { Button, Check, Empty, Icon, IconButton, cx } from "../../ui";
 import { inputDialog } from "../../lib/prompt";
 import { deleteSpec, putSpec, specStep } from "./specState";
 import { Markdown } from "./SpecEditor";
+import { KISS_TITLES, progressOf } from "./progress";
+import { SpecTrack, TurnPill } from "./SpecTrack";
 import { useT } from "../../lib/i18n";
 
 /** KissSDD steps: title, who does the work, and what it produces. */
 export const STEPS: { step: KissStep; title: string; who: "both" | "ai"; about: string }[] = [
-  { step: "functional", title: "Functional Spec", who: "both", about: "User stories and acceptance criteria: business processes and rules." },
-  { step: "technical", title: "Technical Spec", who: "both", about: "Project-wide: languages, frameworks, architecture, build and test commands. Shared by all specs." },
-  { step: "plan", title: "Plan", who: "ai", about: "A concrete implementation plan from the user stories and the technical spec." },
-  { step: "review", title: "Review", who: "both", about: "An agent reviews the plan, you approve it." },
-  { step: "implement", title: "Implement", who: "ai", about: "The agent implements the tasks, writes the tests and runs them." },
-  { step: "final", title: "Final Review", who: "both", about: "An agent reviews the implementation, you give the final approval." },
-  { step: "complete", title: "Complete", who: "both", about: "Commit, push and close the issue. Then the next iteration starts at step 1." },
+  { step: "functional", title: KISS_TITLES.functional, who: "both", about: "User stories and acceptance criteria: business processes and rules." },
+  { step: "technical", title: KISS_TITLES.technical, who: "both", about: "Project-wide: languages, frameworks, architecture, build and test commands. Shared by all specs." },
+  { step: "plan", title: KISS_TITLES.plan, who: "ai", about: "A concrete implementation plan from the user stories and the technical spec." },
+  { step: "review", title: KISS_TITLES.review, who: "both", about: "An agent reviews the plan, you approve it." },
+  { step: "implement", title: KISS_TITLES.implement, who: "ai", about: "The agent implements the tasks, writes the tests and runs them." },
+  { step: "final", title: KISS_TITLES.final, who: "both", about: "An agent reviews the implementation, you give the final approval." },
+  { step: "complete", title: KISS_TITLES.complete, who: "both", about: "Commit, push and close the issue. Then the next iteration starts at step 1." },
 ];
 export const stepTitle = (s?: KissStep | null) => STEPS.find((x) => x.step === s)?.title ?? "Complete";
 
@@ -26,8 +28,8 @@ function StepDot({ n, state }: { n: number; state: StepState }) {
   return <span className="step-n">{state === "done" ? <Icon name="green-check" size={12} /> : n}</span>;
 }
 
-/** Spec editor tab in guided mode: the seven KissSDD steps. */
-export function KissEditor({ spec }: { spec: SpecView }) {
+/** A spec in guided mode: the seven KissSDD steps. `stage`: see SpecEditor. */
+export function KissEditor({ spec, stage }: { spec: SpecView; stage?: ReactNode }) {
   const t = useT();
   const root = useStore((s) => s.project?.root ?? "");
   const kiss = spec.kiss!;
@@ -44,6 +46,7 @@ export function KissEditor({ spec }: { spec: SpecView }) {
   const approve = (s: KissStep) => apply(attempt(() => api.specStepApprove(root, spec.id, s)));
   const revoke = (s: KissStep) => apply(attempt(() => api.specStepRevoke(root, spec.id, s)));
   const blocked = st === "blocked";
+  const progress = progressOf(spec);
 
   const reviseDoc = async (title: string, send: (feedback: string) => void) => {
     const feedback = await inputDialog(`${t("Revise")} ${t(title)}`, { label: t("What should change?"), ok: t("Send to Agent") });
@@ -224,12 +227,14 @@ export function KissEditor({ spec }: { spec: SpecView }) {
         <span style={{ fontWeight: 600 }} className="ellipsis">{spec.name}</span>
         {kiss.iteration > 1 && <span className="chip">{t("Iteration")} {kiss.iteration}</span>}
         {spec.record.issue && <a className="chip" href={spec.record.issue.url} target="_blank" rel="noreferrer" title={spec.record.issue.title}>#{spec.record.issue.number}</a>}
+        {stage && <TurnPill progress={progress} />}
         <span className="grow" />
         <Check on={spec.record.guided} label={t("Guided")} onChange={(v) => apply(attempt(() => api.specSetGuided(root, spec.id, v)))} />
         <IconButton icon="delete" title={t("Delete Spec…")} onClick={() => deleteSpec(spec)} />
         <IconButton icon="edit" title={t("Open in Editor")} disabled={!doc.path || !doc.text} onClick={() => doc.path && openFile(doc.path)} />
+        {stage}
       </div>
-      <div className="steps kiss-steps" role="tablist" aria-label={t("KissSDD steps")}>
+      {stage ? <SpecTrack progress={progress} selected={step} onPick={(s) => setPicked(s as KissStep)} /> : <div className="steps kiss-steps" role="tablist" aria-label={t("KissSDD steps")}>
         <div className="kiss-parallel">
           {STEPS.slice(0, 2).map((s, i) => (
             <button key={s.step} role="tab" aria-selected={step === s.step} className={cx("step", step === s.step && "current", state(s.step))} onClick={() => setPicked(s.step)}>
@@ -248,8 +253,8 @@ export function KissEditor({ spec }: { spec: SpecView }) {
           </span>
         ))}
         <span className="kiss-loop small subtle" title={t("After completion the next iteration starts at step 1.")}><Icon name="refresh" size={12} /></span>
-      </div>
-      <div className="row fill" style={{ alignItems: "stretch" }}>
+      </div>}
+      <div className="row fill spec-main" style={{ alignItems: "stretch" }}>
         <div className="col fill">
           {st === "changed" && <div className="banner warning"><Icon name="warning" /><span className="grow">{step === "technical" ? t("The technical spec changed after you approved it for this spec. Review and approve it again.") : t("The document changed after approval. Review and approve it again.")}</span></div>}
           {step === "complete" ? <Completion spec={spec} /> : doc.text ? <Markdown text={doc.text} /> : (
@@ -257,7 +262,7 @@ export function KissEditor({ spec }: { spec: SpecView }) {
           )}
         </div>
         <aside className="spec-side">
-          <section>
+          <section className="spec-about">
             <div className="row" style={{ gap: 6 }}>
               <h4 className="grow">{STEPS.indexOf(info) + 1}. {t(info.title)}</h4>
               <span className="chip">{info.who === "ai" ? t("AI") : t("Human + AI")}</span>
@@ -265,7 +270,7 @@ export function KissEditor({ spec }: { spec: SpecView }) {
             <span className="small subtle">{t(info.about)}</span>
           </section>
           {actions}
-          <section>
+          <section className="spec-idea">
             <h4>{t("Idea")}</h4>
             <div className="small muted selectable" style={{ whiteSpace: "pre-wrap" }}>{spec.record.idea}</div>
           </section>

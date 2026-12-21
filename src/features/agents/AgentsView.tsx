@@ -161,7 +161,7 @@ function WorkspaceCard({ dir, list, root, now, selectedRun }: { dir: string; lis
   );
 }
 
-function Overview({ runs, root, now, selectedRun }: { runs: RunView[]; root?: string; now: number; selectedRun: string | null }) {
+export function Overview({ runs, root, now, selectedRun }: { runs: RunView[]; root?: string; now: number; selectedRun: string | null }) {
   const t = useT();
   const [filter, setFilter] = useState<Bucket | null>(null);
   const order: Record<Bucket, number> = { attention: 0, running: 1, done: 2, idle: 3, ended: 4 };

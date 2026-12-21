@@ -2,6 +2,7 @@
 // persisted per key in localStorage.
 import { useRef, useSyncExternalStore } from "react";
 import type { ThemeId } from "./themes";
+import { DEFAULT_LAYOUT, homeOf, type WorkbenchView } from "./views";
 import type { BuildRunView, ProjectInfo, RunView, Snapshot, UsageResult, TextHit } from "./ipc";
 
 export type ToolWindowId =
@@ -34,6 +35,8 @@ export interface FindResult {
 }
 
 export interface Prefs {
+  /** Workbench view: the agent in the centre, or the classic IDE layout. */
+  view: WorkbenchView;
   theme: ThemeId;
   lang: "en" | "de";
   compact: boolean;
@@ -81,6 +84,19 @@ export interface Layout {
   /** Sides whose split is stacked (one above the other) instead of side by side. */
   stacked: Partial<Record<Side, boolean>>;
   maximized: boolean;
+  /** Agents view: whether the editor shows (below the right tool window). */
+  editor: boolean;
+  /** Agents view: height of the right tool window above the editor. */
+  companion: number;
+}
+
+/** What the centre of the Agents view shows. */
+export interface Stage {
+  view: "session" | "journal" | "spec" | "new";
+  /** The open spec; null shows all specs. */
+  spec: string | null;
+  /** Whether the agent shows next to the spec. */
+  dock: boolean;
 }
 
 /** Whether a tool window is shown in either slot of its side. */
@@ -90,8 +106,10 @@ export interface State {
   project: ProjectInfo | null;
   recent: string[];
   prefs: Prefs;
+  /** Layout of the current view (each view keeps its own). */
   layout: Layout;
-  active: Side | "editor";
+  active: Side | "editor" | "stage";
+  stage: Stage;
   tabs: EditorTab[];
   activeTab: string | null;
   dirty: Record<string, boolean>;
@@ -128,6 +146,7 @@ const loadArr = <T,>(key: string): T[] => {
 };
 
 const defaultPrefs: Prefs = {
+  view: "agents",
   theme: "light",
   lang: navigator.language.startsWith("de") ? "de" : "en",
   compact: false,
@@ -157,22 +176,18 @@ const defaultPrefs: Prefs = {
   balloons: true,
 };
 export const DEFAULT_PREFS = defaultPrefs;
-const defaultLayout: Layout = {
-  open: { left: "agents", right: "chat", bottom: null },
-  size: { left: 300, right: 560, bottom: 300 },
-  sides: {},
-  split: { left: null, right: null, bottom: null },
-  slots: {},
-  stacked: {},
-  maximized: false,
-};
+
+const LAYOUT_KEY: Record<WorkbenchView, string> = { classic: "layout2", agents: "layout-agents" };
+const loadLayout = (view: WorkbenchView) => load(LAYOUT_KEY[view], DEFAULT_LAYOUT[view]);
+const prefs = load("prefs", defaultPrefs);
 
 let state: State = {
   project: null,
   recent: loadArr<string>("recent"),
-  prefs: load("prefs", defaultPrefs),
-  layout: load("layout2", defaultLayout),
-  active: "editor",
+  prefs,
+  layout: loadLayout(prefs.view),
+  active: homeOf(prefs.view),
+  stage: { view: "session", spec: null, dock: true },
   tabs: [],
   activeTab: null,
   dirty: {},
@@ -200,9 +215,11 @@ export function get(): State {
 
 export function set(patch: Partial<State> | ((s: State) => Partial<State>)) {
   const p = typeof patch === "function" ? patch(state) : patch;
-  state = { ...state, ...p };
+  // Switching the view swaps the layout with it.
+  const swap = p.prefs && p.prefs.view !== state.prefs.view && !p.layout ? { layout: loadLayout(p.prefs.view), active: homeOf(p.prefs.view) } : null;
+  state = { ...state, ...p, ...swap };
   if ("prefs" in p) localStorage.setItem("hearth2:prefs", JSON.stringify(state.prefs));
-  if ("layout" in p) localStorage.setItem("hearth2:layout2", JSON.stringify(state.layout));
+  if ("layout" in p) localStorage.setItem(`hearth2:${LAYOUT_KEY[state.prefs.view]}`, JSON.stringify(state.layout));
   if ("recent" in p) localStorage.setItem("hearth2:recent", JSON.stringify(state.recent));
   if (("tabs" in p || "activeTab" in p) && state.project) {
     const persist = state.tabs.filter((t) => t.kind === "file" || t.kind === "agent");

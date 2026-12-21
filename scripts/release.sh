@@ -5,7 +5,8 @@
 #
 # 1. checks: clean main, in sync with origin, tests green
 # 2. version: package.json, Cargo.toml (workspace) and tauri.conf.json get the new version
-# 3. CHANGELOG.md: the "Unveröffentlicht" section becomes this version (committed to main)
+# 3. CHANGELOG.md: the "Unveröffentlicht" section becomes this version (committed to main);
+#    CHANGELOG.en.md: the same for "Unreleased"
 # 4. annotated tag + push
 # 5. GitHub Actions (.github/workflows/ci.yml) builds, tests and publishes the release
 #    with the app zip, its SHA-256, latest-version.txt, CHANGELOG.md and install.sh;
@@ -55,8 +56,10 @@ else
   NOTES="$(git log --no-merges --format='- %s' ${PREV:+$PREV..}HEAD | head -n 60 || true)"
   { sed -n '1,2p' CHANGELOG.md; printf '%s\n\n%s\n\n' "$HEADING" "${NOTES:--}"; sed '1,2d' CHANGELOG.md; } > CHANGELOG.md.tmp && mv CHANGELOG.md.tmp CHANGELOG.md
 fi
+# English notes shown in the app (optional: without an entry it falls back to German).
+awk -v h="$HEADING" '/^## Unreleased/{print h; next} {print}' CHANGELOG.en.md > CHANGELOG.en.md.tmp && mv CHANGELOG.en.md.tmp CHANGELOG.en.md
 sed -n '1,12p' CHANGELOG.md
-git add CHANGELOG.md package.json package-lock.json Cargo.toml src-tauri/tauri.conf.json Cargo.lock
+git add CHANGELOG.md CHANGELOG.en.md package.json package-lock.json Cargo.toml src-tauri/tauri.conf.json Cargo.lock
 git commit -q -m "Release $VERSION"
 
 step "Tag and push"

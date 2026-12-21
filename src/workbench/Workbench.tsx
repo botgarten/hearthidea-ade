@@ -1,8 +1,11 @@
 import { Suspense, useEffect, useRef, type CSSProperties } from "react";
 import { Icon, IconButton, Split, cx, useMenu, type MenuItem } from "../ui";
 import { get, set, useStore, type Side, type ToolWindowId } from "../lib/store";
-import { chooseProject, closeProject, closeTab, dismiss, hideSide, maximizedArea, moveToolWindow, openProject, setSplit, showToolWindow, sideOf, slotOf, toggleMaximized, toggleToolWindow, refreshGit, isMac } from "../lib/actions";
+import { chooseProject, closeProject, closeTab, dismiss, hideSide, moveToolWindow, openProject, setSplit, showEditor, showToolWindow, sideOf, slotOf, toggleMaximized, toggleToolWindow, toggleView, refreshGit, isMac } from "../lib/actions";
+import { editorShown, homeOf, isStaged, maximizedArea } from "../lib/views";
 import { TOOL_WINDOWS, byId } from "./registry";
+import { Stage } from "../features/stage/Stage";
+import { AgentSidebar } from "../features/stage/AgentSidebar";
 import { isSpringRun, useBuildProjects } from "../features/run/buildState";
 import { useT } from "../lib/i18n";
 import { gearMenu } from "../lib/mainMenu";
@@ -39,17 +42,39 @@ function ProjectWidget() {
   );
 }
 
+/** Switches the view. The icon is the window in small: the filled part is where the agent sits. */
+function ViewSwitch() {
+  const t = useT();
+  const view = useStore((s) => s.prefs.view);
+  const label = view === "agents" ? t("Switch to Classic View") : t("Switch to Agents View");
+  return (
+    <button className="tool view-switch" data-view={view} title={`${label} (⌥⌘A)`} aria-label={label} onClick={toggleView}>
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+        <rect x="1.5" y="2.5" width="13" height="11" rx="2.5" fill="none" stroke="currentColor" />
+        <rect className="view-agent" x="5.25" y="4.5" width="5.5" height="7" rx="1" fill="currentColor" />
+      </svg>
+    </button>
+  );
+}
+
 function TitleBar() {
   const t = useT();
   const menu = useMenu();
   const project = useStore((s) => s.project);
+  const agentsView = useStore((s) => s.prefs.view === "agents");
+  const sidebar = useStore((s) => !!s.layout.open.left);
   // Tauri's drag region: drag to move, double-click to zoom (like a native macOS title bar).
   // Only the bar itself and the spacer are regions; widgets and buttons keep their clicks.
   return (
     <div className="titlebar" data-tauri-drag-region>
+      {project && agentsView && (
+        <button className="tool" title={`${sidebar ? t("Hide Sessions") : t("Show Sessions")} (⌘2)`} aria-pressed={sidebar} onClick={() => (sidebar ? hideSide("left") : showToolWindow("agents"))}>
+          <Icon name="list-files" />
+        </button>
+      )}
       <ProjectWidget />
       {project?.isRepo && <BranchWidget />}
-      <SessionsWidget />
+      {!(project && agentsView && sidebar) && <SessionsWidget />}
       <div className="drag" data-tauri-drag-region />
       {project && <RunWidget />}
       <button className="tool" title={`${t("New Agent Session…")} (⌃⇧A)`} onClick={() => set({ dialog: { kind: "startAgent" } })} disabled={!project}>
@@ -58,6 +83,7 @@ function TitleBar() {
       <button className="tool" title={`${t("Search Everywhere")} (⇧⇧)`} onClick={() => set({ searchOpen: "all" })} disabled={!project}>
         <Icon name="search" />
       </button>
+      {project && <ViewSwitch />}
       <button className="tool" title={`${t("Settings…")} (⌘,)`} onClick={(e) => menu(e.currentTarget.getBoundingClientRect(), gearMenu())}>
         <Icon name="settings" />
       </button>
@@ -69,6 +95,9 @@ function Stripe({ side }: { side: "left" | "right" }) {
   const t = useT();
   const layout = useStore((s) => s.layout);
   const active = useStore((s) => s.active);
+  const view = useStore((s) => s.prefs.view);
+  const editor = useStore((s) => s.layout.editor);
+  const tabCount = useStore((s) => s.tabs.length);
   const isRepo = useStore((s) => !!s.project?.isRepo);
   const attention = useStore((s) => s.runs.filter((r) => r.directory === s.project?.root && (r.status === "needsInput" || r.status === "blocked")).length);
   const running = useStore((s) => s.builds.filter((b) => b.root === s.project?.root && b.state.state === "running").length);
@@ -84,14 +113,14 @@ function Stripe({ side }: { side: "left" | "right" }) {
       { label: split ? t("Show in Main Area") : t("Show Split (Next to the Other)"), icon: "split-v", run: () => setSplit(id, !split) },
       { separator: true },
       { header: t("Move to") },
-      { label: t("Left"), icon: "chevron-left", run: () => moveToolWindow(id, "left"), disabled: sideOf(id) === "left" },
+      ...(view === "agents" ? [] : [{ label: t("Left"), icon: "chevron-left" as const, run: () => moveToolWindow(id, "left"), disabled: sideOf(id) === "left" }]),
       { label: t("Right"), icon: "chevron-right", run: () => moveToolWindow(id, "right"), disabled: sideOf(id) === "right" },
       { label: t("Bottom"), icon: "chevron-down", run: () => moveToolWindow(id, "bottom"), disabled: sideOf(id) === "bottom" },
     ]);
   };
   // IDEA: each side lists its main tool windows, then (after a divider) those of the split slot.
   const buttons = (onSide: Side) => {
-    const list = TOOL_WINDOWS.filter((w) => sideOf(w.id) === onSide && (!w.needsRepo || isRepo) && (!w.needsMaven || hasMaven) && (!w.needsSpring || hasSpring));
+    const list = TOOL_WINDOWS.filter((w) => sideOf(w.id) === onSide && !isStaged(view, w.id) && (!w.needsRepo || isRepo) && (!w.needsMaven || hasMaven) && (!w.needsSpring || hasSpring));
     const main = list.filter((w) => slotOf(w.id) === "open");
     const split = list.filter((w) => slotOf(w.id) === "split");
     return [...main.map(button(onSide)), ...(split.length ? [<span key={`sep-${onSide}`} className="stripe-sep" />] : []), ...split.map(button(onSide))];
@@ -118,9 +147,16 @@ function Stripe({ side }: { side: "left" | "right" }) {
   };
   return (
     <nav className={`stripe ${side}`} aria-label={`${side} tool windows`}>
+      {view === "agents" && (
+        <button className={cx("stripe-btn", editor && (active === "editor" ? "active" : "open"))} title={editor ? t("Hide Editor (Tabs Stay Open)") : t("Show Editor")} aria-pressed={editor} onClick={() => showEditor(!editor)}>
+          <Icon name="edit-source" size={20} />
+          {tabCount > 0 && <span className="badge">{tabCount}</span>}
+        </button>
+      )}
+      {view === "agents" && <span className="stripe-sep" />}
       {buttons(side)}
       <span className="spacer" />
-      {side === "left" && buttons("bottom")}
+      {(side === "left" || view === "agents") && buttons("bottom")}
     </nav>
   );
 }
@@ -161,12 +197,17 @@ function Area({ side }: { side: Side }) {
   );
 }
 
-function GapHandle({ side }: { side: Side }) {
+function GapHandle({ side }: { side: Side | "companion" }) {
   const start = (e: React.MouseEvent) => {
     e.preventDefault();
     const grid = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect();
     const move = (ev: MouseEvent) => {
       const { layout } = get();
+      if (side === "companion") {
+        const bottom = layout.open.bottom || layout.split.bottom ? layout.size.bottom : 0;
+        set({ layout: { ...layout, companion: Math.round(Math.max(100, Math.min(grid.height - bottom - 140, ev.clientY - grid.top))) } });
+        return;
+      }
       let v = side === "left" ? ev.clientX - grid.left : side === "right" ? grid.right - ev.clientX : grid.bottom - ev.clientY;
       const max = side === "bottom" ? grid.height - 80 : grid.width - 260;
       v = Math.max(120, Math.min(max, v));
@@ -177,11 +218,11 @@ function GapHandle({ side }: { side: Side }) {
       window.removeEventListener("mouseup", up);
       document.body.style.cursor = "";
     };
-    document.body.style.cursor = side === "bottom" ? "row-resize" : "col-resize";
+    document.body.style.cursor = side === "bottom" || side === "companion" ? "row-resize" : "col-resize";
     window.addEventListener("mousemove", move);
     window.addEventListener("mouseup", up);
   };
-  return <div className={`gap-handle g-${side}`} onMouseDown={start} role="separator" aria-orientation={side === "bottom" ? "horizontal" : "vertical"} />;
+  return <div className={`gap-handle g-${side}`} onMouseDown={start} role="separator" aria-orientation={side === "bottom" || side === "companion" ? "horizontal" : "vertical"} />;
 }
 
 function StatusBar() {
@@ -259,7 +300,7 @@ function useKeymap() {
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const mod = isMac() ? e.metaKey : e.ctrlKey;
-      const { project, activeTab, active } = get();
+      const { project, activeTab, active, prefs } = get();
       if (e.key === "Shift" && !e.repeat && !mod && !e.altKey) {
         const now = Date.now();
         if (now - lastShift.current < 350 && project) {
@@ -280,6 +321,7 @@ function useKeymap() {
         control(e.key === "F9" ? "continue" : e.key === "F7" ? "stepIn" : e.shiftKey ? "stepOut" : "next");
         return;
       }
+      if (mod && e.altKey && !e.shiftKey && e.code === "KeyA") { e.preventDefault(); if (!e.repeat) toggleView(); return; }
       if (mod && !e.shiftKey && !e.altKey && SHORTCUTS[e.key]) { e.preventDefault(); toggleToolWindow(SHORTCUTS[e.key]); return; }
       if (mod && e.key.toLowerCase() === "k" && !e.shiftKey) { e.preventDefault(); showToolWindow("commit"); return; }
       if (mod && e.key.toLowerCase() === "t" && !e.shiftKey) { e.preventDefault(); set({ dialog: { kind: "update" } }); return; }
@@ -293,9 +335,9 @@ function useKeymap() {
       // ⇧⌘. (German: ⇧⌘:): matched by the physical key, since with ⌘ held the reported
       // character depends on layout and WebView ("." / ":" / ">").
       if (mod && e.shiftKey && !e.altKey && (e.code === "Period" || [".", ":", ">"].includes(e.key))) { e.preventDefault(); if (!e.repeat) toggleMaximized(); return; }
-      if (e.shiftKey && e.key === "Escape" && active !== "editor") { e.preventDefault(); hideSide(active); return; }
-      if (e.key === "Escape" && active !== "editor" && !document.querySelector(".popup, .dialog, .se")) {
-        set({ active: "editor" });
+      if (e.shiftKey && e.key === "Escape" && active !== "stage" && (active !== "editor" || prefs.view === "agents")) { e.preventDefault(); if (active === "editor") showEditor(false); else hideSide(active); return; }
+      if (e.key === "Escape" && active !== homeOf(prefs.view) && !document.querySelector(".popup, .dialog, .se")) {
+        set({ active: homeOf(prefs.view) });
         return;
       }
       if (mod && e.key.toLowerCase() === "w" && activeTab && active === "editor") { e.preventDefault(); closeTab(activeTab); return; }
@@ -309,7 +351,9 @@ function useKeymap() {
 export function Workbench() {
   const project = useStore((s) => s.project);
   const layout = useStore((s) => s.layout);
-  const editorMaximized = useStore((s) => maximizedArea(s) === "editor");
+  const maximized = useStore(maximizedArea);
+  const agentsView = useStore((s) => s.prefs.view === "agents");
+  const editor = useStore(editorShown);
   const searchOpen = useStore((s) => s.searchOpen);
   const settingsOpen = useStore((s) => s.settingsOpen);
   useKeymap();
@@ -320,15 +364,20 @@ export function Workbench() {
   }, []);
 
   const shown = (side: Side) => !!(layout.open[side] || layout.split[side]);
+  const companion = agentsView && shown("right") && editor;
   const px = (side: Side) => (shown(side) ? `${layout.size[side]}px` : "0px");
   const gap = (side: Side) => (shown(side) ? "var(--island-gap)" : "0px");
   const style = {
     "--tw-left": px("left"),
-    "--tw-right": px("right"),
+    "--tw-right": agentsView && editor ? `${layout.size.right}px` : px("right"),
     "--tw-bottom": px("bottom"),
     "--gap-left": gap("left"),
-    "--gap-right": gap("right"),
+    "--gap-right": agentsView && editor ? "var(--island-gap)" : gap("right"),
     "--gap-bottom": gap("bottom"),
+    // Right column of the Agents view: tool window above, editor below.
+    "--side-top": !editor ? "minmax(0, 1fr)" : companion ? `minmax(0, ${layout.companion}px)` : "0px",
+    "--side-gap": companion ? "var(--island-gap)" : "0px",
+    "--side-editor": !editor ? "0px" : "minmax(120px, 1fr)",
   } as CSSProperties;
 
   return (
@@ -336,14 +385,25 @@ export function Workbench() {
       <TitleBar />
       {project ? (
         <div className="frame">
-          <Stripe side="left" />
-          <div className="grid" style={style} data-maximized={layout.maximized || undefined}>
-            <Area side="left" />
+          {!agentsView && <Stripe side="left" />}
+          <div className={cx("grid", agentsView && "agents")} style={style} data-maximized={layout.maximized || undefined}>
+            {agentsView ? layout.open.left && (
+              <div className="island area-left" data-max={maximized === "left" || undefined} onMouseDown={() => get().active !== "left" && set({ active: "left" })}>
+                <AgentSidebar />
+              </div>
+            ) : <Area side="left" />}
             {shown("left") && <GapHandle side="left" />}
-            <div className="island area-editor" data-max={editorMaximized || undefined} data-focus-scope onMouseDown={() => get().active !== "editor" && set({ active: "editor" })}>
+            {agentsView && (
+              <div className="island area-stage" data-max={maximized === "stage" || undefined} data-focus-scope onMouseDown={() => get().active !== "stage" && set({ active: "stage" })}>
+                <Stage />
+              </div>
+            )}
+            {/* Always mounted, at the same place in both views: open editors keep their state. */}
+            <div className="island area-editor" hidden={!editor} data-max={maximized === "editor" || undefined} data-focus-scope onMouseDown={() => get().active !== "editor" && set({ active: "editor" })}>
               <EditorArea />
             </div>
-            {shown("right") && <GapHandle side="right" />}
+            {(shown("right") || (agentsView && editor)) && <GapHandle side="right" />}
+            {companion && <GapHandle side="companion" />}
             <Area side="right" />
             {shown("bottom") && <GapHandle side="bottom" />}
             <Area side="bottom" />

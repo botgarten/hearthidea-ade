@@ -1,5 +1,5 @@
 import { useStore, set, type EditorTab } from "../../lib/store";
-import { closeTab, pinTab } from "../../lib/actions";
+import { closeAllTabs, closeTab, pinTab, showEditor } from "../../lib/actions";
 import { Tabs, IconButton, agentIcon, fileIcon, useMenu, type IconName } from "../../ui";
 import { CodeEditor } from "./CodeEditor";
 import { AgentTab } from "../agents/AgentTab";
@@ -44,6 +44,7 @@ export function EditorArea() {
   const dirty = useStore((s) => s.dirty);
   const runs = useStore((s) => s.runs);
   const changes = useStore((s) => s.git?.changes);
+  const companion = useStore((s) => s.prefs.view === "agents");
   const menu = useMenu();
   const items = tabs.map((tab) => {
     const run = tab.kind === "agent" ? runs.find((r) => r.id === tab.runId) : undefined;
@@ -63,17 +64,18 @@ export function EditorArea() {
   const tabMenu = (e: React.MouseEvent) => {
     const others = tabs.filter((x) => x.id !== activeTab);
     menu(e, [
-      { label: t("Close All Tabs"), run: () => set({ tabs: [], activeTab: null }) },
+      { label: t("Close All Tabs"), run: closeAllTabs },
       { label: t("Close Other Tabs"), disabled: !others.length, run: () => set((s) => ({ tabs: s.tabs.filter((x) => x.id === s.activeTab) })) },
       { label: t("Close Saved Tabs"), run: () => set((s) => ({ tabs: s.tabs.filter((x) => s.dirty[x.id]) })) },
     ]);
   };
   return (
     <div className="editor-area">
-      {tabs.length > 0 && (
+      {(tabs.length > 0 || companion) && (
         <div className="editor-tabs">
           <Tabs items={items} value={activeTab} onChange={(id) => set({ activeTab: id })} onClose={closeTab} onDoubleClick={pinTab} />
-          <IconButton icon="more" title={t("Tab Actions")} onClick={tabMenu} />
+          {tabs.length > 0 && <IconButton icon="more" title={t("Tab Actions")} onClick={tabMenu} />}
+          {companion && <IconButton icon="hide" title={t("Hide Editor (Tabs Stay Open)")} onClick={() => showEditor(false)} />}
         </div>
       )}
       {tabs.length === 0 && <EmptyEditor />}

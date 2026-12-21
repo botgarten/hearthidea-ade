@@ -56,6 +56,9 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .build()?;
 
     let view = SubmenuBuilder::new(app, "View")
+        .item(&item("view:agents", "Agents View", None)?)
+        .item(&item("view:classic", "Classic View", None)?)
+        .separator()
         .item(&theme)
         .item(&item("compact", "Compact Mode", None)?)
         .separator()

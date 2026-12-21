@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type SearchItem, type TextHit } from "../../lib/ipc";
 import { get, set, setPrefs, useStore } from "../../lib/store";
-import { chooseProject, openFile, showToolWindow } from "../../lib/actions";
+import { chooseProject, openFile, showToolWindow, toggleView } from "../../lib/actions";
 import { Icon, cx, fileIcon, type IconName } from "../../ui";
 import { TOOL_WINDOWS } from "../../workbench/registry";
 import { fetch, push, update } from "../vcs/gitActions";
+import { openWhatsNew } from "../whatsnew/whatsNew";
 import { score } from "./fuzzy";
 import { useT, t as tr } from "../../lib/i18n";
 
@@ -18,6 +19,8 @@ function actions(): Action[] {
     { title: tr("Open Project…"), icon: "folder", shortcut: "⌘O", run: chooseProject },
     { title: tr("Settings…"), icon: "settings", shortcut: "⌘,", run: () => set({ settingsOpen: "appearance" }) },
     { title: tr("Sandbox Settings…"), icon: "locked", run: () => set({ settingsOpen: "sandbox" }) },
+    { title: tr("Switch between Agents and Classic View"), icon: "layout", shortcut: "⌥⌘A", run: toggleView },
+    { title: tr("What's New…"), icon: "info", run: () => openWhatsNew() },
     { title: tr("Commit…"), icon: "vcs-commit", shortcut: "⌘K", run: () => showToolWindow("commit") },
     { title: tr("Update Project…"), icon: "update", shortcut: "⌘T", run: update },
     { title: tr("Push…"), icon: "push", shortcut: "⇧⌘K", run: push },

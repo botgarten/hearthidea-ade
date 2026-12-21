@@ -1,5 +1,13 @@
 # HIDE – Änderungen
 
+## Unveröffentlicht
+
+- **Neue Agenten-Ansicht (Standard):** Der Agent steht in der Mitte, links Specs und die Übersicht aller Sitzungen, rechts Dateien, Commit und weitere Toolfenster mit dem Editor darunter. Der Editor erscheint, sobald eine Datei geöffnet wird, und lässt sich ausblenden, ohne Tabs zu schließen. Run, Terminal, Git und die übrigen Toolfenster öffnen sich weiter unten. Terminal oder Chat und Journal sind Seiten derselben Sitzung.
+- **Klassische Ansicht:** Das bisherige Layout bleibt unverändert. Umschalten über das Fenster-Symbol in der Titelleiste, mit <kbd>⌥⌘A</kbd>, im Menü „View“ oder unter Einstellungen › Darstellung. Jede Ansicht merkt sich ihr eigenes Layout; offene Dateien und Sitzungen bleiben beim Wechsel erhalten.
+- **Spec-Driven Development auf der Bühne:** Eine Spec zeigt ihre Schritte als durchgehende Leiste und sagt, wer am Zug ist („Du bist dran“ oder „Agent ist dran“). Dokument und Freigabe stehen direkt neben dem Agenten, der daran arbeitet.
+- **Neue Sitzung per Prompt:** „Neue Sitzung“ öffnet eine Startseite: Aufgabe beschreiben, Agent wählen, starten.
+- **Neuigkeiten nach dem Update:** Nach einem Update zeigt HIDE, was sich geändert hat. Erneut öffnen lässt sich das im Zahnrad-Menü und unter Einstellungen › Updates.
+
 ## 2.11.1 · 2026-12-17
 
 - **Maximieren jetzt mit <kbd>⇧⌘.</kbd>** (auf deutschen Tastaturen also <kbd>⇧⌘:</kbd>). Das Kürzel <kbd>⇧⌘#</kbd> aus 2.11.0 funktionierte nicht zuverlässig. Die App erkennt jetzt die Taste selbst, unabhängig davon, welches Zeichen das Tastaturlayout meldet.

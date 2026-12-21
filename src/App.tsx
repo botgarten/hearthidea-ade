@@ -1,11 +1,12 @@
 import { useEffect } from "react";
 import { PopupHost } from "./ui";
 import { Workbench } from "./workbench/Workbench";
-import { get, set, useStore, type Side, type ToolWindowId } from "./lib/store";
+import { get, set, setPrefs, useStore, type Side, type ToolWindowId } from "./lib/store";
 import { initEvents, openProject, openAgentTab, openFile, openTab, setSplit } from "./lib/actions";
 import { api } from "./lib/ipc";
 import { initDebugEvents } from "./features/debug/debugState";
 import { applyTheme } from "./lib/themes";
+import { showAfterUpdate } from "./features/whatsnew/whatsNew";
 import { listenMenu, notifyUpdate } from "./lib/mainMenu";
 
 function useTheme() {
@@ -58,8 +59,9 @@ export function App() {
     if (!first) {
       // StrictMode runs this effect twice in dev: only the first run opens projects.
     } else if (import.meta.env.DEV && q.has("mock")) {
-      // Design fixtures: ?mock&project=…&open=left:project,bottom:run&settings=sandbox&dialog=startAgent&theme=dark&debug=5005 &spec=.hearth/specs/vouchers
+      // Design fixtures: ?mock&project=…&open=left:project,bottom:run&settings=sandbox&dialog=startAgent&theme=dark&view=classic&debug=5005 &spec=.hearth/specs/vouchers
       if (q.get("theme")) set((s) => ({ prefs: { ...s.prefs, theme: q.get("theme") as "light" } }));
+      if (q.get("view")) setPrefs({ view: q.get("view") === "classic" ? "classic" : "agents" });
       if (q.get("lang")) set((s) => ({ prefs: { ...s.prefs, lang: q.get("lang") as "en" } }));
       if (q.get("project")) openProject(q.get("project")!).then(() => {
         const open = { left: null, right: null, bottom: null } as Record<string, string | null>;
@@ -80,7 +82,11 @@ export function App() {
       if (q.get("settings")) set({ settingsOpen: q.get("settings") });
       if (q.get("dialog")) set({ dialog: { kind: q.get("dialog")! } });
       if (q.has("switcher")) setTimeout(() => import("./features/agents/SessionSwitcher").then((m) => m.openSwitcher(null)), 600);
-    } else if (recent[0] && prefs.reopenProject) openProject(recent[0]);
+      if (q.has("update")) showAfterUpdate();
+    } else {
+      showAfterUpdate().catch(() => {});
+      if (recent[0] && prefs.reopenProject) openProject(recent[0]);
+    }
     api.agentSetJournal(prefs.journal).catch(() => {});
     if (first && prefs.checkUpdates) {
       api.checkUpdate()

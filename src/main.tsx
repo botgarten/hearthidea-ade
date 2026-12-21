@@ -7,6 +7,7 @@ import "./styles/themes.css";
 import "./styles/base.css";
 import "./styles/icons.css";
 import "./styles/ui.css";
+import "./styles/stage.css";
 import { App } from "./App";
 import { ErrorBoundary } from "./ErrorBoundary";
 

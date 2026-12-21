@@ -156,7 +156,7 @@ const pluginPreview = (a: any) => ({
 });
 
 const handlers: Record<string, (a: any) => any> = {
-  app_info: () => ({ version: "2.0.0-alpha.1", home: "", support: "", nono: "/opt/homebrew/bin/nono", nonoVersion: "0.9", agents }),
+  app_info: () => ({ version: new URLSearchParams(location.search).get("update") || "2.0.0-alpha.1", home: "", support: "", nono: "/opt/homebrew/bin/nono", nonoVersion: "0.9", agents }),
   check_update: () => ({ current: "2.0.0", available: false, download: "", homebrew: false }),
   sandbox_settings: () => sandbox,
   save_sandbox_settings: ({ settings }) => Object.assign(sandbox, settings),
@@ -177,6 +177,7 @@ const handlers: Record<string, (a: any) => any> = {
     { key: "footer.showQuota", description: "Show account-wide Copilot plan usage in the footer.", values: [] },
   ],
   agent_kinds: () => agents,
+  agent_start: () => "a1",
   agent_scrollback: () => b64([
     "\x1b[38;5;209m✻\x1b[0m \x1b[1mWelcome to Claude Code!\x1b[0m",
     "",
