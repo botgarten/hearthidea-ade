@@ -33,7 +33,7 @@
   <header class="top">
     <a class="mark" href="./" aria-label="HIDE – Startseite">
       <img src="../assets/hearth-icon.webp" alt="" width="38" height="38">
-      HIDE <span class="version">v2.9</span>
+      HIDE <span class="version">v2.12</span>
     </a>
     <nav aria-label="Abschnitte">
       <a href="#ide">IDE + Agents</a>
@@ -64,7 +64,7 @@
         <p class="alt-install">oder mit Homebrew: <code>brew install --cask botgarten/tap/hearthidea-ade</code></p>
 
         <ul class="facts" aria-label="Eckdaten">
-          <li>Version <b>2.9.1</b></li>
+          <li>Version <b>2.12.0</b></li>
           <li>macOS <b>14+</b></li>
           <li><b>Apple Silicon</b></li>
           <li>Lizenz <b>MIT</b></li>
@@ -94,7 +94,7 @@
             <li><b>Git</b><span>Commit, Log, Branches, Stashes, PR/MR-Review für GitHub und GitLab, „Zu .gitignore hinzufügen“</span></li>
             <li><b>CI/CD</b><span>Pipelines als Graph: Retry, manuelle Jobs, Logs</span></li>
             <li><b>Tests</b><span>Ergebnisse, Coverage und eine Testpyramide aus deinen Quellen</span></li>
-            <li><b>Layout</b><span>Jedes Tool-Fenster links, rechts oder unten, beliebig geteilt</span></li>
+            <li><b>Zwei Ansichten</b><span>Der Agent in der Mitte oder das klassische IntelliJ-Layout mit dem Editor in der Mitte: <kbd>⌥⌘A</kbd> wechselt, jede Ansicht merkt sich ihr Layout</span></li>
           </ul>
         </div>
         <div class="crossbar">
@@ -105,9 +105,9 @@
           <h3>Agents, die du schon bezahlst</h3>
           <p>Kein eigenes Modell: HIDE startet die CLIs, die du nutzt, mit deinen Logins, nebeneinander.</p>
           <ul>
-            <li><b>Agent-Chat</b><span>Ganz oben in der linken Leiste, bei Neuinstallationen geöffnet: ein Tab pro Sitzung (<kbd>⌘⇧C</kbd>) mit Status, Laufzeit und Sandbox-Badge</span></li>
+            <li><b>Agenten-Ansicht</b><span>Neu in 2.12 und Standard: der Agent in der Mitte, links Specs und Sitzungen, rechts Dateien und Editor</span></li>
             <li><b>Nativer Chat</b><span>Experimentell: GitHub Copilot CLI und Claude Code als echtes Chatfenster – formatierte Antworten, Diffs, Plan, Freigabe-Karten, Modell- und Aufwand-Auswahl; jederzeit zum Terminal und zurück</span></li>
-            <li><b>Übersicht</b><span>Wer dich braucht, wer arbeitet – über alle Projekte; <kbd>⌃⇥</kbd> zum Wechseln</span></li>
+            <li><b>Übersicht</b><span>Wer dich braucht, wer arbeitet – über alle Projekte; links immer im Blick; <kbd>⌃⇥</kbd> zum Wechseln</span></li>
             <li><b>Commit-Nachrichten</b><span>Vom Standard-Agent aus dem Diff erzeugt</span></li>
             <li><b>Agent hooks</b><span>Prompts oder Befehle in der Sandbox, wenn ein Agent speichert oder fertig ist</span></li>
             <li><b>Plugins</b><span>Claude-Code-Plugins aus jeder <code>marketplace.json</code>, mit Freigabe für alles, was ausgeführt wird</span></li>
@@ -220,6 +220,14 @@
         <li><span class="node" aria-hidden="true"></span><span class="file">Commit · Push</span><h3>Abschluss</h3><p>Commit, Push, Issue schließen – dann die nächste Iteration.</p><span class="gate">zurück zu 1</span></li>
       </ol>
 
+      <figure class="shot" style="margin-top: clamp(3rem, 6vw, 5rem)">
+        <div class="shot-frame">
+          <img src="../assets/specs-de.webp" width="2400" height="1433" loading="lazy" decoding="async"
+               alt="Eine Spec in der Agenten-Ansicht: sieben Schritte von der funktionalen Spec bis zum Abschluss, der vierte, Review, ist aktiv und mit „Du bist dran“ markiert; darunter die Freigabe und die Befunde des Reviews, dann das Terminal von Claude Code bei der Arbeit.">
+        </div>
+        <figcaption>Eine Spec auf der Bühne: wo sie steht, wer dran ist und der Agent, der daran arbeitet.</figcaption>
+      </figure>
+
       <h3 class="subhead">Hooks halten den Agent ehrlich.</h3>
       <p>Am Ende eines Durchgangs schaut HIDE, was der Agent geändert hat, und führt deine Hooks aus – einen Prompt für den Agent oder einen Befehl in der Sandbox. Kiros <code>.kiro/specs</code> und <code>.kiro/hooks</code> funktionieren auch.</p>
       <ul class="hooks">
@@ -285,20 +293,20 @@
       <figure class="shot" style="margin-top: clamp(3rem, 6vw, 5rem)">
         <div class="shot-frame">
           <img src="../assets/app-de.webp" width="2400" height="1433" loading="lazy" decoding="async"
-               alt="HIDE im dunklen Theme: links Projektbaum und eine Java-Datei, rechts der Agent-Chat mit Claude Code bei der Arbeit in der Sandbox, unten der CI/CD-Pipeline-Graph.">
+               alt="HIDE in der Agenten-Ansicht, dunkles Theme: links Specs und die Übersicht aller Sitzungen, in der Mitte der Chat mit GitHub Copilot samt Plan und Diff, rechts Projektbaum und eine Java-Datei.">
         </div>
-        <figcaption>Claude Code baut Gutscheine in den Checkout des Demo-Shops ein, in der Sandbox, während unten CI läuft.</figcaption>
+        <figcaption>Die Agenten-Ansicht: Copilot schließt eine Lücke im Checkout des Demo-Shops, der geänderte Code ist daneben offen.</figcaption>
       </figure>
     </section>
 
     <section id="status" aria-labelledby="status-h">
-      <h2 id="status-h">Ehrlicher Stand: <span class="lit">2.9.</span></h2>
+      <h2 id="status-h">Ehrlicher Stand: <span class="lit">2.12.</span></h2>
       <p class="section-lede">Was heute funktioniert, was als Nächstes kommt und was du brauchst.</p>
       <div class="status">
         <div class="works">
           <h3>Funktioniert</h3>
           <ul>
-            <li>Agents im Agent-Chat, Übersicht und Switcher</li>
+            <li>Agenten-Ansicht und klassische Ansicht, Sitzungsübersicht und Switcher</li>
             <li>Nativer Chat für Copilot und Claude Code (experimentell)</li>
             <li>Sandbox für Agents, Builds und Git</li>
             <li>Geführte Specs in sieben Schritten, vom Issue bis zum Commit; Specs aus der Liste löschen</li>
