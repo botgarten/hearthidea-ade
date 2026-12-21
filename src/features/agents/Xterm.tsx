@@ -7,6 +7,11 @@ import { api } from "../../lib/ipc";
 import { onOutput } from "../../lib/actions";
 import { get, useStore } from "../../lib/store";
 
+/** A web link from the terminal, in the default browser (only http/https). */
+function openLink(uri: string) {
+  if (/^https?:\/\//i.test(uri)) openUrl(uri).catch(() => {});
+}
+
 function b64ToBytes(b64: string): Uint8Array {
   const bin = atob(b64);
   const out = new Uint8Array(bin.length);
@@ -65,10 +70,14 @@ export function Xterm({ id, active = true }: { id: string; active?: boolean }) {
       scrollback: get().prefs.terminalScrollback,
       macOptionIsMeta: true,
       theme: theme(),
+      // Hyperlinks the program marks itself (OSC 8, e.g. Claude Code's login link) open in the
+      // browser like plain-text URLs. xterm's default asks with confirm() and then calls
+      // window.open, which the app's web view ignores.
+      linkHandler: { activate: (_e, uri) => openLink(uri), allowNonHttpProtocols: false },
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
-    term.loadAddon(new WebLinksAddon((_e, uri) => openUrl(uri).catch(() => {})));
+    term.loadAddon(new WebLinksAddon((_e, uri) => openLink(uri)));
     term.open(host.current!);
     termRef.current = term;
     fitRef.current = fit;
