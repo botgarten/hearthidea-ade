@@ -33,7 +33,7 @@
   <header class="top">
     <a class="mark" href="./" aria-label="HIDE – Startseite">
       <img src="../assets/hearth-icon.webp" alt="" width="38" height="38">
-      HIDE <span class="version">v2.12</span>
+      HIDE <span class="version">v2.13</span>
     </a>
     <nav aria-label="Abschnitte">
       <a href="#ide">IDE + Agents</a>
@@ -64,7 +64,7 @@
         <p class="alt-install">oder mit Homebrew: <code>brew install --cask botgarten/tap/hearthidea-ade</code></p>
 
         <ul class="facts" aria-label="Eckdaten">
-          <li>Version <b>2.12.0</b></li>
+          <li>Version <b>2.13.0</b></li>
           <li>macOS <b>14+</b></li>
           <li><b>Apple Silicon</b></li>
           <li>Lizenz <b>MIT</b></li>
@@ -106,7 +106,7 @@
           <p>Kein eigenes Modell: HIDE startet die CLIs, die du nutzt, mit deinen Logins, nebeneinander.</p>
           <ul>
             <li><b>Agenten-Ansicht</b><span>Neu in 2.12 und Standard: der Agent in der Mitte, links Specs und Sitzungen, rechts Dateien und Editor</span></li>
-            <li><b>Nativer Chat</b><span>Experimentell: GitHub Copilot CLI und Claude Code als echtes Chatfenster – formatierte Antworten, Diffs, Plan, Freigabe-Karten, Modell- und Aufwand-Auswahl; jederzeit zum Terminal und zurück</span></li>
+            <li><b>Nativer Chat</b><span>Experimentell: GitHub Copilot CLI, Claude Code und jetzt auch Codex als echtes Chatfenster – formatierte Antworten, Diffs, Plan, Freigabe-Karten, Modell- und Aufwand-Auswahl; jederzeit zum Terminal und zurück</span></li>
             <li><b>Übersicht</b><span>Wer dich braucht, wer arbeitet – über alle Projekte; links immer im Blick; <kbd>⌃⇥</kbd> zum Wechseln</span></li>
             <li><b>Commit-Nachrichten</b><span>Vom Standard-Agent aus dem Diff erzeugt</span></li>
             <li><b>Agent hooks</b><span>Prompts oder Befehle in der Sandbox, wenn ein Agent speichert oder fertig ist</span></li>
@@ -284,7 +284,7 @@
       <p class="section-lede">Jeder Agent behält sein eigenes Login und einen privaten Einstellungsordner; was er dort ändert, fließt nie in deine echte Konfiguration zurück.</p>
       <ul class="roster">
         <li style="--c: var(--violet)"><span class="who">Claude Code</span><span class="login">dein Claude-Abo, über die offizielle CLI</span><span class="how">Status über Hooks, oder als nativer Chat</span></li>
-        <li style="--c: var(--teal)"><span class="who">Codex</span><span class="login">ChatGPT-Login oder API-Key</span><span class="how">Status über notify</span></li>
+        <li style="--c: var(--teal)"><span class="who">Codex</span><span class="login">ChatGPT-Login oder API-Key</span><span class="how">Status über notify, oder als nativer Chat</span></li>
         <li style="--c: var(--amber)"><span class="who">GitHub Copilot CLI</span><span class="login">dein GitHub-Konto</span><span class="how">nativer Chat über das Agent Client Protocol, eigene Einstellungsseite</span></li>
         <li style="--c: #c9c5ff"><span class="who">OpenCode</span><span class="login">jeder Anbieter, den OpenCode unterstützt</span><span class="how">mit privatem Server in der Sandbox</span></li>
         <li style="--c: #ff8fb0"><span class="who">Gemini CLI</span><span class="login">dein Google-Konto</span><span class="how">im Agent-Chat</span></li>
@@ -300,14 +300,14 @@
     </section>
 
     <section id="status" aria-labelledby="status-h">
-      <h2 id="status-h">Ehrlicher Stand: <span class="lit">2.12.</span></h2>
+      <h2 id="status-h">Ehrlicher Stand: <span class="lit">2.13.</span></h2>
       <p class="section-lede">Was heute funktioniert, was als Nächstes kommt und was du brauchst.</p>
       <div class="status">
         <div class="works">
           <h3>Funktioniert</h3>
           <ul>
             <li>Agenten-Ansicht und klassische Ansicht, Sitzungsübersicht und Switcher</li>
-            <li>Nativer Chat für Copilot und Claude Code (experimentell)</li>
+            <li>Nativer Chat für Copilot, Claude Code und Codex (experimentell)</li>
             <li>Sandbox für Agents, Builds und Git</li>
             <li>Geführte Specs in sieben Schritten, vom Issue bis zum Commit; Specs aus der Liste löschen</li>
             <li>Agent Hooks, kompatibel mit Kiro</li>
