@@ -1,0 +1,76 @@
+name: Windows preview
+
+# A Windows pre-release from any branch: push a tag `win-vX.Y.Z-preview.N`. Only the Windows
+# installer is built and published as a GitHub pre-release that is never marked "latest", so
+# install.sh and the macOS app's update check (releases/latest) keep pointing at the last
+# macOS release. Regular releases (vX.Y.Z from main) go through ci.yml.
+on:
+  push:
+    tags: ["win-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    name: Tests & installer (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release
+      - name: Build hearth-sandbox.exe
+        run: node scripts/build-sandbox-helper.cjs
+      - run: npm ci
+      - name: Typecheck
+        run: npx tsc --noEmit -p .
+      - name: Frontend tests
+        run: npx vitest run
+      - name: Backend tests
+        run: cargo test --workspace
+      - name: Build "HIDE" installer
+        shell: bash
+        run: |
+          npx tauri build
+          mkdir -p release
+          cp target/release/bundle/nsis/*-setup.exe release/hearthidea-windows-x64-setup.exe
+          (cd release && sha256sum hearthidea-windows-x64-setup.exe > hearthidea-windows-x64-setup.exe.sha256)
+          cat release/hearthidea-windows-x64-setup.exe.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hearthidea-windows-x64
+          path: release/
+          retention-days: 14
+
+  publish:
+    name: GitHub pre-release
+    if: startsWith(github.ref, 'refs/tags/win-v')
+    needs: installer
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: hearthidea-windows-x64
+          path: release
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            printf 'Vorabversion für Windows (x64, Windows 10/11), gebaut von `%s` (%s).\n\n' "${GITHUB_REF_NAME}" "${GITHUB_SHA::7}"
+            printf 'Installation: `hearthidea-windows-x64-setup.exe` herunterladen und ausführen (pro Benutzer, ohne Admin-Rechte).\n'
+            printf 'Noch nicht signiert: Windows SmartScreen fragt beim ersten Start nach („Weitere Informationen“ → „Trotzdem ausführen“).\n\n'
+            printf 'Die Sandbox ist unter Windows ein AppContainer (hearth-sandbox.exe); Unterschiede zu macOS stehen im README.\n'
+          } > notes.md
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "HIDE ${GITHUB_REF_NAME#win-} (Windows Preview)" \
+            --notes-file notes.md --prerelease --latest=false release/*
