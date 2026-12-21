@@ -238,6 +238,9 @@ h3 { font: 700 1.18rem/1.25 var(--display); letter-spacing: -.01em; margin: 0 0 
 .close .section-lede { margin-inline: auto; }
 .close .install { margin-inline: auto; text-align: left; }
 .close .alt-install { text-align: center; }
+.alt-install.win-preview { margin-top: .6rem; }
+.alt-install.win-preview a { color: var(--text-2); text-decoration: underline; text-underline-offset: 2px; }
+.alt-install.win-preview a:hover { color: var(--pillar-hi); }
 .pitch-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.5rem; margin-top: 2.2rem; font-size: .97rem; }
 
 footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .8rem 2rem; padding: 1.6rem 0 2.4rem; border-top: 1px solid var(--ink-3); color: var(--text-3); font-size: .86rem; }

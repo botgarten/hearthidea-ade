@@ -1,5 +1,10 @@
 # HIDE – Änderungen
 
+## 2.14.0 · 2026-12-21
+
+- **Chat merkt sich Modus, Modell und Aufwand:** Was du im Chatfenster einstellst, bleibt beim Neustart einer Sitzung erhalten und gilt als Vorgabe für neue Chat-Sitzungen desselben Agenten (Claude Code, Codex, Copilot). Ein Modell oder Aufwand aus dem Startdialog hat Vorrang.
+- **Mehr Platz im Chat:** Verlauf und Eingabe nutzen die volle Breite des Fensters; das Eingabefeld ist von Anfang an drei Zeilen hoch und wächst beim Schreiben weiter.
+
 ## 2.13.0 · 2026-12-21
 
 - **Experimentell – natives Chatfenster für Codex:** Codex-Sitzungen lassen sich jetzt wie Copilot und Claude Code als Chat führen, mit Modell, Aufwand und Modus (Fragen, Änderungen annehmen, Auto), Freigaben als Karten, Diffs, Plan, Kontextanzeige sowie `/review` und `/compact`. Nachrichten lassen sich in den laufenden Durchgang nachreichen. Der Wechsel zum Terminal und zurück setzt dieselbe Unterhaltung fort. Einschalten unter Einstellungen › Werkzeuge › Agenten oder pro Sitzung im Startdialog.
