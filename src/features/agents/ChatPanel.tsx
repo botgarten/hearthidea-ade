@@ -316,7 +316,7 @@ function Composer({ run, commands, busy, steering, connected, options }: {
     const el = ref.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 240)}px`;
+    el.style.height = `${Math.min(el.scrollHeight, 360)}px`;
   }, [text]);
   useEffect(() => { ref.current?.focus(); }, [run.id]);
   const slash = /^\/(\S*)$/.exec(text);
@@ -362,7 +362,7 @@ function Composer({ run, commands, busy, steering, connected, options }: {
         </div>
       )}
       <div className={cx("chat-input", !run.isRunning && "disabled")}>
-        <textarea ref={ref} rows={1} value={text} placeholder={placeholder} disabled={!run.isRunning} spellCheck
+        <textarea ref={ref} rows={3} value={text} placeholder={placeholder} disabled={!run.isRunning} spellCheck
           onChange={(e) => setText(e.target.value)} onKeyDown={onKey} />
         <div className="chat-input-bar">
           {options.map((o) => <OptionPicker key={o.id} runId={run.id} o={o} disabled={!connected || !run.isRunning} />)}

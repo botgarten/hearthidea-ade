@@ -159,6 +159,9 @@ struct Run {
     conn_gen: u64,
     /// Prompts sent before the chat session was open.
     chat_queue: Vec<String>,
+    /// Chat settings the user chose in this session (option id → value), restored after
+    /// every (re)connect: the agent itself starts with its defaults again.
+    chat_choices: BTreeMap<String, String>,
 }
 
 impl Run {
@@ -204,6 +207,7 @@ impl Run {
             conn: None,
             conn_gen: 0,
             chat_queue: vec![],
+            chat_choices: BTreeMap::new(),
         }
     }
 
@@ -1425,6 +1429,7 @@ impl AgentHost {
             r.updated = from_ref_date(rec.updated);
             r.clock = TurnClock::new(r.updated);
             r.chat_mode = rec.chat && r.kind.supports_chat();
+            r.chat_choices = rec.chat_choices;
             if r.chat_mode {
                 if let Some(c) = std::fs::read(r.chat_path())
                     .ok()
@@ -1460,6 +1465,7 @@ impl AgentHost {
                     session_id: r.session_id.clone(),
                     options: (!r.options.is_none()).then(|| r.options.clone()),
                     chat: r.chat_mode,
+                    chat_choices: r.chat_choices.clone(),
                     created: to_ref_date(r.created),
                     updated: to_ref_date(r.updated),
                 })
@@ -1715,6 +1721,7 @@ impl AgentHost {
         self.save();
         self.sink.emit(HostEvent::ChatReset { id: id.into() });
         self.emit_runs();
+        self.restore_chat_choices(id);
         if !queued.is_empty() {
             self.chat_prompt(id, generation, queued.join("\n\n"));
         }
@@ -2150,8 +2157,63 @@ impl AgentHost {
         Ok(())
     }
 
-    /// Changes a session setting (model, mode, effort …) the agent offers.
+    /// Changes a session setting (model, mode, effort …) the agent offers. The choice is kept
+    /// for this session and as the default for new chat sessions of this agent.
     pub fn chat_set_option(&self, id: &str, option: &str, value: &str) -> HearthResult<ChatMeta> {
+        let meta = self.apply_chat_option(id, option, value)?;
+        let kind = self.with_run(id, None, |r| {
+            r.chat_choices.insert(option.into(), value.into());
+            r.kind
+        });
+        if let Some(kind) = kind {
+            ChatDefaults::remember(kind, option, value);
+        }
+        self.save();
+        Ok(meta)
+    }
+
+    /// After a chat (re)connected: the settings chosen earlier go back to the agent, which
+    /// starts with its own defaults. This session's choices win over the agent defaults; a
+    /// model or effort picked in the start dialog wins over the defaults too. Choices the
+    /// agent no longer offers are skipped. Model before effort (a new model resets it).
+    fn restore_chat_choices(&self, id: &str) {
+        let Some(wanted) = self.with_run(id, None, |r| {
+            let mut wanted = ChatDefaults::load(r.kind);
+            if r.options.model.is_some() {
+                wanted.remove("model");
+            }
+            if r.options.effort.is_some() {
+                wanted.remove("effort");
+            }
+            wanted.extend(r.chat_choices.clone());
+            wanted
+        }) else {
+            return;
+        };
+        let rank = |k: &str| match k {
+            "mode" => 0,
+            "model" => 1,
+            "effort" => 2,
+            _ => 3,
+        };
+        let mut wanted: Vec<(String, String)> = wanted.into_iter().collect();
+        wanted.sort_by_key(|(k, _)| rank(k));
+        for (option, value) in wanted {
+            // Read the options again each time: a new model brings its own effort levels.
+            let needed = self
+                .with_run(id, None, |r| {
+                    r.chat.meta.options.iter().any(|o| {
+                        o.id == option && o.current != value && o.choices.iter().any(|c| c.value == value)
+                    })
+                })
+                .unwrap_or(false);
+            if needed {
+                let _ = self.apply_chat_option(id, &option, &value);
+            }
+        }
+    }
+
+    fn apply_chat_option(&self, id: &str, option: &str, value: &str) -> HearthResult<ChatMeta> {
         let (conn, sid, legacy) = self
             .with_run(id, None, |r| {
                 let o = r
@@ -2212,6 +2274,40 @@ impl AgentHost {
     }
 }
 
+/// The chat settings last chosen per agent (`chat-defaults.json`): new chat sessions start
+/// with them.
+struct ChatDefaults;
+
+impl ChatDefaults {
+    fn path() -> PathBuf {
+        paths::support_dir().join("chat-defaults.json")
+    }
+
+    fn all() -> BTreeMap<String, BTreeMap<String, String>> {
+        std::fs::read(Self::path()).ok().and_then(|d| serde_json::from_slice(&d).ok()).unwrap_or_default()
+    }
+
+    fn load(kind: AgentKind) -> BTreeMap<String, String> {
+        Self::all().remove(kind.id()).unwrap_or_default()
+    }
+
+    fn remember(kind: AgentKind, option: &str, value: &str) {
+        // Ids and values come from the agent's own list; keep the file small and sane anyway.
+        if option.len() > 100 || value.len() > 200 {
+            return;
+        }
+        let mut all = Self::all();
+        all.entry(kind.id().into()).or_default().insert(option.into(), value.into());
+        let _ = std::fs::create_dir_all(paths::support_dir());
+        if let Ok(d) = serde_json::to_vec_pretty(&all) {
+            let tmp = Self::path().with_extension("json.tmp");
+            if std::fs::write(&tmp, d).is_ok() {
+                let _ = std::fs::rename(tmp, Self::path());
+            }
+        }
+    }
+}
+
 fn hook_command(hook: &AgentHook) -> String {
     match &hook.action {
         HookAction::Command { command, .. } => command.clone(),
@@ -2232,6 +2328,8 @@ struct Record {
     options: Option<LaunchOptions>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     chat: bool,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    chat_choices: BTreeMap<String, String>,
     created: f64,
     updated: f64,
 }
