@@ -62,13 +62,20 @@ Use short unique ids (s1, s2, d1, q1). Repeat an id to update it. Keep titles un
 If the user tells you they revoked an entry, undo the dependent work and record the replacement.";
 
 /// Installs the helper into the run folder and returns the folder to put on PATH.
+/// Windows: `hearth-journal.cmd` calls the sandbox helper (`hearth-sandbox.exe journal`).
 pub fn install(run_dir: &Path) -> std::io::Result<PathBuf> {
-    use std::os::unix::fs::PermissionsExt;
-    let bin = run_dir.join("bin");
-    std::fs::create_dir_all(&bin)?;
-    let script = bin.join("hearth-journal");
-    std::fs::write(&script, HELPER_SCRIPT)?;
-    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755))?;
+    #[cfg(windows)]
+    let bin = crate::windows::install_journal(run_dir)?;
+    #[cfg(not(windows))]
+    let bin = {
+        use std::os::unix::fs::PermissionsExt;
+        let bin = run_dir.join("bin");
+        std::fs::create_dir_all(&bin)?;
+        let script = bin.join("hearth-journal");
+        std::fs::write(&script, HELPER_SCRIPT)?;
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755))?;
+        bin
+    };
     let journal = path(run_dir);
     if !journal.exists() {
         std::fs::write(&journal, b"")?;
@@ -89,7 +96,7 @@ pub fn arguments(kind: AgentKind) -> Vec<String> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
     use std::process::Command;

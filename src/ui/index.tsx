@@ -4,6 +4,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Icon, type IconName } from "./Icon";
+import { kbd } from "../lib/platform";
 
 export { Icon, fileIcon, agentIcon, type IconName } from "./Icon";
 
@@ -35,7 +36,7 @@ export function IconButton({ icon, title, shortcut, size = "normal", tone, press
     <button
       type="button"
       className={cx("ib", size !== "normal" && size, tone, className)}
-      title={shortcut ? `${title} (${shortcut})` : title}
+      title={shortcut ? `${title} (${kbd(shortcut)})` : title}
       aria-label={title}
       aria-pressed={pressed}
       {...rest}
@@ -321,7 +322,7 @@ export function MenuList({ items, close }: { items: MenuItem[]; close: () => voi
           >
             {it.checked ? <Icon name="checkmark" /> : it.icon ? <Icon name={it.icon} /> : <span style={{ width: 16 }} />}
             <span>{it.label}</span>
-            {it.shortcut && <span className="menu-shortcut">{it.shortcut}</span>}
+            {it.shortcut && <span className="menu-shortcut">{kbd(it.shortcut)}</span>}
             {it.children && <Icon name="chevron-right" className="menu-arrow" />}
           </div>
         ),

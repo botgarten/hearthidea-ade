@@ -24,6 +24,30 @@ The script downloads the latest release, checks its SHA-256 and installs
 "HIDE.app" into Applications. Run it again to update; the app also checks for updates
 on start. Releases are cut with `scripts/release.sh vX.Y.Z` (GitHub Actions builds and publishes them).
 
+## Windows (x64, Windows 10/11)
+
+The same app, built from the same code: `hearthidea-windows-x64-setup.exe` from the release
+(installs per user, no admin rights). Look and feel are identical; only what the OS dictates
+differs: Windows window buttons instead of traffic lights, `Ctrl+` instead of `⌘` in shortcut labels.
+
+The sandbox is `hearth-sandbox.exe` (taken over from Hearth IDE for Windows, `native/hearth-sandbox`):
+agents, builds and hook commands run as a Windows **AppContainer** inside a job object. They can
+write the project, their private profile below `%APPDATA%\Hearth\agents\<agent>` and the run folder,
+read tool folders on your `PATH`; everything else in your profile (`.ssh`, other projects, browser
+data) is denied, `.git\hooks` stays read-only. The grants are ACL entries that are removed when the
+last process of a project ends (and on the next start after a crash).
+
+Differences from macOS:
+
+- No per-host network allowlist: the AppContainer gets the internet or nothing (a filtering proxy
+  would need admin rights). The domain list in the settings applies on macOS only.
+- No credential proxy: credentials are kept in the Windows Credential Manager and handed to the
+  sandbox as environment variables, so agents can read them.
+- Git (status, commit, fetch, push) runs on the host with hooks, fsmonitor and foreign helpers
+  switched off, as in Hearth IDE for Windows: Git for Windows' transports and its credential manager
+  do not work inside an AppContainer.
+- Agents sign in once inside the sandbox (their private profile), not from the macOS Keychain.
+
 ## Layout
 
 | Path | Contents |
@@ -67,6 +91,12 @@ npx vitest run         # frontend tests
 cargo test --workspace # backend tests
 npm run tauri build    # .app / .dmg
 ```
+
+On Windows: Node 22, Rust (MSVC) and the Visual Studio C++ Build Tools. `npm run tauri build`
+first compiles `Vendor/hearth-sandbox/hearth-sandbox.exe` with the C# compiler that ships with
+Windows (`scripts/build-sandbox-helper.cjs`) and produces the NSIS installer. The sandbox end-to-end
+test changes ACLs on a test folder in your profile and is therefore opt-in:
+`cargo test -p hearth-sandbox --test windows_sandbox -- --ignored`.
 
 HIDE was called "HearthIDEA ADE" up to 2.10; repository, cask and download keep that name. It uses its own bundle identifier (`dev.hearth.ide2`) and therefore runs side by side
 with the classic Hearth IDE. Project files (`.hearth/specs`, `.hearth/steering`, `.hearth/hooks`,

@@ -162,13 +162,45 @@ pub async fn fs_rename(directory: String, from: String, to: String) -> HearthRes
     .await?
 }
 
-/// Moves to the Trash (Finder), never deletes for good.
+/// Windows: into the Recycle Bin (undoable), without the shell's own dialogs.
+#[cfg(windows)]
+fn recycle(path: &Path) -> HearthResult<()> {
+    use windows_sys::Win32::UI::Shell::{
+        FO_DELETE, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT, SHFILEOPSTRUCTW, SHFileOperationW,
+    };
+    // Backslashes, double NUL-terminated.
+    let wide: Vec<u16> = path.to_string_lossy().replace('/', "\\").encode_utf16().chain([0, 0]).collect();
+    let mut op = SHFILEOPSTRUCTW {
+        hwnd: std::ptr::null_mut(),
+        wFunc: FO_DELETE,
+        pFrom: wide.as_ptr(),
+        pTo: std::ptr::null(),
+        fFlags: (FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT) as u16,
+        fAnyOperationsAborted: 0,
+        hNameMappings: std::ptr::null_mut(),
+        lpszProgressTitle: std::ptr::null(),
+    };
+    // SAFETY: `wide` outlives the call; the struct is fully initialised.
+    let code = unsafe { SHFileOperationW(&mut op) };
+    if code != 0 || op.fAnyOperationsAborted != 0 {
+        return Err(HearthError::Io(format!("Can't move {} to the Recycle Bin (error {code}).", path.display())));
+    }
+    Ok(())
+}
+
+/// Moves to the Trash (Finder; Windows: the Recycle Bin), never deletes for good.
 #[tauri::command]
 pub async fn fs_trash(directory: String, paths: Vec<String>) -> HearthResult<()> {
     let r = root(&directory)?;
     blocking(move || {
         for path in paths {
             let p = safe(&r, &path)?;
+            #[cfg(windows)]
+            {
+                recycle(&p)?;
+                continue;
+            }
+            #[allow(unreachable_code)]
             let script = format!(
                 "tell application \"Finder\" to delete (POSIX file \"{}\" as alias)",
                 p.to_string_lossy().replace('\\', "\\\\").replace('"', "\\\"")
@@ -187,6 +219,17 @@ pub async fn fs_trash(directory: String, paths: Vec<String>) -> HearthResult<()>
 pub async fn fs_reveal(directory: String, path: String) -> HearthResult<()> {
     let r = root(&directory)?;
     let p = safe(&r, &path)?;
+    if cfg!(windows) {
+        // Explorer with the item selected (its argument parser wants backslashes, no quotes around the switch).
+        let mut c = std::process::Command::new("explorer.exe");
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            c.raw_arg(format!("/select,\"{}\"", p.to_string_lossy().replace('/', "\\")));
+        }
+        c.spawn()?;
+        return Ok(());
+    }
     std::process::Command::new("/usr/bin/open").arg("-R").arg(p).spawn()?;
     Ok(())
 }

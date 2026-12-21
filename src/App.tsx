@@ -47,7 +47,8 @@ let started = false;
 export function App() {
   useTheme();
   useEffect(() => {
-    document.documentElement.dataset.os = navigator.platform.toLowerCase().includes("mac") ? "mac" : "other";
+    const platform = navigator.platform.toLowerCase();
+    document.documentElement.dataset.os = platform.includes("mac") ? "mac" : platform.includes("win") ? "windows" : "other";
     const offEvents = initEvents();
     const offDebug = initDebugEvents();
     const offMenu = listenMenu();

@@ -1639,6 +1639,7 @@ dependencies = [
  "tauri-plugin-notification",
  "tauri-plugin-opener",
  "tokio",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1677,11 +1678,17 @@ dependencies = [
 name = "hearth-sandbox"
 version = "2.13.0"
 dependencies = [
+ "base64 0.22.1",
  "hearth-core",
+ "hex",
+ "once_cell",
+ "parking_lot 0.13.0",
  "serde",
  "serde_json",
+ "sha2",
  "tempfile",
  "uuid",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

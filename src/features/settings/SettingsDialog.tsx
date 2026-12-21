@@ -1,3 +1,4 @@
+import { kbd, isWindows } from "../../lib/platform";
 import { useEffect, useState } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { api, BREW_UPGRADE, type AgentInfo, type Jdk, type LspServerId, type LspServerStatus, type SandboxSettings, type UpdateInfo } from "../../lib/ipc";
@@ -461,7 +462,7 @@ function UpdatesPage() {
   useEffect(() => { api.appInfo().then(setInfo).catch(() => {}); }, []);
   return (
     <Section title={t("Updates")}>
-      <Row label={`HIDE ${info?.version ?? ""}`} hint={`nono ${info?.nonoVersion ?? ""} ${info?.nono ? `· ${info.nono}` : `· ${t("not found")}`}`}>
+      <Row label={`HIDE ${info?.version ?? ""}`} hint={`${isWindows ? "AppContainer" : `nono ${info?.nonoVersion ?? ""}`} ${info?.nono ? `· ${info.nono}` : `· ${t("not found")}`}`}>
         <Button onClick={() => openWhatsNew()}>{t("What's New…")}</Button>
         <Button onClick={() => attempt(() => api.checkUpdate()).then((u) => u && setUpd(u))}>{t("Check Now")}</Button>
       </Row>
@@ -499,7 +500,7 @@ function KeymapPage() {
             <div key={g.group}>
               <div className="keymap-group"><Icon name="folder" /> {t(g.group)}</div>
               {g.items.map(([a, k]) => (
-                <div key={a} className="keymap-row"><span>{t(a)}</span><kbd>{k}</kbd></div>
+                <div key={a} className="keymap-row"><span>{t(a)}</span><kbd>{kbd(k)}</kbd></div>
               ))}
             </div>
           ))}

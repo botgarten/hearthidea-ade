@@ -773,4 +773,8 @@ export const DE2: Record<string, string> = {
   "Allow in this session": "In dieser Sitzung erlauben",
   "Ultra": "Ultra",
   "Persistent": "Ausdauernd",
+  "Minimize": "Minimieren",
+  "Maximize": "Maximieren",
+  "Restore Down": "Verkleinern",
+  "This folder contains settings of HIDE, Windows or an agent and stays blocked.": "Dieser Ordner enthält Einstellungen von HIDE, Windows oder eines Agenten und bleibt gesperrt.",
 };

@@ -9,8 +9,11 @@ import { shortType } from "./springModel";
 /** `file:///…/root/src/A.java` → `src/A.java` (absolute when outside the project). */
 export function uriPath(root: string, uri: string): string {
   let p = decodeURIComponent(uri.replace(/^file:\/\//, ""));
+  // Windows: `file:///C:/x` → `C:/x`; drive letters and folders compare case-insensitively.
+  const windows = /^\/[A-Za-z]:\//.test(p);
+  if (windows) p = p.slice(1);
   const base = root.endsWith("/") ? root : `${root}/`;
-  if (p.startsWith(base)) p = p.slice(base.length);
+  if (windows ? p.toLowerCase().startsWith(base.toLowerCase()) : p.startsWith(base)) p = p.slice(base.length);
   return p;
 }
 

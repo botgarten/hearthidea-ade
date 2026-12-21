@@ -1,4 +1,6 @@
-import { Suspense, useEffect, useRef, type CSSProperties } from "react";
+import { kbd, isWindows } from "../lib/platform";
+import { Suspense, useEffect, useRef, useState, type CSSProperties } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Icon, IconButton, Split, cx, useMenu, type MenuItem } from "../ui";
 import { get, set, useStore, type Side, type ToolWindowId } from "../lib/store";
 import { chooseProject, closeProject, closeTab, dismiss, hideSide, moveToolWindow, openProject, setSplit, showEditor, showToolWindow, sideOf, slotOf, toggleMaximized, toggleToolWindow, toggleView, refreshGit, isMac } from "../lib/actions";
@@ -48,7 +50,7 @@ function ViewSwitch() {
   const view = useStore((s) => s.prefs.view);
   const label = view === "agents" ? t("Switch to Classic View") : t("Switch to Agents View");
   return (
-    <button className="tool view-switch" data-view={view} title={`${label} (⌥⌘A)`} aria-label={label} onClick={toggleView}>
+    <button className="tool view-switch" data-view={view} title={`${label} (${kbd("⌥⌘A")})`} aria-label={label} onClick={toggleView}>
       <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
         <rect x="1.5" y="2.5" width="13" height="11" rx="2.5" fill="none" stroke="currentColor" />
         <rect className="view-agent" x="5.25" y="4.5" width="5.5" height="7" rx="1" fill="currentColor" />
@@ -68,7 +70,7 @@ function TitleBar() {
   return (
     <div className="titlebar" data-tauri-drag-region>
       {project && agentsView && (
-        <button className="tool" title={`${sidebar ? t("Hide Sessions") : t("Show Sessions")} (⌘2)`} aria-pressed={sidebar} onClick={() => (sidebar ? hideSide("left") : showToolWindow("agents"))}>
+        <button className="tool" title={`${sidebar ? t("Hide Sessions") : t("Show Sessions")} (${kbd("⌘2")})`} aria-pressed={sidebar} onClick={() => (sidebar ? hideSide("left") : showToolWindow("agents"))}>
           <Icon name="list-files" />
         </button>
       )}
@@ -77,15 +79,48 @@ function TitleBar() {
       {!(project && agentsView && sidebar) && <SessionsWidget />}
       <div className="drag" data-tauri-drag-region />
       {project && <RunWidget />}
-      <button className="tool" title={`${t("New Agent Session…")} (⌃⇧A)`} onClick={() => set({ dialog: { kind: "startAgent" } })} disabled={!project}>
+      <button className="tool" title={`${t("New Agent Session…")} (${kbd("⌃⇧A")})`} onClick={() => set({ dialog: { kind: "startAgent" } })} disabled={!project}>
         <Icon name="add" />
       </button>
-      <button className="tool" title={`${t("Search Everywhere")} (⇧⇧)`} onClick={() => set({ searchOpen: "all" })} disabled={!project}>
+      <button className="tool" title={`${t("Search Everywhere")} (${kbd("⇧⇧")})`} onClick={() => set({ searchOpen: "all" })} disabled={!project}>
         <Icon name="search" />
       </button>
       {project && <ViewSwitch />}
-      <button className="tool" title={`${t("Settings…")} (⌘,)`} onClick={(e) => menu(e.currentTarget.getBoundingClientRect(), gearMenu())}>
+      <button className="tool" title={`${t("Settings…")} (${kbd("⌘,")})`} onClick={(e) => menu(e.currentTarget.getBoundingClientRect(), gearMenu())}>
         <Icon name="settings" />
+      </button>
+      {isWindows && <WindowControls />}
+    </div>
+  );
+}
+
+/** Windows: the frameless window's minimise / maximise / close, where macOS has its traffic lights. */
+function WindowControls() {
+  const t = useT();
+  const [maximized, setMaximized] = useState(false);
+  useEffect(() => {
+    const w = getCurrentWindow();
+    let off: (() => void) | undefined;
+    const sync = () => void w.isMaximized().then(setMaximized, () => {});
+    sync();
+    w.onResized(sync).then((u) => (off = u), () => {});
+    return () => off?.();
+  }, []);
+  const w = () => getCurrentWindow();
+  return (
+    <div className="win-controls">
+      <button className="win-btn" title={t("Minimize")} aria-label={t("Minimize")} onClick={() => void w().minimize()}>
+        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden><path d="M0 5h10" stroke="currentColor" /></svg>
+      </button>
+      <button className="win-btn" title={maximized ? t("Restore Down") : t("Maximize")} aria-label={maximized ? t("Restore Down") : t("Maximize")} onClick={() => void w().toggleMaximize()}>
+        {maximized ? (
+          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden fill="none" stroke="currentColor"><path d="M2.5 2.5V.5h7v7h-2" /><rect x=".5" y="2.5" width="7" height="7" /></svg>
+        ) : (
+          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden fill="none" stroke="currentColor"><rect x=".5" y=".5" width="9" height="9" /></svg>
+        )}
+      </button>
+      <button className="win-btn close" title={t("Close")} aria-label={t("Close")} onClick={() => void w().close()}>
+        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden stroke="currentColor"><path d="M0 0l10 10M10 0L0 10" /></svg>
       </button>
     </div>
   );
@@ -135,7 +170,7 @@ function Stripe({ side }: { side: "left" | "right" }) {
         <button
           key={w.id}
           className={cx("stripe-btn", open && (active === onSide ? "active" : "open"))}
-          title={`${t(w.title)}${w.shortcut ? ` (${w.shortcut})` : ""}`}
+          title={`${t(w.title)}${w.shortcut ? ` (${kbd(w.shortcut)})` : ""}`}
           aria-pressed={open}
           onClick={() => toggleToolWindow(w.id)}
           onContextMenu={(e) => stripeMenu(e, w.id)}

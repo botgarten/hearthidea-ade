@@ -83,6 +83,8 @@ pub struct SandboxPolicy {
     pub allow_localhost_urls: bool,
     pub environment: BTreeMap<String, String>,
     pub seatbelt_rules: Vec<String>,
+    /// Folders the process may read but not write (macOS: Seatbelt rules; Windows: read-only islands).
+    pub write_protected_folders: Vec<String>,
     pub name: String,
     pub description: String,
 }
@@ -238,6 +240,11 @@ impl SandboxPolicy {
                 format!("{}/.sdkman/candidates", c.home),
                 format!("{}/.gradle/caches", c.home),
             ]);
+            if cfg!(windows) {
+                // No macOS cache group: the private build cache is granted directly.
+                p.read_write.push(hearth_core::paths::to_slash(&hearth_core::paths::cache_dir()));
+                p.read.extend([format!("{}/.m2/repository", c.home), format!("{}/.jdks", c.home)]);
+            }
             for (k, v) in build_tool_environment(&c.home) {
                 p.environment.entry(k).or_insert(v);
             }
@@ -255,6 +262,7 @@ impl SandboxPolicy {
             p.seatbelt_rules.push(format!("(deny file-write* (literal {}))", sb_string(f)));
             p.seatbelt_rules.push(format!("(deny file-write* (subpath {}))", sb_string(f)));
         }
+        p.write_protected_folders = protected_folders;
 
         p.read_write = unique(p.read_write);
         p.read = unique(p.read);
@@ -329,7 +337,7 @@ impl SandboxPolicy {
 
 /// Private caches for build tools under ~/Library/Caches (writable via user_caches_macos).
 pub fn build_tool_environment(home: &str) -> BTreeMap<String, String> {
-    let cache = format!("{home}/Library/Caches/Hearth");
+    let cache = if cfg!(windows) { hearth_core::paths::to_slash(&hearth_core::paths::cache_dir()) } else { format!("{home}/Library/Caches/Hearth") };
     BTreeMap::from([
         ("JAVA_TOOL_OPTIONS".into(), format!("-Duser.home={cache}/home")),
         (
@@ -447,6 +455,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn gemini_protects_its_settings() {
         let p = SandboxPolicy::make(SandboxPurpose::Agent(AgentKind::Gemini), &ctx());
         assert!(p.read_write.contains(&"/Users/u/.gemini".to_string()));

@@ -22,7 +22,10 @@ pub fn index_files(root: &str, limit: usize) -> Vec<String> {
         }
         if e.file_type().is_some_and(|t| t.is_file()) {
             if let Ok(rel) = e.path().strip_prefix(base) {
-                out.push(rel.to_string_lossy().into_owned());
+                // Always `/`, also on Windows (the UI and the tests compare such paths). On macOS
+                // a backslash is an ordinary character of a file name.
+                let rel = rel.to_string_lossy();
+                out.push(if cfg!(windows) { rel.replace('\\', "/") } else { rel.into_owned() });
             }
         }
     }

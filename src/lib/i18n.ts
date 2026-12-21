@@ -1,6 +1,7 @@
 // English source strings, German translations. `t("Commit")` → "Commit" / "Committen".
 import { get, useStore } from "./store";
 import { DE2 } from "./i18n-de2";
+import { isWindows } from "./platform";
 
 const DE: Record<string, string> = {
   "Project": "Projekt", "Agents": "Agenten", "Commit": "Commit", "Specs": "Specs", "Agent Hooks": "Agent-Hooks",
@@ -36,7 +37,39 @@ const DE: Record<string, string> = {
 };
 
 export function t(s: string): string {
-  return get().prefs.lang === "de" ? DE[s] ?? DE2[s] ?? s : s;
+  const de = get().prefs.lang === "de";
+  if (isWindows) {
+    const own = WINDOWS[s];
+    if (own) return de ? own[1] : own[0];
+    return windowsWords(de ? DE[s] ?? DE2[s] ?? s : s, de);
+  }
+  return de ? DE[s] ?? DE2[s] ?? s : s;
+}
+
+/** Windows: sentences whose facts differ there (no credential proxy), English and German. */
+const WINDOWS: Record<string, [string, string]> = {
+  "API keys stay in the macOS Keychain. With an upstream URL the sandbox injects them through nono's proxy, so agents never see the secret.": [
+    "API keys stay in the Windows Credential Manager. Windows has no credential proxy: the sandbox gets them as environment variables, so agents can read them.",
+    "API-Schlüssel bleiben in der Windows-Anmeldeinformationsverwaltung. Windows hat keinen Proxy für Zugangsdaten: Die Sandbox bekommt sie als Umgebungsvariablen, Agenten können sie also lesen.",
+  ],
+};
+
+/** Windows: the names of the macOS parts in the same sentences (sandbox, keychain, Finder). */
+function windowsWords(text: string, de: boolean): string {
+  if (!/nono|macOS|Keychain|Schlüsselbund|Finder/.test(text)) return text;
+  return de
+    ? text
+        .replace(/nono-Sandbox/g, "Windows-Sandbox")
+        .replace(/macOS-Schlüsselbund|Schlüsselbund/g, "Windows-Anmeldeinformationsverwaltung")
+        .replace(/Finder/g, "Explorer")
+        .replace(/macOS/g, "Windows")
+        .replace(/\bnono\b/g, "Sandbox")
+    : text
+        .replace(/nono sandbox/g, "Windows sandbox")
+        .replace(/macOS Keychain|Keychain/g, "Windows Credential Manager")
+        .replace(/Finder/g, "Explorer")
+        .replace(/macOS/g, "Windows")
+        .replace(/\bnono\b/g, "sandbox");
 }
 
 /** Re-render on language change. */

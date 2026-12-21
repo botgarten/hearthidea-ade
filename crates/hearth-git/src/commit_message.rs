@@ -197,16 +197,18 @@ fn uuid_like() -> String {
 fn run_with_stdin(launch: &hearth_sandbox::Launch, stdin: Option<&str>, timeout: Duration) -> (Option<i32>, String) {
     use std::io::{Read, Write};
     use std::process::{Command, Stdio};
-    let mut child = match Command::new(&launch.executable)
-        .args(&launch.arguments)
+    // Pipes, also through the Windows sandbox helper.
+    let launch = &launch.piped();
+    let mut cmd = Command::new(&launch.executable);
+    cmd.args(&launch.arguments)
         .env_clear()
         .envs(&launch.environment)
         .current_dir(&launch.directory)
         .stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-    {
+        .stderr(Stdio::piped());
+    hearth_core::env::no_window(&mut cmd);
+    let mut child = match cmd.spawn() {
         Ok(c) => c,
         Err(e) => return (Some(-1), e.to_string()),
     };

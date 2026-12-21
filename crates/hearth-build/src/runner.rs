@@ -9,6 +9,7 @@ use parking_lot::Mutex;
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::io::Read;
+#[cfg(unix)]
 use std::os::unix::process::CommandExt;
 use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
@@ -22,8 +23,12 @@ const MAVEN_PROXY: &str = r#"HEARTH_MAVEN_SETTINGS=""; if hearth_proxy; then d="
 
 const GRADLE_PROXY: &str = r#"if hearth_proxy; then export GRADLE_OPTS="${GRADLE_OPTS:-} -Dhttps.proxyHost=$HEARTH_PROXY_HOST -Dhttps.proxyPort=$HEARTH_PROXY_PORT -Dhttps.proxyUser=$HEARTH_PROXY_USER -Dhttps.proxyPassword=$HEARTH_PROXY_PASS -Dhttp.proxyHost=$HEARTH_PROXY_HOST -Dhttp.proxyPort=$HEARTH_PROXY_PORT -Dhttp.proxyUser=$HEARTH_PROXY_USER -Dhttp.proxyPassword=$HEARTH_PROXY_PASS -Dhttp.nonProxyHosts=localhost|127.0.0.1"; fi"#;
 
-/// The shell script for a task (Maven and Gradle learn the sandbox's proxy).
+/// The shell script for a task (Maven and Gradle learn the sandbox's proxy). Windows: a cmd.exe
+/// command line (the AppContainer has no proxy to learn).
 pub fn render(task: &BuildTask, profile: Option<&str>, port: Option<u16>) -> String {
+    if cfg!(windows) {
+        return render_cmd(task, profile, port);
+    }
     let mut lines = vec![PRELUDE.to_string()];
     if let (Some(p), Kind::Service) = (port.or(task.port), task.kind) {
         lines.push(format!("export PORT={p} SERVER_PORT={p}"));
@@ -57,6 +62,38 @@ pub fn render(task: &BuildTask, profile: Option<&str>, port: Option<u16>) -> Str
         _ => lines.push(format!("exec {}", q(&argv))),
     }
     lines.join("; ")
+}
+
+/// The task as one cmd.exe command line: `set` for the environment, then the program.
+/// Wrappers (`./mvnw`, `./gradlew`) become their Windows scripts.
+pub fn render_cmd(task: &BuildTask, profile: Option<&str>, port: Option<u16>) -> String {
+    let mut parts = vec![r#"set "TERM=dumb""#.to_string(), r#"set "NO_COLOR=1""#.into()];
+    if let (Some(p), Kind::Service) = (port.or(task.port), task.kind) {
+        parts.push(format!(r#"set "PORT={p}""#));
+        parts.push(format!(r#"set "SERVER_PORT={p}""#));
+    }
+    if let Some(script) = &task.script {
+        parts.push(script.clone());
+        return parts.join(" & ");
+    }
+    let mut argv = task.argv.clone();
+    if task.accepts_profile {
+        if let Some(p) = profile.filter(|p| valid_name(p)) {
+            argv.push(format!("-P{p}"));
+        }
+    }
+    if let Some(first) = argv.first_mut() {
+        let wrapper = |name: &str, ext: &str| -> Option<String> {
+            let up = first.strip_suffix(name)?;
+            (up == "./" || (!up.is_empty() && up.split('/').filter(|s| !s.is_empty()).all(|s| s == "..")))
+                .then(|| format!("{}{name}{ext}", up.replace('/', "\\")))
+        };
+        if let Some(w) = wrapper("mvnw", ".cmd").or_else(|| wrapper("gradlew", ".bat")) {
+            *first = w;
+        }
+    }
+    parts.push(argv.iter().map(|a| hearth_sandbox::windows::quote_arg(a)).collect::<Vec<_>>().join(" "));
+    parts.join(" & ")
 }
 
 /// Spring Boot runs expose the Actuator endpoints the Spring view reads (Beans, Mappings …),
@@ -219,16 +256,20 @@ impl BuildRunner {
             git_hosts: vec![],
             extra_env: spring_env(root, &task),
         })?;
-        let mut child = Command::new(&launch.executable)
-            .args(&launch.arguments)
+        let mut cmd = Command::new(&launch.executable);
+        cmd.args(&launch.arguments)
             .env_clear()
             .envs(&launch.environment)
             .current_dir(&launch.directory)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .process_group(0)
-            .spawn()?;
+            .stderr(Stdio::piped());
+        #[cfg(unix)]
+        cmd.process_group(0);
+        hearth_core::env::no_window(&mut cmd);
+        let mut child = cmd.spawn()?;
+        // Windows: the project's sandbox grants stay until the task has ended.
+        let lease = launch.lease.clone();
         let id = format!("b{}", uuid::Uuid::new_v4().simple());
         let stdout = child.stdout.take();
         let stderr = child.stderr.take();
@@ -274,6 +315,7 @@ impl BuildRunner {
         let me = Arc::downgrade(self);
         let id2 = id.clone();
         std::thread::spawn(move || {
+            let _lease = lease;
             let mut last_probe = std::time::Instant::now() - Duration::from_secs(10);
             loop {
                 std::thread::sleep(Duration::from_millis(250));
@@ -418,6 +460,14 @@ impl BuildRunner {
 }
 
 fn unsafe_kill_group(pid: i32) {
+    if cfg!(windows) {
+        // The process tree (the sandbox helper's job object ends with it as well).
+        let mut c = Command::new("taskkill");
+        c.args(["/T", "/F", "/PID", &pid.to_string()]).stdout(Stdio::null()).stderr(Stdio::null());
+        hearth_core::env::no_window(&mut c);
+        let _ = c.status();
+        return;
+    }
     let _ = Command::new("/bin/kill").args(["-TERM", &format!("-{pid}")]).stderr(Stdio::null()).status();
 }
 
@@ -464,6 +514,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn debug_runs_get_a_jdwp_agent() {
         let (t, p) = debug_task(&task(Tool::Maven, &["mvn", "-B", "spring-boot:run"]), 41234).unwrap();
         assert_eq!(p, 41234);
@@ -479,6 +530,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn renders_commands() {
         let r = render(&task(Tool::Node, &["npm", "run", "dev"]), Some("x;rm"), None);
         assert!(r.contains("exec 'npm' 'run' 'dev'"));
@@ -493,5 +545,18 @@ mod tests {
         assert!(network_hint("java.io.FileNotFoundException: /Users/u/.m2/x (Operation not permitted)").unwrap().contains("/Users/u/.m2/x"));
         assert!(network_hint("Could not GET https://repo.example.com/x: 403 Forbidden").unwrap().contains("repo.example.com"));
         assert!(network_hint("BUILD SUCCESS").is_none());
+    }
+
+    #[test]
+    fn renders_cmd_lines_for_windows() {
+        let mut t = task(Tool::Maven, &["./mvnw", "-B", "spring-boot:run"]);
+        t.accepts_profile = true;
+        let line = render_cmd(&t, Some("dev"), Some(8080));
+        assert_eq!(line, r#"set "TERM=dumb" & set "NO_COLOR=1" & set "PORT=8080" & set "SERVER_PORT=8080" & .\mvnw.cmd -B spring-boot:run -Pdev"#);
+        let up = render_cmd(&task(Tool::Gradle, &["../../gradlew", "build"]), None, None);
+        assert!(up.ends_with(r"..\..\gradlew.bat build"), "{up}");
+        assert!(render_cmd(&task(Tool::Node, &["npm", "run", "dev"]), Some("x;rm"), None).ends_with("npm run dev"));
+        let spaced = render_cmd(&task(Tool::Node, &["node", "my app.js"]), None, None);
+        assert!(spaced.ends_with(r#"node "my app.js""#));
     }
 }

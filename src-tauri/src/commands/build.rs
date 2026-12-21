@@ -102,7 +102,7 @@ pub async fn spring_actuator(directory: String, project: String, port: u16, endp
     if !hearth_build::detector::ACTUATOR_ENDPOINTS.contains(&endpoint.as_str()) {
         return Err(HearthError::invalid("Unknown Actuator endpoint."));
     }
-    if project.contains("..") || project.starts_with('/') {
+    if project.contains("..") || hearth_core::paths::looks_absolute(&project) {
         return Err(HearthError::invalid("Invalid project path."));
     }
     let dir = std::path::Path::new(&root(&directory)?).join(&project);

@@ -5,6 +5,7 @@ use parking_lot::Mutex;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
+#[cfg(unix)]
 use std::os::unix::process::CommandExt;
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::Arc;
@@ -82,14 +83,17 @@ pub fn read_message(r: &mut impl BufRead) -> std::io::Result<Option<Value>> {
 
 impl Client {
     pub fn spawn(spec: &LaunchSpec, root: &str, root_uri: String) -> HearthResult<Arc<Client>> {
-        let mut child = Command::new(&spec.program)
-            .args(&spec.args)
+        let mut cmd = Command::new(&spec.program);
+        cmd.args(&spec.args)
             .current_dir(root)
             .env("PATH", hearth_core::env::path_value(&[]))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .process_group(0)
+            .stderr(Stdio::piped());
+        #[cfg(unix)]
+        cmd.process_group(0);
+        hearth_core::env::no_window(&mut cmd);
+        let mut child = cmd
             .spawn()
             .map_err(|e| HearthError::Io(format!("Can't start {}: {e}", spec.program.display())))?;
         let stdin = child.stdin.take().expect("piped stdin");
@@ -339,7 +343,7 @@ impl Drop for Client {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
 

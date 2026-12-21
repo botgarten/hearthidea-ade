@@ -10,6 +10,7 @@ use once_cell::sync::Lazy;
 use parking_lot::Mutex;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
+#[cfg(unix)]
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -183,9 +184,11 @@ fn discover() -> Vec<Engine> {
     // Docker contexts: the running ones, and the current one even when it is down.
     if let Some(docker) = &docker {
         for ctx in docker_contexts(docker) {
-            let running = match ctx.endpoint.strip_prefix("unix://") {
-                Some(p) => listening(Path::new(p)),
-                None => true,
+            let running = match (ctx.endpoint.strip_prefix("unix://"), ctx.endpoint.strip_prefix("npipe://")) {
+                (Some(p), _) => listening(Path::new(p)),
+                // Windows: Docker Desktop's named pipe exists while the engine runs.
+                (_, Some(p)) => Path::new(&p.replace('/', "\\")).exists(),
+                _ => true,
             };
             if running || ctx.current {
                 let name = if ctx.description.is_empty() || ctx.description.starts_with("Current DOCKER_HOST")
@@ -202,8 +205,13 @@ fn discover() -> Vec<Engine> {
     out
 }
 
+#[cfg_attr(not(unix), allow(unused_variables))]
 fn listening(sock: &Path) -> bool {
-    sock.exists() && UnixStream::connect(sock).is_ok()
+    #[cfg(unix)]
+    return sock.exists() && UnixStream::connect(sock).is_ok();
+    // Windows: Docker Desktop listens on a named pipe; a unix socket path never answers.
+    #[cfg(not(unix))]
+    return false;
 }
 
 struct LimaVm {
@@ -282,6 +290,7 @@ fn docker_contexts(docker: &Path) -> Vec<DockerContext> {
 fn cli(program: &Path) -> Command {
     let mut c = Command::new(program);
     c.env("PATH", env::path_value(&[])).stdin(Stdio::null());
+    env::no_window(&mut c);
     c
 }
 
@@ -419,7 +428,13 @@ pub fn action(engine_id: &str, id: &str, action: Action) -> HearthResult<()> {
 /// The last lines of a container's log, stdout and stderr interleaved.
 pub fn logs(engine_id: &str, id: &str, tail: u32) -> HearthResult<String> {
     let id = check_name(id)?;
-    let c = engine_cli(engine_id)?;
+    let mut c = engine_cli(engine_id)?;
+    if cfg!(windows) {
+        // No sh: both streams one after the other.
+        c.args(["logs", "--tail", &tail.min(10_000).to_string(), id]);
+        let out = c.output()?;
+        return Ok(format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr)));
+    }
     // `2>&1` through sh keeps both streams in order; the arguments stay positional.
     let mut sh = Command::new("/bin/sh");
     sh.arg("-c")

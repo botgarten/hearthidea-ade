@@ -78,7 +78,8 @@ pub fn scan(root: &str, index: &[String]) -> TestReport {
             for e in ignore::WalkBuilder::new(&base).standard_filters(false).max_depth(Some(6)).build().flatten() {
                 if e.file_type().is_some_and(|t| t.is_file()) {
                     if let Ok(rel) = e.path().strip_prefix(root) {
-                        paths.push(rel.to_string_lossy().into_owned());
+                        let rel = rel.to_string_lossy();
+                        paths.push(if cfg!(windows) { rel.replace('\\', "/") } else { rel.into_owned() });
                     }
                 }
             }

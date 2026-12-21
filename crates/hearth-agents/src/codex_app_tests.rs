@@ -136,6 +136,7 @@ fn codex_live() {
         environment: std::env::vars().collect(),
         directory: project.clone(),
         sandboxed: std::env::var("HEARTH_NO_SANDBOX").is_err(),
+        lease: None,
     };
     let start = |load: bool| {
         let conv = Arc::new(Mutex::new(Chat::default()));

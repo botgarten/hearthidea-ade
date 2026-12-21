@@ -59,7 +59,32 @@ static GIT_EXECUTABLES: Lazy<Vec<String>> = Lazy::new(|| {
     paths
 });
 
+/// The null device for Git's config values: `NUL` on Windows.
+pub const NULL_DEVICE: &str = if cfg!(windows) { "NUL" } else { "/dev/null" };
+
+/// Git for Windows on the PATH (Windows has no sandbox-exec: the hardening is the options and
+/// the environment alone, as in the Electron client).
+pub fn windows_git() -> String {
+    hearth_core::env::which("git").map(|p| hearth_core::paths::to_slash(&p)).unwrap_or_else(|| "git".into())
+}
+
 fn host_command(args: &[String]) -> Command {
+    if cfg!(windows) {
+        let mut c = Command::new(windows_git());
+        c.args(args);
+        c.env_clear();
+        for (k, v) in std::env::vars().filter(|(k, _)| !k.to_uppercase().starts_with("GIT_")) {
+            c.env(k, v);
+        }
+        c.env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_CONFIG_GLOBAL", NULL_DEVICE)
+            .env("GIT_ATTR_NOSYSTEM", "1")
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .env("GIT_PAGER", "cat")
+            .stdin(Stdio::null());
+        hearth_core::env::no_window(&mut c);
+        return c;
+    }
     let allowed: String = GIT_EXECUTABLES
         .iter()
         .map(|p| format!("  (literal {})", hearth_sandbox::policy::sb_string(p)))
@@ -82,7 +107,10 @@ fn host_command(args: &[String]) -> Command {
 }
 
 fn options() -> Vec<String> {
-    HOST_OPTIONS.iter().map(|s| s.to_string()).collect()
+    HOST_OPTIONS
+        .iter()
+        .map(|s| if cfg!(windows) { s.replace("/dev/null", NULL_DEVICE).replace("/usr/bin/false", "false") } else { s.to_string() })
+        .collect()
 }
 
 fn config_keys(dir: &str) -> Option<Vec<String>> {
@@ -324,7 +352,7 @@ pub fn diff(path: &str, dir: &str, untracked: bool, staged: bool) -> String {
 
 /// File content at HEAD (or the index with `index`), for the editor's change bars and "Revert".
 pub fn content_at_head(path: &str, dir: &str) -> Option<String> {
-    if path.contains("..") || path.starts_with('/') {
+    if path.contains("..") || hearth_core::paths::looks_absolute(path) {
         return None;
     }
     read(&["show", &format!("HEAD:{path}")], dir)
@@ -452,7 +480,7 @@ pub fn stashes(dir: &str) -> Vec<Stash> {
 fn checked_paths(paths: &[String]) -> Option<Vec<&str>> {
     paths
         .iter()
-        .map(|p| (!p.starts_with('-') && !p.contains("..") && !p.starts_with('/')).then_some(p.as_str()))
+        .map(|p| (!p.starts_with('-') && !p.contains("..") && !hearth_core::paths::looks_absolute(p)).then_some(p.as_str()))
         .collect()
 }
 
@@ -605,7 +633,7 @@ pub struct BlameLine {
 
 /// IntelliJ's "Annotate with Git Blame".
 pub fn blame(path: &str, dir: &str) -> Vec<BlameLine> {
-    if path.contains("..") || path.starts_with('/') || path.starts_with('-') {
+    if path.contains("..") || hearth_core::paths::looks_absolute(path) || path.starts_with('-') {
         return vec![];
     }
     let Some(out) = read(&["blame", "--line-porcelain", "--", path], dir) else { return vec![] };
@@ -648,6 +676,10 @@ pub fn repo_name(url: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn test_git() -> String {
+        if cfg!(windows) { windows_git() } else { "/usr/bin/git".into() }
+    }
 
     #[test]
     fn branch_header() {
@@ -702,8 +734,8 @@ mod tests {
     #[test]
     fn ignored_files_leave_the_unversioned_list() {
         let repo = tempfile::tempdir().unwrap();
-        let dir = repo.path().canonicalize().unwrap().to_string_lossy().into_owned();
-        assert!(Command::new("/usr/bin/git").args(["init", "-q", &dir]).status().unwrap().success());
+        let dir = hearth_core::paths::resolve(&repo.path().to_string_lossy());
+        assert!(Command::new(test_git()).args(["init", "-q", &dir]).status().unwrap().success());
         std::fs::create_dir_all(format!("{dir}/$MAVEN_REPOSITORY$/org")).unwrap();
         std::fs::write(format!("{dir}/$MAVEN_REPOSITORY$/org/a.pom"), "x").unwrap();
         std::fs::write(format!("{dir}/.project"), "x").unwrap();
@@ -718,8 +750,8 @@ mod tests {
     #[test]
     fn unstaged_new_files_become_unversioned_again() {
         let repo = tempfile::tempdir().unwrap();
-        let dir = repo.path().canonicalize().unwrap().to_string_lossy().into_owned();
-        assert!(Command::new("/usr/bin/git").args(["init", "-q", &dir]).status().unwrap().success());
+        let dir = hearth_core::paths::resolve(&repo.path().to_string_lossy());
+        assert!(Command::new(test_git()).args(["init", "-q", &dir]).status().unwrap().success());
         let codes = || snapshot(&dir).changes.into_iter().map(|c| (c.path, c.code)).collect::<Vec<_>>();
         std::fs::write(format!("{dir}/a.txt"), "a").unwrap();
         std::fs::write(format!("{dir}/b.txt"), "b").unwrap();
@@ -730,7 +762,7 @@ mod tests {
         assert!(unstage(&both, &dir).ok);
         assert_eq!(codes(), vec![("a.txt".into(), "??".into()), ("b.txt".into(), "??".into())]);
         // After it, as usual.
-        let git = |a: &[&str]| Command::new("/usr/bin/git").arg("-C").arg(&dir).args(a).status().unwrap().success();
+        let git = |a: &[&str]| Command::new(test_git()).arg("-C").arg(&dir).args(a).status().unwrap().success();
         assert!(git(&["add", "a.txt"]) && git(&["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "a"]));
         assert!(stage(&["b.txt".into()], &dir).ok);
         assert!(unstage(&["b.txt".into()], &dir).ok);

@@ -22,7 +22,7 @@ pub fn start(app: tauri::AppHandle, root: String) -> notify::Result<Watch> {
             match rx.recv_timeout(Duration::from_millis(300)) {
                 Ok(Ok(ev)) => {
                     for p in ev.paths {
-                        let s = p.to_string_lossy().into_owned();
+                        let s = hearth_core::paths::to_slash(&p);
                         if s.contains("/.git/") {
                             git |= s.ends_with("/HEAD") || s.ends_with("/index") || s.contains("/refs/");
                             continue;

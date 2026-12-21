@@ -210,20 +210,49 @@ pub fn is_cloud_folder(resolved: &str, home: &str) -> bool {
 /// Why a folder must not be given to a sandbox, or `None`. Covers the folder itself,
 /// anything inside a protected area and any folder that contains one.
 pub fn protected_reason(resolved: &str, home: &str, support: &str) -> Option<String> {
-    let credentials: Vec<String> = ["/.ssh", "/.gnupg", "/.aws", "/Library/Keychains", "/Library/Cookies"]
-        .iter()
-        .map(|s| format!("{home}{s}"))
-        .collect();
-    let mut configuration: Vec<String> = vec![support.to_string()];
-    configuration.extend(
-        [
+    if cfg!(windows) {
+        // Paths compare case-insensitively; AppData plays the role of ~/Library.
+        let lower = |s: &str| s.replace('\\', "/").to_lowercase();
+        return protected_reason_in(
+            &lower(resolved),
+            &lower(home),
+            &lower(support),
+            &["/.ssh", "/.gnupg", "/.aws", "/.azure", "/.kube", "/.docker", "/appdata/local/microsoft/credentials", "/appdata/roaming/microsoft/credentials"],
+            &[
+                "/appdata", "/ntuser.dat", "/.claude", "/.claude.json", "/.codex", "/.gemini", "/.copilot", "/.config",
+                "/.bashrc", "/.bash_profile", "/.profile", "/.gitconfig", "/documents/windowspowershell", "/documents/powershell",
+            ],
+            "/appdata",
+            "Windows",
+        );
+    }
+    protected_reason_in(
+        resolved,
+        home,
+        support,
+        &["/.ssh", "/.gnupg", "/.aws", "/Library/Keychains", "/Library/Cookies"],
+        &[
             "/Library", "/.claude", "/.claude.json", "/.codex", "/.gemini", "/.copilot", "/.config", "/.zshrc",
             "/.zprofile", "/.bashrc", "/.bash_profile", "/.profile",
-        ]
-        .iter()
-        .map(|s| format!("{home}{s}")),
-    );
-    let library = format!("{home}/Library");
+        ],
+        "/Library",
+        "macOS",
+    )
+}
+
+fn protected_reason_in(
+    resolved: &str,
+    home: &str,
+    support: &str,
+    credential_dirs: &[&str],
+    configuration_dirs: &[&str],
+    library: &str,
+    system: &str,
+) -> Option<String> {
+    let credentials: Vec<String> = credential_dirs.iter().map(|s| format!("{home}{s}")).collect();
+    let mut configuration: Vec<String> = vec![support.to_string()];
+    configuration.extend(configuration_dirs.iter().map(|s| format!("{home}{s}")));
+    let library = format!("{home}{library}");
     let overlaps = |protected: &String| -> bool {
         if *protected == library && is_cloud_folder(resolved, home) {
             return false;
@@ -236,7 +265,7 @@ pub fn protected_reason(resolved: &str, home: &str, support: &str) -> Option<Str
         return Some("This folder contains credentials and stays blocked.".into());
     }
     if configuration.iter().any(overlaps) {
-        return Some("This folder contains settings of HIDE, macOS or an agent and stays blocked.".into());
+        return Some(format!("This folder contains settings of HIDE, {system} or an agent and stays blocked."));
     }
     None
 }
@@ -258,6 +287,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn protected_folders() {
         assert!(protected_reason("/Users/u/.ssh", H, S).is_some());
         assert!(protected_reason("/Users/u", H, S).is_some(), "home contains protected folders");
@@ -291,5 +321,16 @@ mod tests {
         let s: SandboxSettings = serde_json::from_str(json).unwrap();
         assert!(!s.git_ssh);
         assert_eq!(s.credentials[0].mode, CredentialMode::Env);
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn protected_folders_on_windows() {
+        const H: &str = "C:/Users/u";
+        const S: &str = "C:/Users/u/AppData/Roaming/Hearth";
+        assert!(protected_reason("C:/Users/u/.ssh", H, S).unwrap().contains("credentials"));
+        assert!(protected_reason("c:/users/U/AppData/Local/x", H, S).is_some(), "case-insensitive");
+        assert!(protected_reason("C:/Users/u", H, S).is_some(), "contains protected folders");
+        assert!(protected_reason("C:/Users/u/Projects/app", H, S).is_none());
     }
 }

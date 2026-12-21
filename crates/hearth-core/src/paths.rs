@@ -9,21 +9,41 @@ pub fn home() -> PathBuf {
 }
 
 pub fn home_str() -> String {
-    home().to_string_lossy().into_owned()
+    to_slash(&home())
 }
 
-/// `~/Library/Application Support/Hearth`, or `HEARTH_SUPPORT_DIR` for a development instance.
+/// A path as Hearth stores and compares it. On Windows: forward slashes (Win32 accepts them)
+/// and without the `\\?\` prefix `canonicalize` adds; unchanged elsewhere.
+pub fn to_slash(path: &Path) -> String {
+    let s = path.to_string_lossy();
+    if !cfg!(windows) {
+        return s.into_owned();
+    }
+    let s = if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{rest}")
+    } else {
+        s.strip_prefix(r"\\?\").unwrap_or(&s).to_string()
+    };
+    s.replace('\\', "/")
+}
+
+/// `~/Library/Application Support/Hearth` (Windows: `%APPDATA%/Hearth`), or `HEARTH_SUPPORT_DIR`
+/// for a development instance.
 pub fn support_dir() -> PathBuf {
     if let Ok(dir) = std::env::var("HEARTH_SUPPORT_DIR") {
         if !dir.is_empty() {
             return PathBuf::from(dir);
         }
     }
+    if cfg!(windows) {
+        let roaming = dirs::data_dir().unwrap_or_else(|| home().join("AppData/Roaming"));
+        return PathBuf::from(to_slash(&roaming.join("Hearth")));
+    }
     home().join("Library/Application Support/Hearth")
 }
 
 pub fn support_str() -> String {
-    support_dir().to_string_lossy().into_owned()
+    to_slash(&support_dir())
 }
 
 /// One folder per session: profile, log, status events, journal, hook scripts.
@@ -40,6 +60,10 @@ pub fn login_dir() -> PathBuf {
 
 /// Private caches for build tools inside sandboxes.
 pub fn cache_dir() -> PathBuf {
+    if cfg!(windows) {
+        let local = dirs::cache_dir().unwrap_or_else(|| home().join("AppData/Local"));
+        return PathBuf::from(to_slash(&local.join("Hearth/Cache")));
+    }
     home().join("Library/Caches/Hearth")
 }
 
@@ -70,20 +94,36 @@ pub fn normalize(path: &Path) -> PathBuf {
 pub fn resolve(path: &str) -> String {
     let p = Path::new(path);
     match std::fs::canonicalize(p) {
-        Ok(r) => r.to_string_lossy().into_owned(),
-        Err(_) => normalize(p).to_string_lossy().into_owned(),
+        Ok(r) => to_slash(&r),
+        Err(_) => to_slash(&normalize(p)),
     }
 }
 
-/// `child` lies strictly inside `root` (both resolved).
+/// `child` lies strictly inside `root` (both resolved). Windows: case-insensitive, either separator.
 pub fn is_inside(child: &str, root: &str) -> bool {
+    if cfg!(windows) {
+        let (child, root) = (child.replace('\\', "/").to_lowercase(), root.replace('\\', "/").to_lowercase());
+        let root = root.trim_end_matches('/');
+        return child.len() > root.len() + 1 && child.starts_with(root) && child.as_bytes()[root.len()] == b'/';
+    }
     let root = root.trim_end_matches('/');
     child.len() > root.len() + 1 && child.starts_with(root) && child.as_bytes()[root.len()] == b'/'
 }
 
+/// An absolute path: `/…`, and on Windows also `C:\…`, `C:/…`, `\\server\…` or a drive-relative `C:x`
+/// (a colon never occurs in a Windows file name).
+pub fn looks_absolute(path: &str) -> bool {
+    path.starts_with('/') || (cfg!(windows) && (path.starts_with('\\') || path.contains(':')))
+}
+
+/// A project folder from the UI must be absolute.
+pub fn is_absolute_folder(path: &str) -> bool {
+    if cfg!(windows) { Path::new(path).is_absolute() } else { path.starts_with('/') }
+}
+
 /// A project-relative path from the UI: no absolute paths, no `..`, never into `.git`.
 pub fn safe_relative(root: &str, rel: &str) -> Option<PathBuf> {
-    if rel.is_empty() || rel.starts_with('/') || rel.contains('\0') {
+    if rel.is_empty() || rel.starts_with(['/', '\\']) || rel.contains('\0') || (cfg!(windows) && rel.contains(':')) {
         return None;
     }
     let rel_path = Path::new(rel);

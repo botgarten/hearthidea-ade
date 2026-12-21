@@ -1,3 +1,4 @@
+import { kbd } from "../../lib/platform";
 import { useEffect, useMemo, useState } from "react";
 import type { RunView } from "../../lib/ipc";
 import { get, useStore } from "../../lib/store";
@@ -115,7 +116,7 @@ export function SessionsWidget() {
   const busy = running.filter((r) => r.status === "running").length;
   const done = running.filter((r) => r.status === "done").length;
   return (
-    <button className="widget sessions-widget" title={`${t("Sessions")} (⌃⇥)`} onClick={(e) => openSwitcher((e.currentTarget as HTMLElement).getBoundingClientRect())}>
+    <button className="widget sessions-widget" title={`${t("Sessions")} (${kbd("⌃⇥")})`} onClick={(e) => openSwitcher((e.currentTarget as HTMLElement).getBoundingClientRect())}>
       <Icon name="agents" />
       <span className="w-text">{t("Sessions")}</span>
       {attention > 0 && <span className="sw-count warn" title={t("Needs input")}>{attention}</span>}

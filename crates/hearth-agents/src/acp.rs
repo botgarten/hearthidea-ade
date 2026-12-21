@@ -102,6 +102,7 @@ impl Connection {
         on_message: impl Fn(Incoming) + Send + Sync + 'static,
         on_exit: impl FnOnce(Option<i32>) + Send + 'static,
     ) -> HearthResult<Arc<Self>> {
+        let launch = &launch.piped();
         let mut cmd = Command::new(&launch.executable);
         cmd.args(&launch.arguments)
             .env_clear()
@@ -110,7 +111,10 @@ impl Connection {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
+        hearth_core::env::no_window(&mut cmd);
         let mut child = cmd.spawn().map_err(|e| HearthError::Io(e.to_string()))?;
+        // Windows: the project's sandbox grants stay until the agent has ended.
+        let lease = launch.lease.clone();
         let stdin = child.stdin.take();
         let stdout = child
             .stdout
@@ -120,7 +124,7 @@ impl Connection {
         let stdin: Writer = Arc::new(Mutex::new(stdin));
         let on_message: Emit = Arc::new(on_message);
         let bridge: Option<Arc<dyn Adapter>> = match kind {
-            AgentKind::Claude => Some(claude_sdk::Bridge::new(stdin.clone(), on_message.clone(), &launch.arguments)),
+            AgentKind::Claude => Some(claude_sdk::Bridge::new(stdin.clone(), on_message.clone(), &launch.agent_arguments())),
             AgentKind::Codex => Some(codex_app::Bridge::new(stdin.clone(), on_message.clone(), launch.sandboxed)),
             _ => None,
         };
@@ -182,6 +186,7 @@ impl Connection {
                     let _ = tx.send(Err(RpcError::local("The agent has ended.")));
                 }
                 let code = child.lock().wait().ok().and_then(|s| s.code());
+                drop(lease);
                 on_exit(code);
             })
             .map_err(|e| HearthError::Io(e.to_string()))?;
@@ -290,6 +295,7 @@ fn dispatch(msg: Value, pending: &Pending, on_message: &dyn Fn(Incoming)) {
 mod tests {
     use super::*;
 
+    #[cfg(unix)]
     fn cat_launch() -> hearth_sandbox::Launch {
         // `cat` echoes our requests back: each looks like a request from the agent.
         hearth_sandbox::Launch {
@@ -298,10 +304,12 @@ mod tests {
             environment: Default::default(),
             directory: "/".into(),
             sandboxed: false,
+            lease: None,
         }
     }
 
     #[test]
+    #[cfg(unix)]
     fn requests_notifications_and_exit() {
         let dir = tempfile::tempdir().unwrap();
         let (tx, rx) = mpsc::channel();

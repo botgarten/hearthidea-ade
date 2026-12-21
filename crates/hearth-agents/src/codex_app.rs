@@ -845,7 +845,9 @@ fn inside(change: &Value, cwd: &str) -> bool {
         !p.is_empty()
             && !cwd.is_empty()
             && !path.components().any(|c| c == Component::ParentDir)
-            && (path.is_relative() || path.starts_with(cwd))
+            // Relative means no root and no drive: on Windows `/x` and `C:x` are relative to
+            // the current drive or its folder, not to the project.
+            && ((!path.has_root() && !path.components().any(|c| matches!(c, Component::Prefix(_)))) || path.starts_with(cwd))
     };
     let mut changes = list(change, "/changes").peekable();
     changes.peek().is_some()

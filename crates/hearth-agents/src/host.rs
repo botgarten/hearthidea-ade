@@ -693,7 +693,7 @@ impl AgentHost {
                 r.status = AgentStatus::Idle;
                 r.updated = now_ms();
                 drop(inner);
-                self.spawn_reader(id.to_string(), reader, child, true);
+                self.spawn_reader(id.to_string(), reader, child, true, launch.lease.clone());
                 self.reconcile_watchers();
             }
         }
@@ -703,10 +703,35 @@ impl AgentHost {
         self: &Arc<Self>,
         id: String,
         mut reader: Box<dyn Read + Send>,
-        mut child: Box<dyn portable_pty::Child + Send + Sync>,
+        child: Box<dyn portable_pty::Child + Send + Sync>,
         is_run: bool,
+        // Windows: the project's sandbox grants stay until the process has ended.
+        lease: Option<Arc<hearth_sandbox::windows::Lease>>,
     ) {
         let weak: Weak<AgentHost> = Arc::downgrade(self);
+        let exited = move |weak: &Weak<AgentHost>, id: &str, code: Option<i32>| {
+            if let Some(host) = weak.upgrade() {
+                if is_run {
+                    host.process_exited(id, code);
+                } else {
+                    host.terminal_exited(id, code);
+                }
+            }
+        };
+        // Windows: a ConPTY reports no end of output when its process exits, so the exit is
+        // waited for on its own thread; dropping the PTY then ends the reader.
+        let mut child = Some(child);
+        if cfg!(windows) {
+            let (weak, id) = (weak.clone(), id.clone());
+            let mut c = child.take().expect("child");
+            let _ = std::thread::Builder::new().name(format!("pty-wait-{id}")).spawn(move || {
+                let code = c.wait().ok().map(|s| s.exit_code() as i32);
+                drop(lease);
+                // The last output first.
+                std::thread::sleep(Duration::from_millis(200));
+                exited(&weak, &id, code);
+            });
+        }
         std::thread::Builder::new()
             .name(format!("pty-{id}"))
             .spawn(move || {
@@ -729,13 +754,9 @@ impl AgentHost {
                         }
                     }
                 }
-                let code = child.wait().ok().map(|s| s.exit_code() as i32);
-                if let Some(host) = weak.upgrade() {
-                    if is_run {
-                        host.process_exited(&id, code);
-                    } else {
-                        host.terminal_exited(&id, code);
-                    }
+                if let Some(mut child) = child {
+                    let code = child.wait().ok().map(|s| s.exit_code() as i32);
+                    exited(&weak, &id, code);
                 }
             })
             .ok();
@@ -1329,7 +1350,13 @@ impl AgentHost {
     pub fn open_terminal(self: &Arc<Self>, directory: &str, host: bool) -> HearthResult<String> {
         let id = format!("term-{}", uuid::Uuid::new_v4().simple());
         let launch = if host {
-            let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
+            // Windows: PowerShell 7 when installed, else Windows PowerShell.
+            let (shell, arguments) = if cfg!(windows) {
+                let pwsh = hearth_core::env::which("pwsh").map(|p| paths::to_slash(&p));
+                (pwsh.unwrap_or_else(|| "powershell.exe".into()), vec!["-NoLogo".to_string()])
+            } else {
+                (std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into()), vec!["-l".to_string()])
+            };
             let mut env: BTreeMap<String, String> = std::env::vars().collect();
             env.insert("TERM".into(), "xterm-256color".into());
             env.insert("COLORTERM".into(), "truecolor".into());
@@ -1337,10 +1364,11 @@ impl AgentHost {
             env.insert("PATH".into(), hearth_core::env::path_value(&[]));
             hearth_sandbox::Launch {
                 executable: shell,
-                arguments: vec!["-l".into()],
+                arguments,
                 environment: env,
                 directory: paths::resolve(directory),
                 sandboxed: false,
+                lease: None,
             }
         } else {
             hearth_sandbox::manager::prepare_agent(AgentLaunchRequest {
@@ -1357,7 +1385,7 @@ impl AgentHost {
         };
         let (pty, reader, child) = spawn_pty(&launch.executable, &launch.arguments, &launch.environment, &launch.directory)?;
         self.inner.lock().terminals.insert(id.clone(), Terminal { pty: Some(pty), scrollback: VecDeque::new() });
-        self.spawn_reader(id.clone(), reader, child, false);
+        self.spawn_reader(id.clone(), reader, child, false, launch.lease.clone());
         Ok(id)
     }
 
@@ -2259,6 +2287,8 @@ fn spawn_pty(program: &str, args: &[String], env: &BTreeMap<String, String>, cwd
 /// merged output (last 64 KiB).
 pub fn run_to_end(launch: &hearth_sandbox::Launch, timeout: Duration) -> (Option<i32>, String) {
     use std::process::{Command, Stdio};
+    // Pipes, also through the Windows sandbox helper.
+    let launch = &launch.piped();
     let mut cmd = Command::new(&launch.executable);
     cmd.args(&launch.arguments)
         .env_clear()
@@ -2267,6 +2297,7 @@ pub fn run_to_end(launch: &hearth_sandbox::Launch, timeout: Duration) -> (Option
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    hearth_core::env::no_window(&mut cmd);
     let mut child = match cmd.spawn() {
         Ok(c) => c,
         Err(e) => return (Some(-1), e.to_string()),

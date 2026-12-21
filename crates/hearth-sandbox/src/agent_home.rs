@@ -101,6 +101,11 @@ impl AgentHome {
                     ..empty
                 }
             }
+            // Windows: the AppContainer has a private profile anyway (HOME, APPDATA, ... below the
+            // agent folder), so these CLIs keep their state there and never touch the host's.
+            AgentKind::Gemini | AgentKind::Copilot | AgentKind::Shell if cfg!(windows) => {
+                AgentHome { root: Some(dir.clone()), ..empty }
+            }
             AgentKind::Gemini => AgentHome {
                 host_read_write: vec![host(".gemini")],
                 write_protected_files: vec![host(".gemini/settings.json")],
@@ -118,7 +123,6 @@ impl AgentHome {
 
     /// Creates the folder, refreshes the read-only links and copies missing seeds.
     pub fn prepare(&self) -> std::io::Result<()> {
-        use std::os::unix::fs::{PermissionsExt, symlink};
         let Some(root) = &self.root else {
             for dir in &self.host_read_write {
                 std::fs::create_dir_all(dir)?;
@@ -126,7 +130,7 @@ impl AgentHome {
             return Ok(());
         };
         std::fs::create_dir_all(root)?;
-        std::fs::set_permissions(root, std::fs::Permissions::from_mode(0o700))?;
+        private(Path::new(root), 0o700)?;
         for link in &self.links {
             let path = Path::new(root).join(&link.name);
             if let Some(parent) = path.parent() {
@@ -139,12 +143,13 @@ impl AgentHome {
             if std::fs::symlink_metadata(&path).is_ok() {
                 if path.is_dir() && !path.is_symlink() {
                     std::fs::remove_dir_all(&path)?;
-                } else {
-                    std::fs::remove_file(&path)?;
+                } else if std::fs::remove_file(&path).is_err() {
+                    // Windows: a link to a folder (or a junction) is removed as a folder.
+                    std::fs::remove_dir(&path)?;
                 }
             }
             if Path::new(&link.target).exists() {
-                symlink(&link.target, &path)?;
+                link_to(Path::new(&link.target), &path)?;
             }
         }
         for seed in &self.seeds {
@@ -164,14 +169,50 @@ impl AgentHome {
     }
 }
 
+/// Owner-only permissions (Unix). On Windows the profile's ACL already keeps others out.
+fn private(path: &Path, mode: u32) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode))?;
+    }
+    #[cfg(not(unix))]
+    let _ = (path, mode);
+    Ok(())
+}
+
+/// A read-only link into the host's configuration. Windows: a symbolic link needs developer
+/// mode, so folders fall back to a junction and files to a copy (refreshed on every start).
+fn link_to(target: &Path, path: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(target, path)
+    }
+    #[cfg(windows)]
+    {
+        if target.is_dir() {
+            if std::os::windows::fs::symlink_dir(target, path).is_ok() {
+                return Ok(());
+            }
+            let mut cmd = std::process::Command::new("cmd");
+            cmd.args(["/d", "/c", "mklink", "/J"]).arg(path).arg(target).stdout(std::process::Stdio::null());
+            hearth_core::env::no_window(&mut cmd);
+            return if cmd.status()?.success() { Ok(()) } else { Err(std::io::Error::other("mklink /J failed")) };
+        }
+        if std::os::windows::fs::symlink_file(target, path).is_ok() {
+            return Ok(());
+        }
+        std::fs::copy(target, path).map(|_| ())
+    }
+}
+
 /// Claude Code falls back to its dark theme when none is chosen, which is unreadable on light
 /// themes. "auto" asks the terminal for its background (OSC 11). A chosen theme stays.
 pub fn default_claude_theme(path: &Path) {
-    use std::os::unix::fs::PermissionsExt;
     let Ok(data) = std::fs::read(path) else {
         if !path.exists() {
             let _ = std::fs::write(path, br#"{"theme":"auto"}"#);
-            let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
+            let _ = private(path, 0o600);
         }
         return;
     };
@@ -182,7 +223,7 @@ pub fn default_claude_theme(path: &Path) {
     json.insert("theme".into(), "auto".into());
     if let Ok(out) = serde_json::to_vec_pretty(&json) {
         let _ = std::fs::write(path, out);
-        let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
+        let _ = private(path, 0o600);
     }
 }
 
@@ -199,8 +240,10 @@ pub fn claude_projects(support: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
     use std::os::unix::fs::PermissionsExt;
 
+    #[cfg(unix)]
     fn setup() -> (tempfile::TempDir, String, String) {
         let t = tempfile::tempdir().unwrap();
         let home = t.path().join("home");
@@ -213,6 +256,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn claude_gets_a_private_home_with_read_only_links() {
         let (_t, home, support) = setup();
         let h = AgentHome::layout(AgentKind::Claude, &support, &home);
@@ -230,6 +274,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn prepare_undoes_what_the_agent_changed_but_keeps_its_settings() {
         let (_t, home, support) = setup();
         let h = AgentHome::layout(AgentKind::Claude, &support, &home);
@@ -249,6 +294,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn gemini_and_copilot_protect_files_that_run_commands() {
         let (_t, home, support) = setup();
         let g = AgentHome::layout(AgentKind::Gemini, &support, &home);

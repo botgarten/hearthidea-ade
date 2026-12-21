@@ -532,7 +532,7 @@ fn custom_tasks(root: &Path) -> Vec<BuildTask> {
                 return None;
             }
             let cwd = item.get("cwd").and_then(Value::as_str).unwrap_or("");
-            if !(cwd.is_empty() || (valid_name(cwd) && !cwd.starts_with('/'))) {
+            if !(cwd.is_empty() || (valid_name(cwd) && !hearth_core::paths::looks_absolute(cwd))) {
                 return None;
             }
             let service = item.get("service").and_then(Value::as_bool) == Some(true);

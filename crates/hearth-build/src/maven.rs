@@ -309,7 +309,7 @@ fn load(root: &Path, rel: &str, inherited: &HashMap<String, String>, depth: usiz
         let declared: Vec<String> = pom.child("modules").into_iter().flat_map(|m| m.all("module")).map(|m| m.text.trim().trim_end_matches('/').to_string()).collect();
         for m in declared {
             let m = m.strip_suffix("/pom.xml").unwrap_or(&m).to_string();
-            if m.is_empty() || m.starts_with('/') || m.split('/').any(|s| s == ".." || s == "." || s.is_empty()) {
+            if m.is_empty() || hearth_core::paths::looks_absolute(&m) || m.split('/').any(|s| s == ".." || s == "." || s.is_empty()) {
                 continue; // stays below this project
             }
             let child = if rel.is_empty() { m } else { format!("{rel}/{m}") };

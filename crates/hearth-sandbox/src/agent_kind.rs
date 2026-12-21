@@ -105,7 +105,7 @@ impl AgentKind {
             Self::Copilot => "copilot",
             Self::Opencode => "opencode",
             Self::Gemini => "gemini",
-            Self::Shell => "zsh",
+            Self::Shell => if cfg!(windows) { "cmd" } else { "zsh" },
         }
     }
 
@@ -114,7 +114,7 @@ impl AgentKind {
             Self::Claude => "npm install -g @anthropic-ai/claude-code",
             Self::Codex => "npm install -g @openai/codex",
             Self::Copilot => "npm install -g @github/copilot",
-            Self::Opencode => "brew install opencode",
+            Self::Opencode => if cfg!(windows) { "npm install -g opencode-ai" } else { "brew install opencode" },
             Self::Gemini => "npm install -g @google/gemini-cli",
             Self::Shell => "",
         }
@@ -178,6 +178,8 @@ impl AgentKind {
             // Starts the session with this ID, or continues it when it already exists.
             (Self::Copilot, Some(id)) => vec!["--session-id".into(), id.into()],
             // No rc files: shell configs are denied inside the sandbox anyway.
+            // Windows: cmd.exe without AutoRun commands (PowerShell cannot start in an AppContainer).
+            (Self::Shell, _) if cfg!(windows) => vec!["/d".into()],
             (Self::Shell, _) => vec!["-f".into(), "-i".into()],
             _ => vec![],
         }
@@ -301,7 +303,7 @@ impl AgentKind {
 
     pub fn locate(self) -> Option<std::path::PathBuf> {
         if self == Self::Shell {
-            return Some("/bin/zsh".into());
+            return Some(if cfg!(windows) { crate::windows::cmd_exe().into() } else { "/bin/zsh".into() });
         }
         hearth_core::env::which(self.executable())
     }
@@ -320,7 +322,7 @@ impl AgentKind {
             effort_choices: self.effort_choices(),
             chat: self.supports_chat(),
             installed: path.is_some(),
-            path: path.map(|p| p.to_string_lossy().into_owned()),
+            path: path.map(|p| hearth_core::paths::to_slash(&p)),
         }
     }
 }
@@ -339,7 +341,8 @@ mod tests {
     #[test]
     fn resume() {
         assert_eq!(AgentKind::Claude.resume_arguments(Some("abc")), vec!["--resume", "abc"]);
-        assert_eq!(AgentKind::Shell.resume_arguments(None), vec!["-f", "-i"]);
+        let shell: Vec<&str> = if cfg!(windows) { vec!["/d"] } else { vec!["-f", "-i"] };
+        assert_eq!(AgentKind::Shell.resume_arguments(None), shell);
         assert!(AgentKind::Gemini.resume_arguments(Some("x")).is_empty());
         assert_eq!(AgentKind::Copilot.resume_arguments(Some("abc")), vec!["--session-id", "abc"]);
     }

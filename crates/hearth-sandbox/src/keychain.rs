@@ -1,5 +1,6 @@
 //! Secrets in the login keychain via `/usr/bin/security`. nono reads its credentials itself
 //! (service "nono"); Hearth only writes and deletes them. CI tokens use service "hearth-gitlab".
+//! Windows: the Credential Manager; Hearth hands the secrets to the sandbox itself.
 
 use hearth_core::settings::Credential;
 use std::process::{Command, Stdio};
@@ -33,6 +34,9 @@ fn add_command(service: &str, account: &str, secret: &str, trusted_app: Option<&
 /// (the bundled nono for proxy credentials). The command goes to `security -i` on stdin,
 /// which keeps the secret out of argv. (Its `-w` prompt would cut it after 128 characters.)
 pub fn store(service: &str, account: &str, secret: &str, trusted_app: Option<&str>) -> bool {
+    if cfg!(windows) {
+        return wincred::store(service, account, secret);
+    }
     let Some(line) = add_command(service, account, secret, trusted_app) else { return false };
     let _ = delete(service, account);
     let mut cmd = Command::new("/usr/bin/security");
@@ -58,6 +62,9 @@ pub fn migrate_credential(name: &str) {
 }
 
 pub fn load(service: &str, account: &str) -> Option<String> {
+    if cfg!(windows) {
+        return wincred::load(service, account);
+    }
     let out = Command::new("/usr/bin/security")
         .args(["find-generic-password", "-s", service, "-a", account, "-w"])
         .stderr(Stdio::null())
@@ -71,6 +78,9 @@ pub fn load(service: &str, account: &str) -> Option<String> {
 }
 
 pub fn exists(service: &str, account: &str) -> bool {
+    if cfg!(windows) {
+        return wincred::load(service, account).is_some();
+    }
     Command::new("/usr/bin/security")
         .args(["find-generic-password", "-s", service, "-a", account])
         .stdout(Stdio::null())
@@ -81,6 +91,9 @@ pub fn exists(service: &str, account: &str) -> bool {
 }
 
 pub fn delete(service: &str, account: &str) -> bool {
+    if cfg!(windows) {
+        return wincred::delete(service, account);
+    }
     Command::new("/usr/bin/security")
         .args(["delete-generic-password", "-s", service, "-a", account])
         .stdout(Stdio::null())
@@ -88,6 +101,87 @@ pub fn delete(service: &str, account: &str) -> bool {
         .status()
         .map(|s| s.success())
         .unwrap_or(false)
+}
+
+/// Windows: generic credentials in the user's Credential Manager (encrypted with DPAPI),
+/// target `HIDE/<service>/<account>`.
+#[cfg(windows)]
+mod wincred {
+    use windows_sys::Win32::Foundation::FILETIME;
+    use windows_sys::Win32::Security::Credentials::{
+        CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC, CREDENTIALW, CredDeleteW, CredFree, CredReadW, CredWriteW,
+    };
+
+    fn wide(s: &str) -> Vec<u16> {
+        s.encode_utf16().chain(std::iter::once(0)).collect()
+    }
+
+    fn target(service: &str, account: &str) -> Vec<u16> {
+        wide(&format!("HIDE/{service}/{account}"))
+    }
+
+    pub fn store(service: &str, account: &str, secret: &str) -> bool {
+        if secret.is_empty() || secret.len() > 2560 {
+            return false;
+        }
+        let mut target = target(service, account);
+        let mut user = wide(account);
+        let mut blob = secret.as_bytes().to_vec();
+        let cred = CREDENTIALW {
+            Flags: 0,
+            Type: CRED_TYPE_GENERIC,
+            TargetName: target.as_mut_ptr(),
+            Comment: std::ptr::null_mut(),
+            LastWritten: FILETIME { dwLowDateTime: 0, dwHighDateTime: 0 },
+            CredentialBlobSize: blob.len() as u32,
+            CredentialBlob: blob.as_mut_ptr(),
+            Persist: CRED_PERSIST_LOCAL_MACHINE,
+            AttributeCount: 0,
+            Attributes: std::ptr::null_mut(),
+            TargetAlias: std::ptr::null_mut(),
+            UserName: user.as_mut_ptr(),
+        };
+        // SAFETY: every pointer refers to a live local buffer for the duration of the call.
+        let ok = unsafe { CredWriteW(&cred, 0) } != 0;
+        ok && load(service, account).as_deref() == Some(secret)
+    }
+
+    pub fn load(service: &str, account: &str) -> Option<String> {
+        let target = target(service, account);
+        let mut out: *mut CREDENTIALW = std::ptr::null_mut();
+        // SAFETY: `out` receives a buffer owned by the system, released with CredFree below.
+        if unsafe { CredReadW(target.as_ptr(), CRED_TYPE_GENERIC, 0, &mut out) } == 0 || out.is_null() {
+            return None;
+        }
+        // SAFETY: CredReadW succeeded, so `out` points to a valid CREDENTIALW.
+        let value = unsafe {
+            let c = &*out;
+            let bytes = std::slice::from_raw_parts(c.CredentialBlob, c.CredentialBlobSize as usize);
+            let s = String::from_utf8_lossy(bytes).into_owned();
+            CredFree(out as *const _);
+            s
+        };
+        if value.is_empty() { None } else { Some(value) }
+    }
+
+    pub fn delete(service: &str, account: &str) -> bool {
+        let target = target(service, account);
+        // SAFETY: a valid, NUL-terminated wide string.
+        unsafe { CredDeleteW(target.as_ptr(), CRED_TYPE_GENERIC, 0) != 0 }
+    }
+}
+
+#[cfg(not(windows))]
+mod wincred {
+    pub fn store(_: &str, _: &str, _: &str) -> bool {
+        false
+    }
+    pub fn load(_: &str, _: &str) -> Option<String> {
+        None
+    }
+    pub fn delete(_: &str, _: &str) -> bool {
+        false
+    }
 }
 
 #[cfg(test)]

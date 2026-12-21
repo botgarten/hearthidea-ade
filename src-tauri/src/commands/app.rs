@@ -22,7 +22,9 @@ pub async fn app_info() -> HearthResult<AppInfo> {
         version: env!("CARGO_PKG_VERSION").into(),
         home: hearth_core::paths::home_str(),
         support: hearth_core::paths::support_str(),
-        nono: hearth_sandbox::manager::locate_nono().map(|p| p.to_string_lossy().into_owned()),
+        // Windows: the AppContainer helper takes nono's place.
+        nono: if cfg!(windows) { hearth_sandbox::windows::helper_path() } else { hearth_sandbox::manager::locate_nono() }
+            .map(|p| hearth_core::paths::to_slash(&p)),
         nono_version: hearth_sandbox::manager::NONO_VERSION.into(),
         agents: hearth_sandbox::AgentKind::ALL.iter().map(|k| k.info()).collect(),
     })

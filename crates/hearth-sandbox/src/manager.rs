@@ -20,6 +20,50 @@ pub struct Launch {
     pub directory: String,
     /// False when the sandbox is switched off in the settings.
     pub sandboxed: bool,
+    /// Windows: the project's grants stay while this lives. Keep the launch (or a clone)
+    /// until the process has ended.
+    #[serde(skip)]
+    pub lease: Option<std::sync::Arc<crate::windows::Lease>>,
+}
+
+impl Launch {
+    /// The arguments the agent itself gets (Windows: decoded from the sandbox helper's command
+    /// line; elsewhere nono's arguments end with the agent's).
+    pub fn agent_arguments(&self) -> Vec<String> {
+        if self.sandboxed && cfg!(windows) {
+            return crate::windows::inner_arguments(&self.arguments).unwrap_or_default();
+        }
+        self.arguments.clone()
+    }
+
+    /// The same launch for stdin/stdout pipes instead of a terminal (native chat). Windows: the
+    /// sandbox helper hands its pipes to the agent.
+    pub fn piped(&self) -> Launch {
+        let mut l = self.clone();
+        if l.sandboxed && cfg!(windows) && !l.arguments.iter().any(|a| a == "--pipes") {
+            if let Some(i) = l.arguments.iter().position(|a| a == "--cmd64") {
+                l.arguments.insert(i, "--pipes".into());
+            }
+        }
+        l
+    }
+
+    fn plain(executable: String, arguments: Vec<String>, environment: BTreeMap<String, String>, directory: String) -> Launch {
+        Launch { executable, arguments, environment, directory, sandboxed: false, lease: None }
+    }
+}
+
+/// The sandbox program of this platform: nono (macOS) or hearth-sandbox.exe (Windows).
+fn sandbox_program() -> Option<PathBuf> {
+    if cfg!(windows) { crate::windows::helper_path() } else { locate_nono() }
+}
+
+fn sandbox_missing() -> &'static str {
+    if cfg!(windows) {
+        "hearth-sandbox.exe was not found. The installer puts it next to HIDE.exe; for development run scripts/build-sandbox-helper.cjs."
+    } else {
+        "nono was not found. The app bundle has it in Contents/Helpers; for development run scripts/fetch-nono.sh."
+    }
 }
 
 /// nono: HEARTH_NONO_BIN, next to the executable (app bundle `Contents/Helpers`), a
@@ -51,9 +95,9 @@ pub fn is_enabled() -> bool {
     SandboxSettings::load().enabled
 }
 
-/// Commands can be started: the sandbox is off, or nono is there.
+/// Commands can be started: the sandbox is off, or nono (Windows: the helper) is there.
 pub fn can_run() -> bool {
-    !is_enabled() || locate_nono().is_some()
+    !is_enabled() || sandbox_program().is_some()
 }
 
 /// Checks a folder a sandbox should work in: below home, not a protected area.
@@ -199,11 +243,9 @@ pub struct AgentLaunchRequest<'a> {
 pub fn prepare_agent(req: AgentLaunchRequest) -> HearthResult<Launch> {
     let kind = req.kind;
     let settings = SandboxSettings::load();
-    let nono = locate_nono();
+    let nono = sandbox_program();
     if settings.enabled && nono.is_none() {
-        return Err(HearthError::sandbox(
-            "nono was not found. The app bundle has it in Contents/Helpers; for development run scripts/fetch-nono.sh.",
-        ));
+        return Err(HearthError::sandbox(sandbox_missing()));
     }
     let Some(agent) = kind.locate() else {
         let mut msg = format!("{} is not installed ({} is not on the PATH).", kind.display_name(), kind.executable());
@@ -237,7 +279,8 @@ pub fn prepare_agent(req: AgentLaunchRequest) -> HearthResult<Launch> {
     let mut program = agent.to_string_lossy().into_owned();
     let mut open_ports = vec![];
     let mut extra_env = BTreeMap::new();
-    if kind == AgentKind::Opencode && args.first().map(String::as_str) != Some("auth") {
+    // The launcher is a POSIX script; on Windows OpenCode runs its own built-in server.
+    if !cfg!(windows) && kind == AgentKind::Opencode && args.first().map(String::as_str) != Some("auth") {
         // A private server on one picked port, protected by a per-run password.
         let port = free_local_port()?;
         open_ports.push(port as i64);
@@ -282,8 +325,15 @@ pub fn prepare_agent(req: AgentLaunchRequest) -> HearthResult<Launch> {
     e.extend(extra_env);
 
     let (true, Some(nono)) = (settings.enabled, nono) else {
-        return Ok(Launch { executable: program, arguments: args, environment: e, directory: resolved, sandboxed: false });
+        if cfg!(windows) {
+            let (program, args) = windows_direct(&program, args);
+            return Ok(Launch::plain(program, args, e, resolved));
+        }
+        return Ok(Launch::plain(program, args, e, resolved));
     };
+    if cfg!(windows) {
+        return windows_agent(kind, &settings, &agent_home, &run_dir, resolved, program, args, e, req.plugin_dirs, req.plugin_domains);
+    }
     let child_env = agent_only_environment(&mut e, &agent_home.environment);
     migrate_credentials(&settings);
     let hooks = if kind == AgentKind::Claude {
@@ -325,6 +375,89 @@ pub fn prepare_agent(req: AgentLaunchRequest) -> HearthResult<Launch> {
         environment: e,
         directory: resolved,
         sandboxed: true,
+        lease: None,
+    })
+}
+
+/// Windows without the sandbox: npm shims run as `node script`; another batch file through
+/// cmd.exe (`call` keeps cmd from stripping the quotes around the first argument).
+fn windows_direct(program: &str, args: Vec<String>) -> (String, Vec<String>) {
+    let (program, args) = crate::windows::program_and_arguments(program, args);
+    let low = program.to_lowercase();
+    if low.ends_with(".cmd") || low.ends_with(".bat") {
+        let mut a = vec!["/d".to_string(), "/c".into(), "call".into(), program];
+        a.extend(args);
+        return (crate::windows::cmd_exe(), a);
+    }
+    (program, args)
+}
+
+/// Secrets the sandbox gets as environment variables. Windows has no credential proxy: the
+/// agent sees the real value (the settings say so).
+fn windows_credentials(policy: &SandboxPolicy, e: &mut BTreeMap<String, String>) {
+    for (account, name) in &policy.env_credentials {
+        if let Some(v) = crate::keychain::load(crate::keychain::NONO_SERVICE, account) {
+            e.insert(name.clone(), v);
+        }
+    }
+    for route in policy.credential_routes.values() {
+        let (Some(account), Some(name)) = (route.get("credential_key"), route.get("env_var")) else { continue };
+        if let Some(v) = crate::keychain::load(crate::keychain::NONO_SERVICE, account) {
+            e.insert(name.clone(), v);
+        }
+    }
+}
+
+/// An agent in the AppContainer: a private profile below its Hearth folder, the policy's
+/// folders as grants, its environment set directly (nono did that from the profile).
+#[allow(clippy::too_many_arguments)]
+fn windows_agent(
+    kind: AgentKind,
+    settings: &SandboxSettings,
+    agent_home: &AgentHome,
+    run_dir: &Path,
+    resolved: String,
+    program: String,
+    args: Vec<String>,
+    mut e: BTreeMap<String, String>,
+    plugin_dirs: Vec<String>,
+    plugin_domains: Vec<String>,
+) -> HearthResult<Launch> {
+    let home = paths::home_str();
+    let root = agent_home.root.clone().unwrap_or_else(|| format!("{}/agents/{}", paths::support_str(), kind.id()));
+    let private_home = format!("{root}/home");
+    crate::windows::prepare_private_home(&private_home)?;
+    let mut ctx = context(run_dir, Some(resolved.clone()), settings, vec![], vec![], plugin_domains, vec![]);
+    ctx.extra_read = plugin_dirs.into_iter().filter(|d| Path::new(d).is_dir()).collect();
+    let mut policy = SandboxPolicy::make(SandboxPurpose::Agent(kind), &ctx);
+    policy.read_write.push(root);
+    e.extend(policy.environment.clone());
+    e.extend(crate::windows::private_environment(&private_home));
+    windows_credentials(&policy, &mut e);
+    let run = paths::to_slash(run_dir);
+    let grants = crate::windows::Grants::from_policy(
+        &policy,
+        &resolved,
+        &run,
+        crate::windows::runtime_folders(&env::SEARCH_PATH, &home),
+        crate::windows::app_folders(&resolved),
+    );
+    let (program, args) = crate::windows::program_and_arguments(&program, args);
+    let line = crate::windows::command_line(&program, &args);
+    windows_launch(grants, &resolved, &line, false, e)
+}
+
+fn windows_launch(grants: crate::windows::Grants, cwd: &str, line: &str, pipes: bool, e: BTreeMap<String, String>) -> HearthResult<Launch> {
+    let helper = crate::windows::helper_path().ok_or_else(|| HearthError::sandbox(sandbox_missing()))?;
+    let arguments = grants.launch_args(true, cwd, line, pipes);
+    let lease = crate::windows::acquire(&grants);
+    Ok(Launch {
+        executable: paths::to_slash(&helper),
+        arguments,
+        environment: e,
+        directory: cwd.to_string(),
+        sandboxed: true,
+        lease: Some(lease),
     })
 }
 
@@ -374,19 +507,29 @@ fn migrate_credentials(settings: &SandboxSettings) {
 
 pub fn prepare_command(req: CommandRequest) -> HearthResult<Launch> {
     let settings = SandboxSettings::load();
-    let nono = locate_nono();
+    let nono = sandbox_program();
     if settings.enabled && nono.is_none() {
-        return Err(HearthError::sandbox("nono was not found; commands do not run without the sandbox."));
+        return Err(HearthError::sandbox(if cfg!(windows) {
+            "hearth-sandbox.exe was not found; commands do not run without the sandbox."
+        } else {
+            "nono was not found; commands do not run without the sandbox."
+        }));
     }
     let root = if settings.enabled { validate_workdir(req.root)? } else { paths::resolve(req.root) };
     let mut script = req.script;
+    // Windows: the folder is the process's working directory (cmd.exe has no `cd '…'`).
+    let mut workdir = root.clone();
     if let Some(cwd) = req.cwd {
-        let dir = paths::normalize(Path::new(cwd)).to_string_lossy().into_owned();
+        let dir = paths::to_slash(&paths::normalize(Path::new(cwd)));
         if dir != root {
             if !paths::is_inside(&dir, &root) {
                 return Err(HearthError::invalid("The folder is outside the workspace"));
             }
-            script = format!("cd {} && {}", hearth_core::text::shell_quote(&dir), script);
+            if cfg!(windows) {
+                workdir = dir;
+            } else {
+                script = format!("cd {} && {}", hearth_core::text::shell_quote(&dir), script);
+            }
         }
     }
     let id = format!("cmd-{}", uuid::Uuid::new_v4().simple());
@@ -404,21 +547,39 @@ pub fn prepare_command(req: CommandRequest) -> HearthResult<Launch> {
         e.insert("PATH".into(), env::path_value(&[format!("{jdk}/bin")]));
     }
     e.extend(req.extra_env);
-    let shell_args = vec!["-c".to_string(), script];
+    let shell_args = vec!["-c".to_string(), script.clone()];
     let (true, Some(nono)) = (settings.enabled, nono) else {
-        return Ok(Launch {
-            executable: "/bin/sh".into(),
-            arguments: shell_args,
-            environment: e,
-            directory: root,
-            sandboxed: false,
-        });
+        if cfg!(windows) {
+            let args = vec!["/d".to_string(), "/s".into(), "/c".into(), script];
+            return Ok(Launch::plain(crate::windows::cmd_exe(), args, e, workdir));
+        }
+        return Ok(Launch::plain("/bin/sh".into(), shell_args, e, root));
     };
     if req.purpose == SandboxPurpose::Build || req.purpose.is_agent() {
         e.extend(crate::policy::build_tool_environment(&paths::home_str()));
     }
     let mut ctx = context(&run_dir, Some(root.clone()), &settings, vec![], req.git_hosts, vec![], req.open_ports);
     ctx.extra_read.extend(jdk);
+    if cfg!(windows) {
+        // A private profile per purpose (Git, builds), like an agent's.
+        let private_home = format!("{}/agents/{}/home", paths::support_str(), if req.purpose == SandboxPurpose::Build { "build" } else { "git" });
+        crate::windows::prepare_private_home(&private_home)?;
+        let mut policy = SandboxPolicy::make(req.purpose, &ctx);
+        policy.read_write.push(private_home.clone());
+        e.extend(policy.environment.clone());
+        e.extend(crate::windows::private_environment(&private_home));
+        windows_credentials(&policy, &mut e);
+        let home = paths::home_str();
+        let grants = crate::windows::Grants::from_policy(
+            &policy,
+            &root,
+            &paths::to_slash(&run_dir),
+            crate::windows::runtime_folders(&env::SEARCH_PATH, &home),
+            crate::windows::app_folders(&root),
+        );
+        let line = format!("{} /d /s /c \"{}\"", crate::windows::quote_arg(&crate::windows::cmd_exe()), script);
+        return windows_launch(grants, &workdir, &line, true, e);
+    }
     migrate_credentials(&settings);
     let policy = SandboxPolicy::make(req.purpose, &ctx);
     let profile = run_dir.join("nono-profile.json");
@@ -437,7 +598,14 @@ pub fn prepare_command(req: CommandRequest) -> HearthResult<Launch> {
     args.push("--".into());
     args.push("/bin/sh".into());
     args.extend(shell_args);
-    Ok(Launch { executable: nono.to_string_lossy().into_owned(), arguments: args, environment: e, directory: root, sandboxed: true })
+    Ok(Launch {
+        executable: nono.to_string_lossy().into_owned(),
+        arguments: args,
+        environment: e,
+        directory: root,
+        sandboxed: true,
+        lease: None,
+    })
 }
 
 /// The profile a purpose would get in `directory`, for the settings' preview.

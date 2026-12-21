@@ -23,7 +23,7 @@ pub async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static)
 
 /// A project root the UI sent: must be an existing absolute folder.
 pub fn root(path: &str) -> HearthResult<String> {
-    if !path.starts_with('/') || path.contains('\0') {
+    if !hearth_core::paths::is_absolute_folder(path) || path.contains('\0') {
         return Err(HearthError::invalid("Invalid project folder."));
     }
     let r = hearth_core::paths::resolve(path);

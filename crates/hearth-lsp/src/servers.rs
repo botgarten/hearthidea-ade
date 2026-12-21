@@ -111,15 +111,18 @@ pub fn install_dir(id: ServerId) -> PathBuf {
     paths::support_dir().join("language-servers").join(id.key())
 }
 
+const NPM_SHIM: &str = if cfg!(windows) { ".cmd" } else { "" };
+
 /// The executable of an installed server (for jdtls: its launcher jar).
 fn managed_entry(id: ServerId) -> Option<PathBuf> {
     let dir = install_dir(id);
     let p = match id {
         ServerId::Java => return launcher_jar(&dir),
-        ServerId::Typescript => dir.join("node_modules/.bin/typescript-language-server"),
-        ServerId::Yaml => dir.join("node_modules/.bin/yaml-language-server"),
-        ServerId::Go => dir.join("bin/gopls"),
-        ServerId::Rust => dir.join("rust-analyzer"),
+        // Windows: npm's .cmd shims (std runs them through cmd.exe) and .exe binaries.
+        ServerId::Typescript => dir.join(format!("node_modules/.bin/typescript-language-server{}", NPM_SHIM)),
+        ServerId::Yaml => dir.join(format!("node_modules/.bin/yaml-language-server{}", NPM_SHIM)),
+        ServerId::Go => dir.join(format!("bin/gopls{}", std::env::consts::EXE_SUFFIX)),
+        ServerId::Rust => dir.join(format!("rust-analyzer{}", std::env::consts::EXE_SUFFIX)),
         ServerId::Spring => return spring_server_jar(&dir),
     };
     p.exists().then_some(p)
@@ -250,8 +253,10 @@ pub fn java_runtime() -> Option<PathBuf> {
         );
     }
     if let Ok(h) = std::env::var("JAVA_HOME") {
-        candidates.push(Path::new(&h).join("bin/java"));
+        candidates.push(env::java_binary(Path::new(&h)));
     }
+    // Windows installers (Temurin, Microsoft, Oracle, ...) and IntelliJ's ~/.jdks.
+    candidates.extend(env::installed_jdks().iter().map(|j| env::java_binary(Path::new(&j.home))));
     candidates.extend(env::which("java"));
     candidates
         .into_iter()
@@ -344,7 +349,9 @@ pub fn launch(id: ServerId, root: &str) -> HearthResult<LaunchSpec> {
                     ))
                 })?;
                 let dir = install_dir(id);
-                let config = if cfg!(target_arch = "aarch64") && dir.join("config_mac_arm").is_dir() {
+                let config = if cfg!(windows) {
+                    "config_win"
+                } else if cfg!(target_arch = "aarch64") && dir.join("config_mac_arm").is_dir() {
                     "config_mac_arm"
                 } else {
                     "config_mac"
@@ -432,12 +439,41 @@ fn rust_analyzer_url() -> String {
     } else {
         "x86_64"
     };
+    if cfg!(windows) {
+        return format!("https://github.com/rust-lang/rust-analyzer/releases/latest/download/rust-analyzer-{arch}-pc-windows-msvc.zip");
+    }
     format!(
         "https://github.com/rust-lang/rust-analyzer/releases/latest/download/rust-analyzer-{arch}-apple-darwin.gz"
     )
 }
 
+/// A tool that ships with the system: `/usr/bin/<name>` on macOS, `System32\<name>.exe` on
+/// Windows 10 and later (curl and bsdtar, which also unpacks zip files).
+fn system_tool(name: &str) -> PathBuf {
+    if cfg!(windows) {
+        let root = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into());
+        return Path::new(&root).join("System32").join(format!("{name}.exe"));
+    }
+    Path::new("/usr/bin").join(name)
+}
+
+/// Hex digest of a file: SHA-256 in-process, SHA-1 with `shasum` (Windows: `certutil`).
+fn file_digest(path: &Path, sha1: bool) -> HearthResult<String> {
+    use sha2::Digest;
+    if !sha1 {
+        return Ok(hex::encode(sha2::Sha256::digest(std::fs::read(path)?)));
+    }
+    if cfg!(windows) {
+        let out = Command::new(system_tool("certutil")).arg("-hashfile").arg(path).arg("SHA1").output()?;
+        let text = String::from_utf8_lossy(&out.stdout);
+        return Ok(text.lines().nth(1).unwrap_or("").replace(' ', "").trim().to_lowercase());
+    }
+    let out = Command::new("/usr/bin/shasum").args(["-a", "1"]).arg(path).output()?;
+    Ok(String::from_utf8_lossy(&out.stdout).split_whitespace().next().unwrap_or("").to_string())
+}
+
 fn run(cmd: &mut Command, what: &str) -> HearthResult<()> {
+    env::no_window(cmd);
     let out = cmd
         .env("PATH", env::path_value(&[]))
         .stdin(Stdio::null())
@@ -454,7 +490,7 @@ fn run(cmd: &mut Command, what: &str) -> HearthResult<()> {
 
 fn download(url: &str, to: &Path) -> HearthResult<()> {
     run(
-        Command::new("/usr/bin/curl")
+        Command::new(system_tool("curl"))
             .args([
                 "-fsSL",
                 "--proto",
@@ -520,32 +556,50 @@ pub fn install(id: ServerId) -> HearthResult<()> {
                 )
             }
             ServerId::Rust => {
+                if cfg!(windows) {
+                    let zip = staging.join("rust-analyzer.zip");
+                    download(&rust_analyzer_url(), &zip)?;
+                    run(Command::new(system_tool("tar")).arg("-xf").arg(&zip).arg("-C").arg(&staging), "Unpacking")?;
+                    std::fs::remove_file(&zip)?;
+                    return Ok(());
+                }
                 let gz = staging.join("rust-analyzer.gz");
                 download(&rust_analyzer_url(), &gz)?;
                 run(Command::new("/usr/bin/gunzip").arg("-f").arg(&gz), "Unpacking")?;
-                use std::os::unix::fs::PermissionsExt;
-                std::fs::set_permissions(
-                    staging.join("rust-analyzer"),
-                    std::fs::Permissions::from_mode(0o755),
-                )?;
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    std::fs::set_permissions(staging.join("rust-analyzer"), std::fs::Permissions::from_mode(0o755))?;
+                }
                 Ok(())
             }
             ServerId::Spring => {
                 let vsix = staging.join("spring-tools.vsix");
                 download(SPRING_TOOLS_URL, &vsix)?;
-                let out = Command::new("/usr/bin/shasum").args(["-a", "256"]).arg(&vsix).output()?;
-                if String::from_utf8_lossy(&out.stdout).split_whitespace().next() != Some(SPRING_TOOLS_SHA256) {
+                if file_digest(&vsix, false)? != SPRING_TOOLS_SHA256 {
                     return Err(HearthError::Io("The Spring Tools download doesn't match its checksum.".into()));
                 }
                 // Only the server and its jdtls bundles (the rest is VS Code UI).
-                run(
-                    Command::new("/usr/bin/unzip")
-                        .args(["-q", "-o"])
-                        .arg(&vsix)
-                        .args(["extension/language-server/*", "extension/jars/*", "-d"])
-                        .arg(&staging),
-                    "Unpacking",
-                )?;
+                if cfg!(windows) {
+                    run(
+                        Command::new(system_tool("tar"))
+                            .arg("-xf")
+                            .arg(&vsix)
+                            .arg("-C")
+                            .arg(&staging)
+                            .args(["extension/language-server", "extension/jars"]),
+                        "Unpacking",
+                    )?;
+                } else {
+                    run(
+                        Command::new("/usr/bin/unzip")
+                            .args(["-q", "-o"])
+                            .arg(&vsix)
+                            .args(["extension/language-server/*", "extension/jars/*", "-d"])
+                            .arg(&staging),
+                        "Unpacking",
+                    )?;
+                }
                 std::fs::remove_file(&vsix)?;
                 for d in ["language-server", "jars"] {
                     std::fs::rename(staging.join("extension").join(d), staging.join(d))?;
@@ -560,7 +614,7 @@ pub fn install(id: ServerId) -> HearthResult<()> {
                 let tgz = staging.join("jdtls.tar.gz");
                 download(JDTLS_URL, &tgz)?;
                 run(
-                    Command::new("/usr/bin/tar")
+                    Command::new(system_tool("tar"))
                         .arg("-xzf")
                         .arg(&tgz)
                         .arg("-C")
@@ -620,9 +674,7 @@ pub fn install_java_debug() -> HearthResult<PathBuf> {
         &format!("https://repo1.maven.org/maven2/com/microsoft/java/com.microsoft.java.debug.plugin/{JAVA_DEBUG_VERSION}/{name}"),
         &tmp,
     )?;
-    let out = Command::new("/usr/bin/shasum").args(["-a", "1"]).arg(&tmp).output()?;
-    let sum = String::from_utf8_lossy(&out.stdout);
-    if sum.split_whitespace().next() != Some(JAVA_DEBUG_SHA1) {
+    if file_digest(&tmp, true)? != JAVA_DEBUG_SHA1 {
         let _ = std::fs::remove_file(&tmp);
         return Err(HearthError::Io("The java-debug download doesn't match its checksum.".into()));
     }

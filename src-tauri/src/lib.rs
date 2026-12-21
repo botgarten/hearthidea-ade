@@ -17,11 +17,18 @@ impl hearth_agents::EventSink for Sink {
 }
 
 pub fn run() {
-    tauri::Builder::default()
+    // Windows: grants a crashed run left on project folders go first.
+    if cfg!(windows) {
+        std::thread::spawn(hearth_sandbox::windows::recover);
+    }
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_notification::init())
-        .menu(menu::build)
+        .plugin(tauri_plugin_notification::init());
+    // The native menu bar is macOS's; on Windows the title bar's gear holds the same menu.
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(menu::build);
+    builder
         .on_menu_event(|app, event| menu::forward(app, event.id().as_ref()))
         .setup(|app| {
             let handle = app.handle().clone();
@@ -49,6 +56,14 @@ pub fn run() {
                     s.build.stop_all();
                     s.lsp.kill_all();
                     s.agents.save();
+                }
+                // Windows: a closed ConPTY does not end its processes. Sessions stop with the app
+                // (they were saved above and resume next time), then every grant goes.
+                if cfg!(windows) {
+                    if let Some(s) = window.try_state::<AppState>() {
+                        s.agents.stop_all();
+                    }
+                    hearth_sandbox::windows::release_all();
                 }
             }
         })

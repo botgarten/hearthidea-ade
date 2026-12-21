@@ -34,7 +34,8 @@ pub fn locate(source: &str) -> HearthResult<Location> {
     if let Some(rest) = s.strip_prefix("~/") {
         return locate(&format!("{home}/{rest}"));
     }
-    if s.starts_with('/') {
+    // An absolute folder (Windows: `C:\…` or `C:/…`).
+    if s.starts_with('/') || (cfg!(windows) && std::path::Path::new(s).is_absolute()) {
         let p = PathBuf::from(hearth_core::paths::resolve(s));
         return if p.is_dir() { Ok(Location::Local(p)) } else { Err(HearthError::not_found(s)) };
     }
@@ -220,6 +221,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn copies_inside_only() {
         let t = tempfile::tempdir().unwrap();
         let src = t.path().join("src");

@@ -415,7 +415,7 @@ impl HookTrust {
         }
     }
     fn key(file: &str, root: &str) -> String {
-        hearth_core::paths::normalize(&Path::new(root).join(file)).to_string_lossy().into_owned()
+        hearth_core::paths::to_slash(&hearth_core::paths::normalize(&Path::new(root).join(file)))
     }
     pub fn is_trusted(&self, file: &str, root: &str, hash: &str) -> bool {
         self.files.get(&Self::key(file, root)).is_some_and(|h| h == hash)

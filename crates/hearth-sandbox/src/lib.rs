@@ -1,4 +1,5 @@
-//! The sandbox layer: which agents exist, what each may do (SandboxPolicy → nono profile),
+//! The sandbox layer: which agents exist, what each may do (SandboxPolicy → nono profile on
+//! macOS, AppContainer grants on Windows),
 //! their private configuration homes, and how a sandboxed process is started.
 
 pub mod agent_home;
@@ -8,6 +9,7 @@ pub mod keychain;
 pub mod manager;
 pub mod policy;
 pub mod status_hooks;
+pub mod windows;
 
 pub use agent_home::AgentHome;
 pub use agent_kind::{AgentInfo, AgentKind, AgentSandboxSpec, LaunchOptions, StatusSource};

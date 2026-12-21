@@ -93,7 +93,10 @@ pub fn valid_clone_url(v: &str) -> bool {
 }
 
 fn global_config(args: &[&str]) -> Vec<String> {
-    Command::new("/usr/bin/git")
+    let git = if cfg!(windows) { crate::host::windows_git() } else { "/usr/bin/git".into() };
+    let mut c = Command::new(git);
+    hearth_core::env::no_window(&mut c);
+    c
         .arg("config")
         .arg("--global")
         .args(args)
@@ -113,8 +116,17 @@ pub static GLOBAL_IDENTITY: Lazy<(Option<String>, Option<String>)> = Lazy::new(|
 static GLOBAL_TRANSPORT: Lazy<(String, Vec<String>)> = Lazy::new(|| {
     let helpers = global_config(&["--get-all", "credential.helper"]);
     (
-        global_config(&["--get", "core.sshCommand"]).pop().unwrap_or_else(|| "/usr/bin/ssh".into()),
-        if helpers.is_empty() { vec!["osxkeychain".into()] } else { helpers },
+        global_config(&["--get", "core.sshCommand"])
+            .pop()
+            .unwrap_or_else(|| if cfg!(windows) { "ssh".into() } else { "/usr/bin/ssh".into() }),
+        // Windows: Git Credential Manager, which ships with Git for Windows.
+        if !helpers.is_empty() {
+            helpers
+        } else if cfg!(windows) {
+            vec!["manager".into()]
+        } else {
+            vec!["osxkeychain".into()]
+        },
     )
 });
 
@@ -160,7 +172,12 @@ fn join(words: Vec<String>) -> String {
 impl GitOperation {
     /// Only fixed operations, never an arbitrary command supplied by a repository.
     pub fn command(&self, repo_overrides: &[String]) -> Result<String, String> {
-        let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        self.words(repo_overrides).map(join)
+    }
+
+    /// The command as words: `/usr/bin/env` assignments, then Git and its arguments.
+    pub fn words(&self, repo_overrides: &[String]) -> Result<Vec<String>, String> {
+        let s =|v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
         let args: Vec<String> = match self {
             Self::Commit { message, amend } => {
                 if !valid_message(message) {
@@ -175,7 +192,7 @@ impl GitOperation {
                     w.push("--amend".into());
                 }
                 w.extend(["-m".into(), message.clone()]);
-                return Ok(join(w));
+                return Ok(w);
             }
             Self::Merge { branch } => {
                 if !valid_ref(branch) {
@@ -183,12 +200,12 @@ impl GitOperation {
                 }
                 let mut w = local_prefix(true);
                 w.extend(s(&["merge", "--no-edit", "--no-verify", "--no-gpg-sign", "--no-stat", branch]));
-                return Ok(join(w));
+                return Ok(w);
             }
             Self::MergeAbort => {
                 let mut w = local_prefix(false);
                 w.extend(s(&["merge", "--abort"]));
-                return Ok(join(w));
+                return Ok(w);
             }
             Self::Stash { message, include_untracked } => {
                 if message.chars().any(char::is_control) || message.chars().count() > 200 {
@@ -202,7 +219,7 @@ impl GitOperation {
                 if !message.is_empty() {
                     w.extend(["-m".into(), message.clone()]);
                 }
-                return Ok(join(w));
+                return Ok(w);
             }
             Self::StashApply { index } | Self::StashPop { index } | Self::StashDrop { index } => {
                 if *index >= 1000 {
@@ -215,11 +232,11 @@ impl GitOperation {
                 };
                 let mut w = local_prefix(true);
                 w.extend(["stash".into(), verb.into(), format!("stash@{{{index}}}")]);
-                return Ok(join(w));
+                return Ok(w);
             }
             Self::FastForward => {
                 // No network, no keys: the checkout (and any filter it triggers) runs with an agent's rights.
-                return Ok(join(s(&[
+                return Ok(s(&[
                     "/usr/bin/git",
                     "--no-pager",
                     "-c",
@@ -232,7 +249,7 @@ impl GitOperation {
                     "--ff-only",
                     "--no-edit",
                     "@{u}",
-                ])));
+                ]));
             }
             Self::Push { branch, set_upstream } => {
                 if !valid_ref(branch) {
@@ -291,7 +308,7 @@ impl GitOperation {
             prefix.extend(["-c".into(), format!("credential.helper={h}")]);
         }
         prefix.extend(args);
-        Ok(join(prefix))
+        Ok(prefix)
     }
 }
 
@@ -305,10 +322,65 @@ pub fn run(op: &GitOperation, root: &str) -> OpResult {
     } else {
         vec![]
     };
-    let script = match op.command(&overrides) {
-        Ok(s) => s,
+    let words = match op.words(&overrides) {
+        Ok(w) => w,
         Err(e) => return OpResult::fail(e),
     };
+    let launch = if cfg!(windows) {
+        // Git for Windows cannot run its transports and the credential manager inside an
+        // AppContainer: on the host, with the same fixed options and no hooks.
+        host_launch(&words, root)
+    } else {
+        match sandboxed_launch(op, words, root) {
+            Ok(l) => l,
+            Err(e) => return OpResult::fail(format!("{e}\nNothing was run on the host.")),
+        }
+    };
+    let (code, output) = run_launch(&launch, Duration::from_secs(600));
+    finish(op, code, output)
+}
+
+/// Windows: the words as a direct Git process. The `/usr/bin/env` assignments become the
+/// environment, macOS paths their Windows counterparts.
+pub fn host_launch(words: &[String], root: &str) -> hearth_sandbox::Launch {
+    let mut environment: BTreeMap<String, String> = std::env::vars().filter(|(k, _)| !k.to_uppercase().starts_with("GIT_")).collect();
+    let mut rest = words;
+    if rest.first().map(String::as_str) == Some("/usr/bin/env") {
+        rest = &rest[1..];
+        loop {
+            match rest.first().map(String::as_str) {
+                Some("-u") if rest.len() > 1 => {
+                    environment.remove(&rest[1]);
+                    rest = &rest[2..];
+                }
+                Some(w) if w.contains('=') && !w.starts_with('/') => {
+                    let (k, v) = w.split_once('=').unwrap_or_default();
+                    environment.insert(k.into(), v.replace("/usr/bin/false", "false"));
+                    rest = &rest[1..];
+                }
+                _ => break,
+            }
+        }
+    }
+    let arguments: Vec<String> = rest
+        .iter()
+        .skip(1)
+        .map(|w| w.replace("core.hooksPath=/dev/null", &format!("core.hooksPath={}", crate::host::NULL_DEVICE)))
+        .collect();
+    environment.entry("GIT_TERMINAL_PROMPT".into()).or_insert_with(|| "0".into());
+    environment.insert("PATH".into(), hearth_core::env::path_value(&[]));
+    hearth_sandbox::Launch {
+        executable: crate::host::windows_git(),
+        arguments,
+        environment,
+        directory: hearth_core::paths::resolve(root),
+        sandboxed: false,
+        lease: None,
+    }
+}
+
+fn sandboxed_launch(op: &GitOperation, words: Vec<String>, root: &str) -> hearth_core::HearthResult<hearth_sandbox::Launch> {
+    let script = join(words);
     let git_hosts = if op.needs_network() {
         match op {
             GitOperation::Clone { url } => crate::host::host_of(url).into_iter().collect(),
@@ -317,7 +389,7 @@ pub fn run(op: &GitOperation, root: &str) -> OpResult {
     } else {
         vec![]
     };
-    let launch = match hearth_sandbox::manager::prepare_command(CommandRequest {
+    hearth_sandbox::manager::prepare_command(CommandRequest {
         purpose: op.purpose(),
         root,
         cwd: None,
@@ -325,11 +397,10 @@ pub fn run(op: &GitOperation, root: &str) -> OpResult {
         open_ports: vec![],
         git_hosts,
         extra_env: BTreeMap::new(),
-    }) {
-        Ok(l) => l,
-        Err(e) => return OpResult::fail(format!("{e}\nNothing was run on the host.")),
-    };
-    let (code, output) = run_launch(&launch, Duration::from_secs(600));
+    })
+}
+
+fn finish(op: &GitOperation, code: Option<i32>, output: String) -> OpResult {
     let ok = code == Some(0);
     let output = output.trim().to_string();
     let fallback = match code {
@@ -367,14 +438,16 @@ pub fn clone(url: &str, destination: &str) -> OpResult {
 
 pub(crate) fn run_launch(launch: &hearth_sandbox::Launch, timeout: Duration) -> (Option<i32>, String) {
     use std::io::Read;
-    let mut child = match Command::new(&launch.executable)
-        .args(&launch.arguments)
+    let mut cmd = Command::new(&launch.executable);
+    cmd.args(&launch.arguments)
         .env_clear()
         .envs(&launch.environment)
         .current_dir(&launch.directory)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
+        .stderr(Stdio::piped());
+    hearth_core::env::no_window(&mut cmd);
+    let mut child = match cmd
         .spawn()
     {
         Ok(c) => c,

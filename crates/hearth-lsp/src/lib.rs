@@ -572,7 +572,11 @@ mod tests {
 
     #[test]
     fn uris_are_percent_encoded() {
-        assert_eq!(file_uri("/Users/a b/x.java"), "file:///Users/a%20b/x.java");
+        if cfg!(windows) {
+            assert_eq!(file_uri("C:/Users/a b/x.java"), "file:///C:/Users/a%20b/x.java");
+        } else {
+            assert_eq!(file_uri("/Users/a b/x.java"), "file:///Users/a%20b/x.java");
+        }
     }
 
     #[test]

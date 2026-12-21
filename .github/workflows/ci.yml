@@ -83,10 +83,65 @@ jobs:
           path: release/
           retention-days: 14
 
+  # Windows: the same app; the sandbox is hearth-sandbox.exe (AppContainer) instead of nono.
+  test-windows:
+    name: Build & Tests (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build hearth-sandbox.exe
+        run: node scripts/build-sandbox-helper.cjs
+      - run: npm ci
+      - name: Typecheck
+        run: npx tsc --noEmit -p .
+      - name: Frontend tests
+        run: npx vitest run
+      - name: Backend tests
+        run: cargo test --workspace
+
+  bundle-windows:
+    name: App installer (Windows)
+    needs: test-windows
+    runs-on: windows-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release
+      - run: npm ci
+      - name: Build "HIDE" installer
+        shell: bash
+        run: |
+          npx tauri build
+          mkdir -p release
+          cp target/release/bundle/nsis/*-setup.exe release/hearthidea-windows-x64-setup.exe
+          (cd release && sha256sum hearthidea-windows-x64-setup.exe > hearthidea-windows-x64-setup.exe.sha256)
+          cat release/hearthidea-windows-x64-setup.exe.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hearthidea-windows-x64
+          path: release/
+          retention-days: 14
+
   release:
     name: GitHub release
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: bundle
+    # Only the macOS bundle is required: a failed Windows build never holds back a macOS
+    # release. The Windows installer is attached when its job succeeded.
+    if: ${{ always() && startsWith(github.ref, 'refs/tags/v') && needs.bundle.result == 'success' }}
+    needs: [bundle, bundle-windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -96,6 +151,11 @@ jobs:
         with:
           name: hearthidea-macos-arm64
           path: release
+      - uses: actions/download-artifact@v4
+        if: ${{ needs.bundle-windows.result == 'success' }}
+        with:
+          name: hearthidea-windows-x64
+          path: release
       - name: Release files and notes
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
@@ -104,7 +164,11 @@ jobs:
           # Notes: this version's section of CHANGELOG.md.
           awk -v v="$VERSION" 'index($0, "## "v" ")==1 {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes-changes.md
           {
-            printf 'Installation / Update:\n\n```bash\ncurl -fsSL https://github.com/%s/releases/latest/download/install.sh | bash\n```\n\n### Änderungen\n' "$GITHUB_REPOSITORY"
+            printf 'Installation / Update:\n\n```bash\ncurl -fsSL https://github.com/%s/releases/latest/download/install.sh | bash\n```\n\n' "$GITHUB_REPOSITORY"
+            if [ -f release/hearthidea-windows-x64-setup.exe ]; then
+              printf 'Windows: `hearthidea-windows-x64-setup.exe` herunterladen und ausführen.\n\n'
+            fi
+            printf '### Änderungen\n'
             cat notes-changes.md
           } > notes.md
           cat notes.md
