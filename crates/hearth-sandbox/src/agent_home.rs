@@ -137,7 +137,7 @@ impl AgentHome {
                 std::fs::create_dir_all(parent)?;
             }
             // The agent can write its home: always replace whatever is there with the expected link.
-            if std::fs::read_link(&path).map(|t| t == Path::new(&link.target)).unwrap_or(false) {
+            if std::fs::read_link(&path).map(|t| same_path(&t, Path::new(&link.target))).unwrap_or(false) {
                 continue;
             }
             if std::fs::symlink_metadata(&path).is_ok() {
@@ -149,7 +149,14 @@ impl AgentHome {
                 }
             }
             if Path::new(&link.target).exists() {
-                link_to(Path::new(&link.target), &path)?;
+                if let Err(e) = link_to(Path::new(&link.target), &path) {
+                    // Windows: a missing link (the user's skills, CLAUDE.md, ...) must not keep the
+                    // agent from starting; it starts without that part of the host's configuration.
+                    if !cfg!(windows) {
+                        return Err(e);
+                    }
+                    eprintln!("hearth: could not link {} to {}: {e}", path.display(), link.target);
+                }
             }
         }
         for seed in &self.seeds {
@@ -167,6 +174,16 @@ impl AgentHome {
         }
         Ok(())
     }
+}
+
+/// A link's target compared with the expected one. Windows: either separator, any case and
+/// without the `\\?\` prefix a junction reports.
+fn same_path(a: &Path, b: &Path) -> bool {
+    if cfg!(windows) {
+        let n = |p: &Path| hearth_core::paths::to_slash(p).trim_end_matches('/').to_lowercase();
+        return n(a) == n(b);
+    }
+    a == b
 }
 
 /// Owner-only permissions (Unix). On Windows the profile's ACL already keeps others out.
@@ -194,10 +211,22 @@ fn link_to(target: &Path, path: &Path) -> std::io::Result<()> {
             if std::os::windows::fs::symlink_dir(target, path).is_ok() {
                 return Ok(());
             }
-            let mut cmd = std::process::Command::new("cmd");
-            cmd.args(["/d", "/c", "mklink", "/J"]).arg(path).arg(target).stdout(std::process::Stdio::null());
+            // A junction needs no rights. mklink is part of cmd.exe, which reads every `/` as a
+            // switch (`C:/Users` → "invalid option - Users"): backslashes only.
+            let back = |p: &Path| p.to_string_lossy().replace('/', "\\");
+            let mut cmd = std::process::Command::new(crate::windows::cmd_exe());
+            cmd.args(["/d", "/c", "mklink", "/J"])
+                .arg(back(path))
+                .arg(back(target))
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::piped());
             hearth_core::env::no_window(&mut cmd);
-            return if cmd.status()?.success() { Ok(()) } else { Err(std::io::Error::other("mklink /J failed")) };
+            let out = cmd.output()?;
+            return if out.status.success() {
+                Ok(())
+            } else {
+                Err(std::io::Error::other(format!("mklink /J failed: {}", String::from_utf8_lossy(&out.stderr).trim())))
+            };
         }
         if std::os::windows::fs::symlink_file(target, path).is_ok() {
             return Ok(());
@@ -321,5 +350,23 @@ mod tests {
         default_claude_theme(&p);
         let v: serde_json::Value = serde_json::from_slice(&std::fs::read(&p).unwrap()).unwrap();
         assert_eq!((v["theme"].as_str(), v["x"].as_i64()), (Some("auto"), Some(1)));
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn windows_links_the_host_configuration_into_the_private_home() {
+        let t = tempfile::tempdir().unwrap();
+        // Forward slashes, as Hearth stores paths on Windows.
+        let home = hearth_core::paths::to_slash(&t.path().join("home"));
+        let support = hearth_core::paths::to_slash(&t.path().join("support"));
+        std::fs::create_dir_all(format!("{home}/.claude/skills/pdf")).unwrap();
+        std::fs::write(format!("{home}/.claude/skills/pdf/SKILL.md"), "skill").unwrap();
+        std::fs::write(format!("{home}/.claude/CLAUDE.md"), "instructions").unwrap();
+        let h = AgentHome::layout(AgentKind::Claude, &support, &home);
+        h.prepare().unwrap();
+        h.prepare().unwrap(); // the second start finds the links in place
+        let root = Path::new(h.root.as_deref().unwrap());
+        assert_eq!(std::fs::read_to_string(root.join("skills/pdf/SKILL.md")).unwrap(), "skill");
+        assert_eq!(std::fs::read_to_string(root.join("CLAUDE.md")).unwrap(), "instructions");
     }
 }
