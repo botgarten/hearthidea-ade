@@ -1,5 +1,5 @@
 // Native chat for agents that speak the Agent Client Protocol (experimental: GitHub Copilot
-// CLI; Claude Code through its SDK protocol, translated in the backend). The agent still runs in the nono sandbox; this only replaces the terminal.
+// CLI; Claude Code and Codex through their own protocols, translated in the backend). The agent still runs in the nono sandbox; this only replaces the terminal.
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
@@ -34,7 +34,7 @@ type Line = { kind: " " | "+" | "-"; text: string };
 /** Line diff (LCS); falls back to "all removed, all added" for very large texts. */
 export function lineDiff(a: string, b: string): Line[] {
   const x = a ? a.split("\n") : [];
-  const y = b.split("\n");
+  const y = b ? b.split("\n") : [];
   if (x.length * y.length > 400_000) return [...x.map((text) => ({ kind: "-" as const, text })), ...y.map((text) => ({ kind: "+" as const, text }))];
   const n = x.length, m = y.length;
   const dp = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
@@ -408,7 +408,7 @@ export function ChatPanel({ run }: { run: RunView }) {
             <div className="subtle small">{t("Runs in the nono sandbox. Files change in your project; approvals appear here.")}</div>
             {run.isRunning && (
               <div className="chat-suggestions">
-                {SUGGESTIONS.map((s) => <button key={s} className="chat-suggestion" disabled={!meta?.connected} onClick={() => send(t(s))}>{t(s)}</button>)}
+                {SUGGESTIONS.filter((s) => !s.startsWith("/") || !meta?.commands.length || meta.commands.some((c) => `/${c.name}` === s)).map((s) => <button key={s} className="chat-suggestion" disabled={!meta?.connected} onClick={() => send(t(s))}>{t(s)}</button>)}
               </div>
             )}
           </div>

@@ -2,6 +2,11 @@
 
 English release notes, shown in the app after an update. Versions without an entry here fall back to CHANGELOG.md (German).
 
+## Unreleased
+
+- **Experimental – native chat for Codex:** Codex sessions can now run as a chat like Copilot and Claude Code, with model, effort and mode (Ask, Accept edits, Auto), approvals as cards, diffs, plan, context use, `/review` and `/compact`. Messages can join the running turn. Switching to the terminal and back continues the same conversation. Turn it on in Settings › Tools › Agents or per session in the start dialog.
+- **Fixed:** Codex now also starts when it was installed with OpenAI's installer (program in `~/.codex/packages`).
+
 ## 2.12.0 · 2026-12-21
 
 - **New Agents view (default):** The agent is in the centre, specs and the overview of all sessions on the left, files, commit and other tool windows on the right with the editor below them. The editor appears as soon as you open a file and can be hidden without closing tabs. Run, Terminal, Git and the other tool windows still open at the bottom. Terminal or chat and the journal are pages of the same session.

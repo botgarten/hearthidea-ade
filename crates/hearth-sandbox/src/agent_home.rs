@@ -186,6 +186,11 @@ pub fn default_claude_theme(path: &Path) {
     }
 }
 
+/// Where Codex keeps its conversations for this home (decides whether a session can resume).
+pub fn codex_sessions(support: &str) -> String {
+    format!("{support}/agents/codex/sessions")
+}
+
 /// Where Claude Code keeps its transcripts for this home (decides whether a session can resume).
 pub fn claude_projects(support: &str) -> String {
     format!("{support}/agents/claude/projects")

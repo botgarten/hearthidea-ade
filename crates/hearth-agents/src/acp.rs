@@ -2,17 +2,18 @@
 //! message per line on the agent's stdin and stdout. Hearth is the client; the agent runs in
 //! the same nono sandbox as a terminal session, only with pipes instead of a PTY.
 //!
-//! Claude Code speaks the Agent SDK's stream-json protocol instead; for it the connection
-//! hands every call to `claude_sdk::Bridge`, which answers in ACP terms.
+//! Claude Code and Codex speak protocols of their own; for them the connection hands every call
+//! to an `Adapter` (`claude_sdk`, `codex_app`), which answers in ACP terms.
 
-use crate::claude_sdk;
+use crate::{claude_sdk, codex_app};
 use hearth_core::{HearthError, HearthResult};
+use hearth_sandbox::AgentKind;
 use parking_lot::Mutex;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
@@ -62,11 +63,26 @@ impl std::fmt::Display for RpcError {
     }
 }
 
+pub type Writer = Arc<Mutex<Option<ChildStdin>>>;
+pub type Emit = Arc<dyn Fn(Incoming) + Send + Sync>;
+
+/// Translates an agent's own protocol to ACP. The first four are Hearth's side of the
+/// connection; `on_message` gets every line from the agent (on the reader thread, so it must
+/// not wait for an answer), `ended` runs when its output closed.
+pub trait Adapter: Send + Sync {
+    fn request(&self, method: &str, params: Value) -> Result<Value, RpcError>;
+    fn notify(&self, method: &str, params: Value);
+    fn respond(&self, id: &Value, result: Value);
+    fn respond_error(&self, id: &Value, code: i64, message: &str);
+    fn on_message(&self, msg: Value);
+    fn ended(&self);
+}
+
 type Pending = Mutex<HashMap<u64, mpsc::Sender<Result<Value, RpcError>>>>;
 
 pub struct Connection {
-    stdin: claude_sdk::Writer,
-    bridge: Option<Arc<claude_sdk::Bridge>>,
+    stdin: Writer,
+    bridge: Option<Arc<dyn Adapter>>,
     child: Arc<Mutex<Child>>,
     next: AtomicU64,
     pending: Arc<Pending>,
@@ -78,11 +94,11 @@ const LOG_LIMIT: u64 = 2 * 1024 * 1024;
 impl Connection {
     /// Starts the prepared command. `on_message` runs on the reader thread for every
     /// notification and request; `on_exit` runs once after the agent closed its output.
-    /// `claude`: the agent is Claude Code in stream-json mode (see `claude_sdk`).
+    /// `kind` decides the protocol: ACP, or an adapter for the agent's own.
     pub fn spawn(
         launch: &hearth_sandbox::Launch,
         log: PathBuf,
-        claude: bool,
+        kind: AgentKind,
         on_message: impl Fn(Incoming) + Send + Sync + 'static,
         on_exit: impl FnOnce(Option<i32>) + Send + 'static,
     ) -> HearthResult<Arc<Self>> {
@@ -101,9 +117,13 @@ impl Connection {
             .take()
             .ok_or_else(|| HearthError::Io("No stdout".into()))?;
         let stderr = child.stderr.take();
-        let stdin: claude_sdk::Writer = Arc::new(Mutex::new(stdin));
-        let on_message: claude_sdk::Emit = Arc::new(on_message);
-        let bridge = claude.then(|| claude_sdk::Bridge::new(stdin.clone(), on_message.clone(), &launch.arguments));
+        let stdin: Writer = Arc::new(Mutex::new(stdin));
+        let on_message: Emit = Arc::new(on_message);
+        let bridge: Option<Arc<dyn Adapter>> = match kind {
+            AgentKind::Claude => Some(claude_sdk::Bridge::new(stdin.clone(), on_message.clone(), &launch.arguments)),
+            AgentKind::Codex => Some(codex_app::Bridge::new(stdin.clone(), on_message.clone(), launch.sandboxed)),
+            _ => None,
+        };
         let conn = Arc::new(Connection {
             stdin,
             bridge: bridge.clone(),
@@ -290,7 +310,7 @@ mod tests {
         let conn = Connection::spawn(
             &cat_launch(),
             dir.path().join("agent.log"),
-            false,
+            AgentKind::Copilot,
             move |m| {
                 let tx = tx.lock();
                 let _ = tx.send(m);

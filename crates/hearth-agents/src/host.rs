@@ -250,6 +250,11 @@ impl Run {
     /// with the first message, so a session that never got a prompt has none.
     fn can_resume(&self) -> bool {
         let Some(sid) = &self.session_id else { return false };
+        if self.kind == AgentKind::Codex {
+            // Codex writes a conversation down with its first turn; before that there is nothing
+            // to continue.
+            return has_rollout(&PathBuf::from(hearth_sandbox::agent_home::codex_sessions(&paths::support_str())), sid, 3);
+        }
         if self.kind != AgentKind::Claude {
             return true;
         }
@@ -331,6 +336,19 @@ pub struct AgentHost {
     sink: Arc<dyn EventSink>,
     /// The host itself, for the threads a chat session starts.
     me: Weak<AgentHost>,
+}
+
+/// Whether Codex saved this conversation: `sessions/<year>/<month>/<day>/rollout-…-<id>.jsonl`.
+fn has_rollout(dir: &std::path::Path, sid: &str, depth: u8) -> bool {
+    std::fs::read_dir(dir).into_iter().flatten().flatten().any(|e| {
+        if depth > 0 {
+            e.path().is_dir() && has_rollout(&e.path(), sid, depth - 1)
+        } else {
+            let name = e.file_name();
+            let name = name.to_string_lossy();
+            name.starts_with("rollout-") && name.contains(sid)
+        }
+    })
 }
 
 fn b64(data: &[u8]) -> String {
@@ -573,7 +591,14 @@ impl AgentHost {
                 if !r.session_id.as_deref().map(valid_session_id).unwrap_or(true) {
                     r.session_id = None;
                 }
+                if r.kind == AgentKind::Codex && !r.can_resume() {
+                    r.session_id = None;
+                }
                 let mut a = r.kind.chat_arguments();
+                if r.kind == AgentKind::Codex {
+                    // Global options come before the subcommand.
+                    a.splice(0..0, r.kind.option_arguments(&r.options));
+                }
                 // Copilot opens the conversation over the protocol (session/load); Claude takes
                 // it on the command line: continue it, or start one with an ID we choose.
                 if r.kind == AgentKind::Claude {
@@ -1486,11 +1511,11 @@ impl AgentHost {
         };
         let (w1, w2) = (self.me.clone(), self.me.clone());
         let (i1, i2) = (id.to_string(), id.to_string());
-        let claude = self.with_run(id, None, |r| r.kind == AgentKind::Claude).unwrap_or(false);
+        let Some(kind) = self.with_run(id, None, |r| r.kind) else { return };
         let spawned = acp::Connection::spawn(
             &launch,
             paths::run_dir(id).join("agent.log"),
-            claude,
+            kind,
             move |m| {
                 if let Some(h) = w1.upgrade() {
                     h.chat_incoming(&i1, generation, m);

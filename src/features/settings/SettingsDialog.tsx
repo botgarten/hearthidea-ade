@@ -394,6 +394,9 @@ function AgentsPage() {
         <Row label={t("Native chat for Claude Code")} hint={t("New Claude Code sessions open as a chat window with model, effort, mode, approvals and questions. Claude runs in the nono sandbox as before and keeps its sessions, so you can switch to the terminal and back.")}>
           <Toggle on={prefs.claudeChat} onChange={(v) => setPrefs({ claudeChat: v })} />
         </Row>
+        <Row label={t("Native chat for Codex")} hint={t("New Codex sessions open as a chat window with model, effort, mode, approvals and diffs. Codex runs in the nono sandbox as before and keeps its sessions, so you can switch to the terminal and back.")}>
+          <Toggle on={prefs.codexChat} onChange={(v) => setPrefs({ codexChat: v })} />
+        </Row>
       </Section>
     </>
   );

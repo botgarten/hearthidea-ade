@@ -190,9 +190,10 @@ impl AgentKind {
     }
 
     /// Whether Hearth can show the agent as a native chat (experimental): GitHub Copilot CLI
-    /// over the Agent Client Protocol, Claude Code over the Agent SDK's stream-json protocol.
+    /// over the Agent Client Protocol, Claude Code over the Agent SDK's stream-json protocol,
+    /// Codex over its app-server protocol.
     pub fn supports_chat(self) -> bool {
-        matches!(self, Self::Copilot | Self::Claude)
+        matches!(self, Self::Copilot | Self::Claude | Self::Codex)
     }
 
     /// Arguments that start the agent for a chat on stdio. Copilot chooses the conversation over
@@ -215,6 +216,7 @@ impl AgentKind {
             ]
             .map(String::from)
             .to_vec(),
+            Self::Codex => vec!["app-server".into()],
             _ => vec![],
         }
     }
@@ -347,6 +349,7 @@ mod tests {
         assert!(AgentKind::Copilot.supports_chat());
         assert_eq!(AgentKind::Copilot.chat_arguments()[0], "--acp");
         assert!(AgentKind::Claude.supports_chat() && AgentKind::Claude.chat_arguments().contains(&"stream-json".to_string()));
-        assert!(!AgentKind::Codex.supports_chat() && AgentKind::Codex.chat_arguments().is_empty());
+        assert!(AgentKind::Codex.supports_chat() && AgentKind::Codex.chat_arguments() == ["app-server"]);
+        assert!(!AgentKind::Gemini.supports_chat() && AgentKind::Gemini.chat_arguments().is_empty());
     }
 }

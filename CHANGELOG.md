@@ -1,5 +1,10 @@
 # HIDE – Änderungen
 
+## Unveröffentlicht
+
+- **Experimentell – natives Chatfenster für Codex:** Codex-Sitzungen lassen sich jetzt wie Copilot und Claude Code als Chat führen, mit Modell, Aufwand und Modus (Fragen, Änderungen annehmen, Auto), Freigaben als Karten, Diffs, Plan, Kontextanzeige sowie `/review` und `/compact`. Nachrichten lassen sich in den laufenden Durchgang nachreichen. Der Wechsel zum Terminal und zurück setzt dieselbe Unterhaltung fort. Einschalten unter Einstellungen › Werkzeuge › Agenten oder pro Sitzung im Startdialog.
+- **Behoben:** Codex startet jetzt auch, wenn es mit dem Installer von OpenAI installiert wurde (Programm unter `~/.codex/packages`).
+
 ## 2.12.0 · 2026-12-21
 
 - **Neue Agenten-Ansicht (Standard):** Der Agent steht in der Mitte, links Specs und die Übersicht aller Sitzungen, rechts Dateien, Commit und weitere Toolfenster mit dem Editor darunter. Der Editor erscheint, sobald eine Datei geöffnet wird, und lässt sich ausblenden, ohne Tabs zu schließen. Run, Terminal, Git und die übrigen Toolfenster öffnen sich weiter unten. Terminal oder Chat und Journal sind Seiten derselben Sitzung.

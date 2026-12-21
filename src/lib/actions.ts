@@ -300,10 +300,10 @@ export function refreshGit() {
 
 // ---------- Agents ----------
 
-/** Whether a new session of this agent starts as native chat (experimental, Copilot). */
+/** Whether a new session of this agent starts as native chat (experimental). */
 export function startsAsChat(kind: AgentKind) {
   const prefs = get().prefs;
-  return (kind === "copilot" && prefs.copilotChat) || (kind === "claude" && prefs.claudeChat);
+  return (kind === "copilot" && prefs.copilotChat) || (kind === "claude" && prefs.claudeChat) || (kind === "codex" && prefs.codexChat);
 }
 
 export async function startAgent(kind: AgentKind, options?: LaunchOptions, directory?: string, resume?: string, login?: boolean, chat = startsAsChat(kind)) {

@@ -131,6 +131,10 @@ impl SandboxPolicy {
         p.read_write.extend(agent_home.host_read_write.iter().cloned());
         p.read.extend(agent_home.link_targets());
         p.read.extend(c.extra_read.iter().cloned());
+        if purpose == SandboxPurpose::Agent(AgentKind::Codex) {
+            // OpenAI's installer puts the program itself here (login and history stay blocked).
+            p.read.push(format!("{}/.codex/packages", c.home));
+        }
         if spec.keychain && c.settings.agent_keychain {
             p.read_write.push(keychains.clone());
             p.bypass_protection.push(keychains.clone());
@@ -373,6 +377,13 @@ mod tests {
         let profile = p.profile();
         assert_eq!(profile["extends"], "default");
         assert_eq!(profile["network"]["network_profile"], "developer");
+    }
+
+    #[test]
+    fn codex_may_read_its_program_but_not_the_real_home() {
+        let p = SandboxPolicy::make(SandboxPurpose::Agent(AgentKind::Codex), &ctx());
+        assert!(p.read.contains(&"/Users/u/.codex/packages".to_string()));
+        assert!(!p.read.iter().chain(&p.read_write).any(|r| r == "/Users/u/.codex"));
     }
 
     #[test]

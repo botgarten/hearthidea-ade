@@ -47,6 +47,8 @@ export interface Prefs {
   copilotChat: boolean;
   /** Experimental: new Claude Code sessions open as a native chat (SDK stream-json). */
   claudeChat: boolean;
+  /** Experimental: new Codex sessions open as a native chat (app-server protocol). */
+  codexChat: boolean;
   terminalOnHost: boolean;
   notifyAttention: boolean;
   checkUpdates: boolean;
@@ -155,6 +157,7 @@ const defaultPrefs: Prefs = {
   defaultAgent: "claude",
   copilotChat: false,
   claudeChat: false,
+  codexChat: false,
   terminalOnHost: false,
   notifyAttention: true,
   checkUpdates: true,

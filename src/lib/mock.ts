@@ -13,7 +13,7 @@ const SHOP = "/Users/demo/shop";
 const EN = typeof location !== "undefined" && new URLSearchParams(location.search).get("lang") === "en";
 const runs = [
   run("a1", "claude", "Claude Code", SHOP, EN ? "Checkout: vouchers" : "Checkout: Gutscheine", "running", { detail: "Editing CheckoutService.java" }),
-  run("a2", "codex", "Codex", SHOP, EN ? "Fix flaky tests" : "Flaky Tests fixen", "needsInput", { detail: "Allow npm install?" }),
+  run("a2", "codex", "Codex", SHOP, EN ? "Fix flaky tests" : "Flaky Tests fixen", "needsInput", { detail: "Allow npm install?", chatCapable: true }),
   run("a3", "claude", "Claude Code", "/Users/demo/landing", EN ? "New hero section" : "Hero-Section neu", "done"),
   run("a4", "gemini", "Gemini CLI", "/Users/demo/api-gateway", "Rate Limiting", "idle"),
   run("a5", "copilot", "GitHub Copilot CLI", SHOP, EN ? "Voucher expiry check" : "Ablaufprüfung für Gutscheine", "needsInput", { detail: "Waiting for approval: mvn -q test", chat: true, chatCapable: true }),
@@ -52,7 +52,7 @@ const changes = [
 const sandbox = { enabled: true, domains: ["registry.npmjs.org", "repo.maven.apache.org"], ports: [5432], folders: [{ path: "~/.m2", write: true }], projects: [], credentials: [{ name: "OPENAI_API_KEY", mode: "proxy", upstream: "https://api.openai.com", header: "Authorization", format: "Bearer {}", enabled: true }], agentKeychain: true, gitSSH: false };
 const agents = ["claude:Claude Code", "codex:Codex", "copilot:GitHub Copilot", "gemini:Gemini CLI", "opencode:OpenCode"].map((x, i) => {
   const [kind, displayName] = x.split(":");
-  return { kind, displayName, executable: kind, installHint: `npm i -g ${kind}`, loginHint: "", canLogin: true, statusSource: "", modelChoices: i === 0 ? ["opus", "sonnet", "haiku"] : [], effortChoices: i === 0 ? ["low", "medium", "high"] : [], installed: kind !== "gemini", chat: kind === "copilot" || kind === "claude", path: `/opt/homebrew/bin/${kind}` };
+  return { kind, displayName, executable: kind, installHint: `npm i -g ${kind}`, loginHint: "", canLogin: true, statusSource: "", modelChoices: i === 0 ? ["opus", "sonnet", "haiku"] : [], effortChoices: i === 0 ? ["low", "medium", "high"] : [], installed: kind !== "gemini", chat: kind === "copilot" || kind === "claude" || kind === "codex", path: `/opt/homebrew/bin/${kind}` };
 });
 
 

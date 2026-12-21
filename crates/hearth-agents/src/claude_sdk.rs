@@ -8,18 +8,14 @@
 //! The conversation is chosen on the command line (`--session-id` for a new one, `--resume`
 //! to continue), so the bridge reports no `loadSession`; `session/new` answers with that ID.
 
-use crate::acp::{Incoming, RpcError};
+use crate::acp::{Adapter, Emit, Incoming, RpcError, Writer};
 use parking_lot::Mutex;
 use serde_json::{Map, Value, json};
 use std::collections::{HashMap, HashSet};
 use std::io::Write;
-use std::process::ChildStdin;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
-
-pub type Writer = Arc<Mutex<Option<ChildStdin>>>;
-pub type Emit = Arc<dyn Fn(Incoming) + Send + Sync>;
 
 const CONTROL_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_TITLE: usize = 160;
@@ -145,9 +141,12 @@ impl Bridge {
         answer?
     }
 
+}
+
+impl Adapter for Bridge {
     // ---- ACP requests from Hearth ----
 
-    pub fn request(&self, method: &str, params: Value) -> Result<Value, RpcError> {
+    fn request(&self, method: &str, params: Value) -> Result<Value, RpcError> {
         match method {
             "initialize" => {
                 let init = self.control(json!({"subtype": "initialize"}), Duration::from_secs(90))?;
@@ -237,7 +236,7 @@ impl Bridge {
         }
     }
 
-    pub fn notify(&self, method: &str, _params: Value) {
+    fn notify(&self, method: &str, _params: Value) {
         if method == "session/cancel" {
             self.st.lock().cancelled = true;
             let id = format!("hearth-{}", self.next.fetch_add(1, Ordering::Relaxed));
@@ -246,7 +245,7 @@ impl Bridge {
     }
 
     /// Hearth's answer to an approval or question it was asked.
-    pub fn respond(&self, id: &Value, result: Value) {
+    fn respond(&self, id: &Value, result: Value) {
         let Some(n) = id.as_u64() else { return };
         let Some(open) = self.st.lock().open.remove(&n) else { return };
         let (request_id, decision) = match open {
@@ -308,7 +307,7 @@ impl Bridge {
         }));
     }
 
-    pub fn respond_error(&self, id: &Value, _code: i64, message: &str) {
+    fn respond_error(&self, id: &Value, _code: i64, message: &str) {
         let Some(n) = id.as_u64() else { return };
         let Some(open) = self.st.lock().open.remove(&n) else { return };
         let request_id = match open {
@@ -321,7 +320,7 @@ impl Bridge {
     }
 
     /// Claude's output closed: every waiting call fails.
-    pub fn ended(&self) {
+    fn ended(&self) {
         let mut st = self.st.lock();
         st.ended = true;
         for (_, tx) in st.control.drain() {
@@ -332,6 +331,12 @@ impl Bridge {
         }
     }
 
+    fn on_message(&self, msg: Value) {
+        self.message(msg);
+    }
+}
+
+impl Bridge {
     // ---- Settings ----
 
     fn options(&self) -> Vec<Value> {
@@ -424,7 +429,7 @@ impl Bridge {
 
     // ---- Messages from Claude ----
 
-    pub fn on_message(&self, msg: Value) {
+    fn message(&self, msg: Value) {
         let kind = msg.get("type").and_then(Value::as_str).unwrap_or("");
         // Subagents work inside a tool call: their own messages stay out of the conversation.
         let nested = msg.get("parent_tool_use_id").is_some_and(|p| !p.is_null());

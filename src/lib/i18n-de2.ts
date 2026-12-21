@@ -767,4 +767,10 @@ export const DE2: Record<string, string> = {
   "Pick the view you like. You can switch any time with the window icon in the title bar or ⌥⌘A.": "Wähle, was dir lieber ist. Wechseln geht jederzeit über das Fenster-Symbol in der Titelleiste oder mit ⌥⌘A.",
   "Specs & Sessions": "Specs & Sitzungen",
   "Files & Editor": "Dateien & Editor",
+  "Native chat for Codex": "Natives Chatfenster für Codex",
+  "New Codex sessions open as a chat window with model, effort, mode, approvals and diffs. Codex runs in the nono sandbox as before and keeps its sessions, so you can switch to the terminal and back.": "Neue Codex-Sitzungen öffnen als Chatfenster mit Modell, Aufwand, Modus, Freigaben und Diffs. Codex läuft wie bisher in der nono-Sandbox und behält seine Sitzungen, du kannst also jederzeit zum Terminal und zurück wechseln.",
+  "Works without asking, within the sandbox.": "Arbeitet ohne Rückfragen, innerhalb der Sandbox.",
+  "Allow in this session": "In dieser Sitzung erlauben",
+  "Ultra": "Ultra",
+  "Persistent": "Ausdauernd",
 };

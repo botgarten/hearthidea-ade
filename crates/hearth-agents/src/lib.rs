@@ -3,6 +3,7 @@
 pub mod acp;
 pub mod chat;
 pub mod claude_sdk;
+pub mod codex_app;
 pub mod copilot_config;
 pub mod hooks;
 pub mod host;
