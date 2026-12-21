@@ -2,7 +2,7 @@
 
 English release notes, shown in the app after an update. Versions without an entry here fall back to CHANGELOG.md (German).
 
-## Unreleased
+## 2.12.0 · 2026-12-21
 
 - **New Agents view (default):** The agent is in the centre, specs and the overview of all sessions on the left, files, commit and other tool windows on the right with the editor below them. The editor appears as soon as you open a file and can be hidden without closing tabs. Run, Terminal, Git and the other tool windows still open at the bottom. Terminal or chat and the journal are pages of the same session.
 - **Classic view:** The previous layout is unchanged. Switch with the window icon in the title bar, <kbd>⌥⌘A</kbd>, the View menu or Settings › Appearance. Each view keeps its own layout; open files and sessions stay when you switch.

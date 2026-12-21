@@ -1,6 +1,6 @@
 # HIDE – Änderungen
 
-## Unveröffentlicht
+## 2.12.0 · 2026-12-21
 
 - **Neue Agenten-Ansicht (Standard):** Der Agent steht in der Mitte, links Specs und die Übersicht aller Sitzungen, rechts Dateien, Commit und weitere Toolfenster mit dem Editor darunter. Der Editor erscheint, sobald eine Datei geöffnet wird, und lässt sich ausblenden, ohne Tabs zu schließen. Run, Terminal, Git und die übrigen Toolfenster öffnen sich weiter unten. Terminal oder Chat und Journal sind Seiten derselben Sitzung.
 - **Klassische Ansicht:** Das bisherige Layout bleibt unverändert. Umschalten über das Fenster-Symbol in der Titelleiste, mit <kbd>⌥⌘A</kbd>, im Menü „View“ oder unter Einstellungen › Darstellung. Jede Ansicht merkt sich ihr eigenes Layout; offene Dateien und Sitzungen bleiben beim Wechsel erhalten.
