@@ -1,6 +1,6 @@
 # HIDE – Änderungen
 
-## Unveröffentlicht
+## 2.13.0 · 2026-12-21
 
 - **Experimentell – natives Chatfenster für Codex:** Codex-Sitzungen lassen sich jetzt wie Copilot und Claude Code als Chat führen, mit Modell, Aufwand und Modus (Fragen, Änderungen annehmen, Auto), Freigaben als Karten, Diffs, Plan, Kontextanzeige sowie `/review` und `/compact`. Nachrichten lassen sich in den laufenden Durchgang nachreichen. Der Wechsel zum Terminal und zurück setzt dieselbe Unterhaltung fort. Einschalten unter Einstellungen › Werkzeuge › Agenten oder pro Sitzung im Startdialog.
 - **Behoben:** Codex startet jetzt auch, wenn es mit dem Installer von OpenAI installiert wurde (Programm unter `~/.codex/packages`).
