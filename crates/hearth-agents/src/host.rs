@@ -158,10 +158,51 @@ struct Run {
     /// Counts connections, so events of an ended one are ignored.
     conn_gen: u64,
     /// Prompts sent before the chat session was open.
-    chat_queue: Vec<String>,
+    chat_queue: Vec<(String, Vec<ChatImage>)>,
+    /// Stop was pressed before the turn reached the agent.
+    chat_cancelled: bool,
     /// Chat settings the user chose in this session (option id → value), restored after
     /// every (re)connect: the agent itself starts with its defaults again.
     chat_choices: BTreeMap<String, String>,
+}
+
+/// An image pasted into a chat message.
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatImage {
+    pub mime_type: String,
+    /// Base64.
+    pub data: String,
+}
+
+const MAX_IMAGES: usize = 8;
+/// About 5 MB, as Base64.
+const MAX_IMAGE_DATA: usize = 7_000_000;
+
+impl ChatImage {
+    fn check(images: &[ChatImage]) -> HearthResult<()> {
+        if images.len() > MAX_IMAGES {
+            return Err(HearthError::invalid(format!("At most {MAX_IMAGES} images per message.")));
+        }
+        for i in images {
+            if !["image/png", "image/jpeg", "image/gif", "image/webp"].contains(&i.mime_type.as_str()) {
+                return Err(HearthError::invalid("Only PNG, JPEG, GIF and WebP images can be sent."));
+            }
+            if i.data.is_empty() || i.data.len() > MAX_IMAGE_DATA {
+                return Err(HearthError::invalid("An image may have at most 5 MB."));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// The content blocks of a message (Agent Client Protocol).
+fn prompt_blocks(text: &str, images: &[ChatImage]) -> Value {
+    let mut blocks: Vec<Value> = images.iter().map(|i| json!({"type": "image", "mimeType": i.mime_type, "data": i.data})).collect();
+    if !text.is_empty() {
+        blocks.push(json!({"type": "text", "text": text}));
+    }
+    blocks.into()
 }
 
 impl Run {
@@ -208,6 +249,7 @@ impl Run {
             conn_gen: 0,
             chat_queue: vec![],
             chat_choices: BTreeMap::new(),
+            chat_cancelled: false,
         }
     }
 
@@ -861,7 +903,7 @@ impl AgentHost {
             .find(|r| r.id == id)
             .is_some_and(Run::is_chat)
         {
-            return self.chat_send(id, text);
+            return self.chat_send(id, text, vec![]);
         }
         let line = hooks::one_line(text);
         {
@@ -949,6 +991,7 @@ impl AgentHost {
         let mut attention = None;
         let mut restart = false;
         let mut turn_end = None;
+        let mut checkpoint = None;
         {
             let mut inner = self.inner.lock();
             let Some(r) = inner.runs.iter_mut().find(|r| r.id == id) else { return };
@@ -962,6 +1005,10 @@ impl AgentHost {
                 // A turn starts: a prompt Hearth's hooks just sent marks it as a hook turn.
                 r.hook_turn = std::mem::take(&mut r.hook_prompt_sent);
                 r.turn_files.clear();
+                // A terminal agent starts a turn (a chat makes its checkpoint before the prompt).
+                if old != AgentStatus::NeedsInput && r.kind != AgentKind::Shell && !r.is_chat() {
+                    checkpoint = Some((r.directory.clone(), r.title.clone()));
+                }
             }
             if changed && status == AgentStatus::Done {
                 let files = std::mem::take(&mut r.turn_files);
@@ -975,6 +1022,11 @@ impl AgentHost {
             if r.restart_pending && r.is_running && restarts_now(status) {
                 restart = true;
             }
+        }
+        if let Some((directory, title)) = checkpoint {
+            std::thread::spawn(move || {
+                let _ = hearth_git::checkpoint::create(&directory, &title);
+            });
         }
         if let Some((title, detail)) = attention {
             self.sink.emit(HostEvent::Attention { id: id.into(), title, status, detail });
@@ -1617,6 +1669,10 @@ impl AgentHost {
             .pointer("/_meta/steering/supported")
             .and_then(Value::as_bool)
             .unwrap_or(false);
+        let images = init
+            .pointer("/agentCapabilities/promptCapabilities/image")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
         let can_load = init
             .pointer("/agentCapabilities/loadSession")
             .and_then(Value::as_bool)
@@ -1685,6 +1741,7 @@ impl AgentHost {
             r.chat.meta.set_session(&result);
             r.chat.meta.connected = true;
             r.chat.meta.steering = steering;
+            r.chat.meta.images = images;
             r.chat.meta.agent = agent;
             r.persist_chat();
             std::mem::take(&mut r.chat_queue)
@@ -1695,7 +1752,8 @@ impl AgentHost {
         self.emit_runs();
         self.restore_chat_choices(id);
         if !queued.is_empty() {
-            self.chat_prompt(id, generation, queued.join("\n\n"));
+            let text = queued.iter().map(|(t, _)| t.as_str()).filter(|t| !t.is_empty()).collect::<Vec<_>>().join("\n\n");
+            self.chat_prompt(id, generation, text, queued.into_iter().flat_map(|(_, i)| i).collect());
         }
     }
 
@@ -1828,9 +1886,10 @@ impl AgentHost {
 
     /// Sends a chat message: a new turn, an addition to the running one (steering), or
     /// queued until the session is open.
-    pub fn chat_send(&self, id: &str, text: &str) -> HearthResult<()> {
+    pub fn chat_send(&self, id: &str, text: &str, images: Vec<ChatImage>) -> HearthResult<()> {
         let text = text.trim().to_string();
-        if text.is_empty() {
+        ChatImage::check(&images)?;
+        if text.is_empty() && images.is_empty() {
             return Err(HearthError::invalid("The message is empty."));
         }
         enum Next {
@@ -1846,13 +1905,16 @@ impl AgentHost {
                 if !r.is_running {
                     return Err(HearthError::invalid("The session is not running."));
                 }
-                let titled = !r.has_custom_title() && !text.starts_with("[Hook ") && !text.starts_with('/');
+                if !images.is_empty() && !r.chat.meta.images {
+                    return Err(HearthError::invalid("This agent can't take images here."));
+                }
+                let titled = !text.is_empty() && !r.has_custom_title() && !text.starts_with("[Hook ") && !text.starts_with('/');
                 if titled {
                     let line = text.lines().next().unwrap_or(&text);
                     r.title = line.chars().take(60).collect();
                 }
                 let next = if !r.chat.meta.connected {
-                    r.chat_queue.push(text.clone());
+                    r.chat_queue.push((text.clone(), images.clone()));
                     Next::Done
                 } else if r.chat.meta.busy {
                     if !r.chat.meta.steering {
@@ -1867,7 +1929,7 @@ impl AgentHost {
                 } else {
                     Next::Prompt(r.conn_gen)
                 };
-                let i = r.chat.user(&text, matches!(next, Next::Steer(..)));
+                let i = r.chat.user(&text, matches!(next, Next::Steer(..)), images.len());
                 Ok((next, r.chat.items[i].clone(), titled))
             })
             .ok_or_else(|| HearthError::not_found("Session not found"))??;
@@ -1878,21 +1940,21 @@ impl AgentHost {
         }
         match next {
             Next::Done => {}
-            Next::Prompt(generation) => self.chat_prompt(id, generation, text),
+            Next::Prompt(generation) => self.chat_prompt(id, generation, text, images),
             Next::Steer(generation, conn, sid) => {
                 let me = self.me.clone();
                 let id = id.to_string();
                 std::thread::spawn(move || {
                     let res = conn.request(
                         "_session/steering",
-                        json!({"sessionId": sid, "prompt": [{"type": "text", "text": text}]}),
+                        json!({"sessionId": sid, "prompt": prompt_blocks(&text, &images)}),
                         Some(CHAT_CALL_TIMEOUT),
                     );
                     let Some(h) = me.upgrade() else { return };
                     match res {
                         // The turn ended in the meantime: the message starts the next one.
                         Ok(v) if v.get("outcome").and_then(Value::as_str) == Some("promptRequired") => {
-                            h.chat_prompt(&id, generation, text)
+                            h.chat_prompt(&id, generation, text, images)
                         }
                         Ok(_) => {}
                         Err(e) => {
@@ -1913,12 +1975,13 @@ impl AgentHost {
     }
 
     /// Starts a prompt turn; the user's message is already in the conversation.
-    fn chat_prompt(&self, id: &str, generation: u64, text: String) {
+    fn chat_prompt(&self, id: &str, generation: u64, text: String, images: Vec<ChatImage>) {
         let out = self.with_run(id, Some(generation), |r| {
             r.chat.meta.busy = true;
-            (r.conn.clone(), r.session_id.clone(), r.chat.meta.clone())
+            r.chat_cancelled = false;
+            (r.conn.clone(), r.session_id.clone(), r.chat.meta.clone(), r.directory.clone())
         });
-        let Some((Some(conn), Some(sid), meta)) = out else {
+        let Some((Some(conn), Some(sid), meta, directory)) = out else {
             return;
         };
         self.emit_meta(id, meta);
@@ -1928,11 +1991,22 @@ impl AgentHost {
         std::thread::Builder::new()
             .name(format!("acp-turn-{id}"))
             .spawn(move || {
-                let res = conn.request(
-                    "session/prompt",
-                    json!({"sessionId": sid, "prompt": [{"type": "text", "text": text}]}),
-                    None,
-                );
+                // Before the agent can touch anything. Without a checkpoint the turn still runs.
+                let checkpoint = hearth_git::checkpoint::create(&directory, &text);
+                let Some(h) = me.upgrade() else { return };
+                let noted = h.with_run(&id, Some(generation), |r| {
+                    let item = checkpoint.ok().and_then(|c| r.chat.set_checkpoint(c.id));
+                    (item, r.chat_cancelled)
+                });
+                let Some((item, cancelled)) = noted else { return };
+                if let Some(item) = item {
+                    h.emit_item(&id, item);
+                }
+                if cancelled {
+                    return h.chat_turn_ended(&id, generation, Ok(json!({"stopReason": "cancelled"})));
+                }
+                drop(h);
+                let res = conn.request("session/prompt", json!({"sessionId": sid, "prompt": prompt_blocks(&text, &images)}), None);
                 if let Some(h) = me.upgrade() {
                     h.chat_turn_ended(&id, generation, res);
                 }
@@ -2000,6 +2074,7 @@ impl AgentHost {
         let (conn, sid, open) = self
             .with_run(id, None, |r| {
                 r.chat_queue.clear();
+                r.chat_cancelled = true;
                 let open: Vec<(ChatItem, Value, Value)> = r
                     .chat
                     .cancel_open()
@@ -2441,5 +2516,18 @@ mod tests {
         assert!(restarts_now(AgentStatus::Idle));
         assert!(!restarts_now(AgentStatus::Running));
         assert!(!restarts_now(AgentStatus::NeedsInput));
+    }
+
+    #[test]
+    fn images_become_content_blocks_and_are_checked() {
+        let img = |mime: &str, n: usize| ChatImage { mime_type: mime.into(), data: "A".repeat(n) };
+        let b = prompt_blocks("look", &[img("image/png", 4)]);
+        assert_eq!(b, json!([{"type": "image", "mimeType": "image/png", "data": "AAAA"}, {"type": "text", "text": "look"}]));
+        assert_eq!(prompt_blocks("", &[img("image/png", 4)]).as_array().unwrap().len(), 1);
+        assert!(ChatImage::check(&[img("image/png", 4)]).is_ok());
+        for bad in [img("image/svg+xml", 4), img("image/png", 0), img("image/png", MAX_IMAGE_DATA + 1)] {
+            assert!(ChatImage::check(&[bad]).is_err());
+        }
+        assert!(ChatImage::check(&vec![img("image/png", 4); MAX_IMAGES + 1]).is_err());
     }
 }

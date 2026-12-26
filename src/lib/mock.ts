@@ -26,9 +26,9 @@ const chatOptions = [
 ];
 const chatView = {
   meta: { options: chatOptions, commands: [{ name: "compact", description: "Summarize conversation history to reduce context window usage." }, { name: "review", description: "Run code review agent to analyze changes", hint: "additional instructions" }, { name: "plan", description: "Create an implementation plan before coding", hint: "prompt" }, { name: "model", description: "Select the AI model for this session", hint: "model" }, { name: "usage", description: "Display session usage metrics and statistics" }],
-    agent: "Copilot 1.0.125", busy: true, connected: true, steering: true, needsLogin: false, usage: { used: 48_200, size: 200_000 } },
+    agent: "Copilot 1.0.125", busy: true, connected: true, steering: true, images: true, needsLogin: false, usage: { used: 48_200, size: 200_000 } },
   items: [
-    { type: "user", id: "i1", at: now - 120_000, steered: false, text: EN ? "Reject expired vouchers in the checkout and add a test." : "Lehne abgelaufene Gutscheine im Checkout ab und schreib einen Test dazu." },
+    { type: "user", id: "i1", at: now - 120_000, steered: false, checkpoint: "c".repeat(40), images: 1, text: EN ? "Reject expired vouchers in the checkout and add a test." : "Lehne abgelaufene Gutscheine im Checkout ab und schreib einen Test dazu." },
     { type: "plan", id: "i2", entries: [{ content: "Read CheckoutService and Voucher", status: "completed", priority: "high" }, { content: "Check expiry in VoucherService.redeem", status: "completed", priority: "high" }, { content: "Add VoucherServiceTest.expiredVoucher", status: "in_progress", priority: "medium" }, { content: "Run the tests", status: "pending", priority: "medium" }] },
     { type: "tool", id: "i3", callId: "t1", title: "Read CheckoutService.java", kind: "read", status: "completed", locations: [SHOP + "/src/main/java/shop/CheckoutService.java"], output: "", diffs: [] },
     { type: "agent", id: "i4", at: now - 90_000, text: EN ? "The voucher is applied in `CheckoutService.checkout` without looking at `validUntil`. I'll check it in `VoucherService.redeem`, so every caller gets the rule:" : "Der Gutschein wird in `CheckoutService.checkout` angewendet, ohne `validUntil` zu prüfen. Ich prüfe das in `VoucherService.redeem`, damit jeder Aufrufer die Regel bekommt:" },
@@ -49,6 +49,10 @@ const changes = [
   { path: "docs/vouchers.md", code: "??", added: 0, removed: 0, staged: false, unstaged: false, conflict: false, marker: "?" },
   { path: "src/test/java/shop/VoucherServiceTest.java", code: "??", added: 0, removed: 0, staged: false, unstaged: false, conflict: false, marker: "?" },
 ];
+// `&conflict`: a merge with conflicts; `&worktree`: the project is an agent's worktree.
+const demo = new URLSearchParams(location.search);
+if (demo.has("conflict")) changes.unshift({ path: "src/main/java/shop/Cart.java", code: "UU", added: 0, removed: 0, staged: false, unstaged: true, conflict: true, marker: "C" });
+const CONFLICT = "package shop;\n\nimport java.math.BigDecimal;\nimport java.util.List;\n\npublic class Cart {\n    private final List<Item> items;\n\n    public Cart(List<Item> items) {\n        this.items = items;\n    }\n\n    public BigDecimal total() {\n<<<<<<< HEAD\n        return items.stream().map(Item::price).reduce(BigDecimal.ZERO, BigDecimal::add);\n=======\n        BigDecimal sum = BigDecimal.ZERO;\n        for (Item i : items) sum = sum.add(i.price());\n        return sum.setScale(2);\n>>>>>>> main\n    }\n\n    public int size() {\n<<<<<<< HEAD\n        return items.size();\n=======\n>>>>>>> main\n    }\n}\n";
 const sandbox = { enabled: true, domains: ["registry.npmjs.org", "repo.maven.apache.org"], ports: [5432], folders: [{ path: "~/.m2", write: true }], projects: [], credentials: [{ name: "OPENAI_API_KEY", mode: "proxy", upstream: "https://api.openai.com", header: "Authorization", format: "Bearer {}", enabled: true }], agentKeychain: true, gitSSH: false };
 const agents = ["claude:Claude Code", "codex:Codex", "copilot:GitHub Copilot", "gemini:Gemini CLI", "opencode:OpenCode"].map((x, i) => {
   const [kind, displayName] = x.split(":");
@@ -233,7 +237,7 @@ const handlers: Record<string, (a: any) => any> = {
     { name: "pom.xml", path: "pom.xml", dir: false, excluded: false, symlink: false },
     { name: "README.md", path: "README.md", dir: false, excluded: false, symlink: false },
   ] : [],
-  fs_read: () => ({ text: [
+  fs_read: ({ path }) => path.endsWith("Cart.java") ? { text: CONFLICT, binary: false, tooLarge: false, size: 700 } : ({ text: [
     "package shop;",
     "",
     "import java.math.BigDecimal;",
@@ -265,7 +269,7 @@ const handlers: Record<string, (a: any) => any> = {
     "}",
     "",
   ].join("\n"), binary: false, tooLarge: false, size: 900 }),
-  git_snapshot: ({ directory }) => ({ isRepo: true, root: directory, branch: "feature/vouchers", upstream: "origin/feature/vouchers", ahead: 2, behind: 0, changes, recentCommits: ["Add voucher model"], merging: false, stashes: [{ index: 0, subject: "WIP on main: experiments" }], remoteUrl: "git@github.com:demo/shop.git" }),
+  git_snapshot: ({ directory }) => ({ isRepo: true, root: directory, branch: "feature/vouchers", upstream: "origin/feature/vouchers", ahead: 2, behind: 0, changes, recentCommits: ["Add voucher model"], merging: demo.has("conflict"), mergeMessage: demo.has("conflict") ? "Merge branch 'main' into feature/vouchers" : null, stashes: [{ index: 0, subject: "WIP on main: experiments" }], remoteUrl: "git@github.com:demo/shop.git" }),
   git_branches: () => [
     { name: "feature/vouchers", isRemote: false, isCurrent: true, upstream: "origin/feature/vouchers", track: "↑2", subject: "Add voucher model", date: new Date().toISOString() },
     { name: "main", isRemote: false, isCurrent: false, upstream: "origin/main", track: "", subject: "Release 1.4", date: new Date(now - 86400e3).toISOString() },
@@ -273,8 +277,17 @@ const handlers: Record<string, (a: any) => any> = {
   git_log: () => Array.from({ length: 30 }, (_, i) => ({ hash: (i * 7919).toString(16).padStart(40, "a"), subject: i === 0 ? "Add voucher model" : `Commit number ${30 - i}`, author: i % 2 ? "Alex" : "Sam", date: new Date(now - i * 3600e3).toISOString(), refs: i === 0 ? "HEAD -> feature/vouchers" : i === 3 ? "origin/main, main" : "" })),
   git_ignore: ({ directory }) => `${directory}/.gitignore`,
   git_show: () => "diff --git a/x b/x\n@@ -1,2 +1,2 @@\n-old\n+new\n context",
-  git_diff: () => "@@ -1,3 +1,4 @@\n package shop;\n+import java.util.*;\n public class X {}\n",
+  git_diff: () => "@@ -17,7 +17,9 @@\n     public Receipt checkout(Cart cart, Optional<String> code) {\n-        BigDecimal total = cart.sum();\n+        BigDecimal total = cart.total();\n         if (code.isPresent()) {\n+            // Expired vouchers are refused\n+            Voucher voucher = vouchers.find(code.get());\n         }\n@@ -40,3 +42,2 @@\n     }\n-    private int unused = 0;\n }\n",
   git_head_content: () => "",
+  git_blame: () => Array.from({ length: 29 }, (_, i) => {
+    const [hash, author, days, summary] = i > 18 && i < 26 ? ["00000000", "Not Committed Yet", 0, ""] : i > 10 ? ["4be1c0de", "Alex", 12, "Inject the clock"] : ["a91f3c27", "Sam", 210, "Add checkout"];
+    return { line: i + 1, hash, author, time: Math.floor(now / 1000) - (days as number) * 86400, summary };
+  }),
+  checkpoint_list: () => [{ id: "c".repeat(40), at: now - 120_000, title: "Reject expired vouchers in the checkout and add a test." }, { id: "d".repeat(40), at: now - 3_900_000, title: "Before going back" }],
+  checkpoint_diff: () => "diff --git a/src/main/java/shop/VoucherService.java b/src/main/java/shop/VoucherService.java\n--- a/src/main/java/shop/VoucherService.java\n+++ b/src/main/java/shop/VoucherService.java\n@@ -12,3 +12,6 @@\n     Voucher v = vouchers.findByCode(code);\n+    if (v.validUntil().isBefore(clock.instant())) {\n+        throw new VoucherException(\"expired\");\n+    }\n     return v.discount();\n }\n",
+  checkpoint_restore: () => ({ undo: "e".repeat(40), restored: 2, deleted: 1 }),
+  worktree_list: ({ directory }) => (demo.has("worktree") ? [{ path: directory, repo: "/Users/demo/main", branch: "agent/reject-expired-vouchers", base: "main", admin: "x" }] : []),
+  lsp_query: ({ query }) => query.type === "hover" ? { contents: { kind: "markdown", value: "```java\nBigDecimal Cart.total()\n```\nSum of all items in the cart." } } : query.type === "format" ? [{ range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } }, newText: "// formatted\n" }] : null,
   build_scan: () => [{ path: "", name: "shop", tools: ["Maven"], tasks: [task("spring-boot:run", "service", 8080), task("test"), task("package")], profiles: ["dev", "prod"] }],
   maven_projects: () => {
     const plug = (prefix: string, goals: string[], implicit = true, groupId = "org.apache.maven.plugins", artifactId = `maven-${prefix}-plugin`, version?: string) => ({ groupId, artifactId, version, prefix, goals, implicit });

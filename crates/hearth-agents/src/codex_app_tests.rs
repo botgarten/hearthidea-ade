@@ -253,9 +253,9 @@ fn codex_host_live() {
     wait("connected", &|v| v.meta.connected);
     println!("{}", serde_json::to_string(&h.runs()).unwrap());
     // Nothing said yet: a switch to the terminal and back starts a new conversation.
-    h.chat_send(&id, "RUN").unwrap();
+    h.chat_send(&id, "RUN", vec![]).unwrap();
     wait("command", &|v| !v.meta.busy && replies(v) == 1);
-    h.chat_send(&id, "PATCH").unwrap();
+    h.chat_send(&id, "PATCH", vec![]).unwrap();
     wait("patch", &|v| !v.meta.busy && replies(v) == 2);
     for i in h.chat(&id).unwrap().items {
         println!("  {i:?}");
@@ -270,4 +270,12 @@ fn codex_host_live() {
     wait("chat again", &|v| v.meta.connected && replies(v) == 2);
     assert_eq!(h.runs()[0].session_id, sid);
     h.stop(&id);
+}
+
+#[test]
+fn images_go_along_as_data_urls() {
+    let text = json!({"type": "text", "text": "hi"});
+    let i = super::input(&json!({"prompt": [{"type": "image", "mimeType": "image/png", "data": "AA"}, text]}));
+    assert_eq!(i[0], json!({"type": "image", "url": "data:image/png;base64,AA"}));
+    assert_eq!(i[1]["text"], "hi");
 }

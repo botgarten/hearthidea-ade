@@ -3,7 +3,8 @@ import { api, type Branch } from "../../lib/ipc";
 import { set, useStore } from "../../lib/store";
 import { Icon, usePopup, cx } from "../../ui";
 import { checkout, fetch, gitOp, push, update } from "./gitActions";
-import { showToolWindow } from "../../lib/actions";
+import { openProject, showToolWindow } from "../../lib/actions";
+import { useWorktrees } from "./worktrees";
 import { useT } from "../../lib/i18n";
 
 /** VCS widget in the main toolbar: current branch, and IDEA's branches popup. */
@@ -35,6 +36,7 @@ function BranchesPopup({ close }: { close: () => void }) {
   const git = useStore((s) => s.git);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [q, setQ] = useState("");
+  const worktrees = useWorktrees().filter((w) => !q || w.branch.toLowerCase().includes(q.toLowerCase()));
   useEffect(() => {
     api.gitBranches(root).then(setBranches).catch(() => {});
   }, [root]);
@@ -77,6 +79,12 @@ function BranchesPopup({ close }: { close: () => void }) {
             <div className="menu-sep" />
           </>
         )}
+        {worktrees.length > 0 && <div className="menu-header">{t("Agent Worktrees")}</div>}
+        {worktrees.map((w) => (
+          <div key={w.path} className="menu-item" title={w.path} onClick={act(() => openProject(w.path))}>
+            <Icon name={root.startsWith(w.path) ? "current-branch" : "folder"} /><span className="grow ellipsis">{w.branch}</span><span className="subtle small">{w.base}</span>
+          </div>
+        ))}
         {local.length > 0 && <div className="menu-header">{t("Local")}</div>}
         {local.map((b) => <BranchRow key={b.name} b={b} />)}
         {remote.length > 0 && <div className="menu-header">{t("Remote")}</div>}

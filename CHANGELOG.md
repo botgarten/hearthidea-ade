@@ -1,5 +1,16 @@
 # HIDE – Änderungen
 
+## Unveröffentlicht
+
+- **Kommentare im Diff:** An jede Zeile eines Diffs lässt sich ein Kommentar für den Agenten schreiben, auch über mehrere Dateien hinweg. „An Agent senden“ schickt alle zusammen. Diffs haben jetzt Syntaxfarben, heben die geänderten Wörter hervor und springen mit <kbd>F7</kbd> und <kbd>⇧F7</kbd> von Änderung zu Änderung.
+- **Checkpoints:** HIDE sichert die Projektdateien vor jedem Durchgang eines Agenten, außerhalb deines Repositorys. An jeder eigenen Chat-Nachricht stehen „Änderungen seitdem“ und „Dateien zurücksetzen…“, die ganze Liste öffnet das Zurück-Symbol der Sitzung. Zurücksetzen lässt sich rückgängig machen. Ignorierte Dateien und verschachtelte Repositorys sind nicht dabei.
+- **Agenten im eigenen Worktree:** Eine neue Sitzung kann auf einem eigenen Branch in einem eigenen Ordner neben dem Projekt arbeiten, so stören sich mehrere Agenten nicht. Über der Sitzung stehen die Wege zurück: zum Projekt, in den Ausgangs-Branch mergen, Worktree entfernen.
+- **Mehr vom Language Server:** <kbd>⌘B</kbd> und <kbd>⌘</kbd>-Klick springen genau zur Deklaration, die Maus über einem Symbol zeigt Typ und Dokumentation, <kbd>⇧F6</kbd> benennt im ganzen Projekt um, <kbd>⌥⌘L</kbd> formatiert die Datei.
+- **Git Blame:** Rechtsklick auf die Zeilennummern › „Mit Git Blame annotieren“ zeigt, wer jede Zeile zuletzt geändert hat; ein Klick öffnet den Commit.
+- **Merge-Konflikte lösen:** Ein Doppelklick auf eine Konfliktdatei im Commit-Fenster zeigt beide Seiten nebeneinander; das Ergebnis lässt sich bearbeiten oder dem Agenten übergeben. Dateien mit offenen Konflikten lassen sich nicht mehr versehentlich committen.
+- **Bilder im Chat:** Screenshots lassen sich in den Chat einfügen, hineinziehen oder auswählen.
+- **Oberfläche:** Besser lesbare Texte in allen Themes, nichts wird bei schmalen Fenstern mehr abgeschnitten, auf Wunsch Namen unter den Symbolen der Toolfenster, selten genutzte liegen unter „Mehr“.
+
 ## 2.14.0 · 2026-12-21
 
 - **Chat merkt sich Modus, Modell und Aufwand:** Was du im Chatfenster einstellst, bleibt beim Neustart einer Sitzung erhalten und gilt als Vorgabe für neue Chat-Sitzungen desselben Agenten (Claude Code, Codex, Copilot). Ein Modell oder Aufwand aus dem Startdialog hat Vorrang.

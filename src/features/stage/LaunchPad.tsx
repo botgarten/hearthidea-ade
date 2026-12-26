@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { api, type AgentInfo, type AgentKind } from "../../lib/ipc";
 import { set, useStore } from "../../lib/store";
 import { startAgent, startAgentWith } from "../../lib/actions";
-import { Button, Icon, agentIcon, cx } from "../../ui";
+import { Button, Check, Icon, agentIcon, cx } from "../../ui";
+import { branchFor, createWorktree } from "../vcs/worktrees";
 import { useT } from "../../lib/i18n";
 
 /** Start of a session on the stage: say what to do, pick the agent, go. */
@@ -15,6 +16,8 @@ export function LaunchPad() {
   const [kind, setKind] = useState<AgentKind>(preferred);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const isRepo = useStore((s) => !!s.git?.isRepo);
+  const [own, setOwn] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { api.agentKinds().then((a) => setAgents(a.filter((x) => x.installed && x.kind !== "shell"))).catch(() => {}); }, []);
   const chosen = agents.some((a) => a.kind === kind) ? kind : agents[0]?.kind;
@@ -22,8 +25,11 @@ export function LaunchPad() {
     if (busy || !chosen) return;
     setBusy(true);
     // On success the stage switches to the session; otherwise the text is still here.
-    if (text.trim()) await startAgentWith(chosen, text.trim());
-    else await startAgent(chosen);
+    const dir = own && isRepo && project ? await createWorktree(project.root, branchFor(text)) : project?.root;
+    if (dir) {
+      if (text.trim()) await startAgentWith(chosen, text.trim(), dir);
+      else await startAgent(chosen, undefined, dir);
+    }
     setBusy(false);
   };
   const suggest = (s: string) => { setText(s); field.current?.focus(); };
@@ -47,6 +53,11 @@ export function LaunchPad() {
             <Button variant="primary" disabled={busy || !chosen} onClick={go}>{busy ? t("Starting…") : t("Start")}</Button>
           </div>
         </div>
+        {isRepo && (
+          <div className="launch-own" title={t("The agent gets a copy of the project in a folder next to it, on its own branch. Uncommitted changes and ignored files (such as node_modules) are not in it.")}>
+            <Check on={own} onChange={setOwn} label={t("Work in its own worktree")} />
+          </div>
+        )}
         <div className="launch-ideas">
           <button onClick={() => set({ dialog: { kind: "newSpec" } })}><Icon name="documentation" />{t("Start with a spec")}</button>
           {changes > 0 && <button onClick={() => suggest(t("Find likely bugs in the uncommitted changes."))}><Icon name="diff" />{t("Review uncommitted changes")}</button>}

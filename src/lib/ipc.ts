@@ -122,7 +122,7 @@ export interface ChatDiff { path: string; oldText?: string | null; newText: stri
 export interface PlanEntry { content: string; status: string; priority: string }
 export interface PermissionOption { optionId: string; name: string; kind: "allow_once" | "allow_always" | "reject_once" | "reject_always" | string }
 export type ChatItem =
-  | { type: "user"; id: string; text: string; at: number; steered: boolean }
+  | { type: "user"; id: string; text: string; at: number; steered: boolean; checkpoint?: string | null; images?: number }
   | { type: "agent"; id: string; text: string; at: number }
   | { type: "thought"; id: string; text: string }
   | { type: "tool"; id: string; callId: string; title: string; kind: string; status: string; locations: string[]; output: string; diffs: ChatDiff[] }
@@ -141,9 +141,19 @@ export interface ChatMeta {
   busy: boolean;
   connected: boolean;
   steering: boolean;
+  images?: boolean;
   needsLogin: boolean;
   usage?: { used?: number; size?: number; [k: string]: unknown } | null;
 }
+export interface ChatImage { mimeType: string; data: string }
+export interface Checkpoint { id: string; at: number; title: string }
+export interface Restored { undo: string; restored: number; deleted: number }
+export interface Worktree { path: string; repo: string; branch: string; base: string; admin: string }
+export interface BlameLine { line: number; hash: string; author: string; time: number; summary: string }
+export type LspQuery =
+  | { type: "definition" | "hover"; line: number; character: number }
+  | { type: "rename"; line: number; character: number; newName: string }
+  | { type: "format"; tabSize: number };
 export interface ChatView { items: ChatItem[]; meta: ChatMeta }
 
 export type CopilotScope = "user" | "repo" | "local";
@@ -207,6 +217,8 @@ export interface Snapshot {
   changes: FileChange[];
   recentCommits: string[];
   merging: boolean;
+  /** First line of the message Git prepared for the merge commit. */
+  mergeMessage?: string | null;
   stashes: { index: number; subject: string }[];
   remoteUrl?: string | null;
 }
@@ -699,7 +711,7 @@ export const api = {
   agentStart: (kind: AgentKind, directory: string, options?: LaunchOptions, resumeSession?: string, login?: boolean, chat?: boolean) =>
     call<string>("agent_start", { kind, directory, options, resumeSession, login, chat }),
   agentChat: (id: string) => call<ChatView>("agent_chat", { id }),
-  agentChatSend: (id: string, text: string) => call<void>("agent_chat_send", { id, text }),
+  agentChatSend: (id: string, text: string, images?: ChatImage[]) => call<void>("agent_chat_send", { id, text, images }),
   agentChatCancel: (id: string) => call<void>("agent_chat_cancel", { id }),
   agentChatPermission: (id: string, item: string, option: string | null) => call<void>("agent_chat_permission", { id, item, option }),
   agentChatAnswer: (id: string, item: string, action: "accept" | "decline" | "cancel", content?: Record<string, unknown>) =>
@@ -762,7 +774,14 @@ export const api = {
   gitShow: (directory: string, commit: string) => call<string>("git_show", d(directory, { commit })),
   gitLog: (directory: string, ref?: string, limit?: number) => call<Commit[]>("git_log", d(directory, { ref, limit })),
   gitStashDiff: (directory: string, index: number) => call<string>("git_stash_diff", d(directory, { index })),
-  gitBlame: (directory: string, path: string) => call<{ line: number; hash: string; author: string; time: number; summary: string }[]>("git_blame", d(directory, { path })),
+  gitBlame: (directory: string, path: string) => call<BlameLine[]>("git_blame", d(directory, { path })),
+  checkpointList: (directory: string) => call<Checkpoint[]>("checkpoint_list", d(directory)),
+  checkpointDiff: (directory: string, id: string) => call<string>("checkpoint_diff", d(directory, { id })),
+  checkpointRestore: (directory: string, id: string) => call<Restored>("checkpoint_restore", d(directory, { id })),
+  worktreeList: (directory: string) => call<Worktree[]>("worktree_list", d(directory)),
+  worktreeCreate: (directory: string, branch: string) => call<string>("worktree_create", d(directory, { branch })),
+  worktreeRemove: (path: string, force: boolean) => call<void>("worktree_remove", { path, force }),
+  lspQuery: <T>(directory: string, path: string, version: number, text: string, query: LspQuery) => call<T | null>("lsp_query", d(directory, { path, version, text, query })),
   gitOp: (directory: string, op: GitOperation) => call<string>("git_op", d(directory, { op })),
   gitPull: (directory: string) => call<string>("git_pull", d(directory)),
   gitClone: (url: string, destination: string) => call<string>("git_clone", { url, destination }),

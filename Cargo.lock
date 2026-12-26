@@ -1513,6 +1513,7 @@ version = "2.14.0"
 dependencies = [
  "base64 0.22.1",
  "hearth-core",
+ "hearth-git",
  "hearth-plugins",
  "hearth-sandbox",
  "hex",
@@ -1603,10 +1604,13 @@ version = "2.14.0"
 dependencies = [
  "hearth-core",
  "hearth-sandbox",
+ "hex",
  "once_cell",
+ "parking_lot 0.13.0",
  "regex",
  "serde",
  "serde_json",
+ "sha2",
  "tempfile",
  "url",
 ]
@@ -1678,6 +1682,7 @@ name = "hearth-sandbox"
 version = "2.14.0"
 dependencies = [
  "hearth-core",
+ "parking_lot 0.13.0",
  "serde",
  "serde_json",
  "tempfile",

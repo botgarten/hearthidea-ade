@@ -59,7 +59,7 @@ static GIT_EXECUTABLES: Lazy<Vec<String>> = Lazy::new(|| {
     paths
 });
 
-fn host_command(args: &[String]) -> Command {
+pub(crate) fn host_command(args: &[String]) -> Command {
     let allowed: String = GIT_EXECUTABLES
         .iter()
         .map(|p| format!("  (literal {})", hearth_sandbox::policy::sb_string(p)))
@@ -81,7 +81,7 @@ fn host_command(args: &[String]) -> Command {
     c
 }
 
-fn options() -> Vec<String> {
+pub(crate) fn options() -> Vec<String> {
     HOST_OPTIONS.iter().map(|s| s.to_string()).collect()
 }
 
@@ -221,6 +221,8 @@ pub struct Snapshot {
     pub changes: Vec<FileChange>,
     pub recent_commits: Vec<String>,
     pub merging: bool,
+    /// First line of the message Git prepared for the merge commit.
+    pub merge_message: Option<String>,
     pub stashes: Vec<Stash>,
     pub remote_url: Option<String>,
 }
@@ -282,7 +284,11 @@ pub fn snapshot(dir: &str) -> Snapshot {
     }
     s.recent_commits =
         read(&["log", "--oneline", "-8"], dir).map(|o| o.lines().map(String::from).collect()).unwrap_or_default();
-    s.merging = Path::new(&s.root).join(".git/MERGE_HEAD").exists();
+    s.merging = read(&["rev-parse", "--verify", "-q", "MERGE_HEAD"], dir).is_some();
+    if s.merging {
+        let file = read(&["rev-parse", "--git-path", "MERGE_MSG"], dir).map(|p| Path::new(dir).join(p.trim()));
+        s.merge_message = file.and_then(|f| std::fs::read_to_string(f).ok()).and_then(|m| m.lines().next().map(String::from));
+    }
     s.stashes = stashes(dir);
     s.remote_url = remote_url(dir);
     s
@@ -395,7 +401,7 @@ pub fn mutate(args: &[&str], dir: &str) -> OpResult {
     let Some(command) = args.first() else { return OpResult::fail(SANDBOX_REQUIRED) };
     // `rm` only ever touches the index here, never the working tree.
     let index_only = *command == "rm" && args.contains(&"--cached");
-    if !index_only && !["add", "apply", "branch", "switch", "clean", "restore"].contains(command) {
+    if !index_only && !["add", "apply", "branch", "switch", "clean", "restore", "worktree"].contains(command) {
         return OpResult::fail(SANDBOX_REQUIRED);
     }
     let Some(filters) = filter_overrides(dir) else {

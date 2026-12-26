@@ -62,6 +62,22 @@ pub async fn lsp_complete(
         .await
 }
 
+/// Definition, hover, rename or formatting for an open file.
+#[tauri::command]
+pub async fn lsp_query(
+    state: State<'_, AppState>,
+    directory: String,
+    path: String,
+    version: i64,
+    text: String,
+    query: hearth_lsp::Query,
+) -> HearthResult<Value> {
+    let r = root(&directory)?;
+    let p = abs(&r, &path)?;
+    let lsp = state.lsp.clone();
+    lsp.query(&r, &p, version, text, query).await
+}
+
 #[tauri::command]
 pub async fn lsp_resolve(
     state: State<'_, AppState>,

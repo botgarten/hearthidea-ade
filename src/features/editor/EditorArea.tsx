@@ -4,6 +4,7 @@ import { Tabs, IconButton, agentIcon, fileIcon, useMenu, type IconName } from ".
 import { CodeEditor } from "./CodeEditor";
 import { AgentTab } from "../agents/AgentTab";
 import { DiffView } from "../vcs/DiffView";
+import { MergeView } from "../vcs/MergeView";
 import { SpecEditor } from "../specs/SpecEditor";
 import { ReviewTab } from "../vcs/ReviewTab";
 import { dotClass } from "../agents/status";
@@ -14,6 +15,7 @@ function tabIcon(tab: EditorTab, kind?: string): IconName {
     case "file": return fileIcon(tab.title);
     case "agent": return agentIcon(kind ?? "shell");
     case "diff": return "diff";
+    case "merge": return "merge";
     case "spec": return "documentation";
     case "cr": return "pr-open";
   }
@@ -25,7 +27,7 @@ function EmptyEditor() {
     <div className="editor-empty">
       <table>
         <tbody>
-          <tr><td>{t("Search Everywhere")}</td><td>Double ⇧</td></tr>
+          <tr><td>{t("Search Everywhere")}</td><td>{t("Double ⇧")}</td></tr>
           <tr><td>{t("Go to File")}</td><td>⇧⌘O</td></tr>
           <tr><td>{t("New Agent Session")}</td><td>⌃⇧A</td></tr>
           <tr><td>{t("Recent Files")}</td><td>⌘E</td></tr>
@@ -86,6 +88,7 @@ export function EditorArea() {
             {tab.kind === "file" && <CodeEditor tabId={tab.id} path={tab.path} />}
             {tab.kind === "agent" && <AgentTab runId={tab.runId} active={visible} />}
             {tab.kind === "diff" && <DiffView path={tab.path} staged={tab.staged} untracked={tab.untracked} text={tab.text} />}
+            {tab.kind === "merge" && <MergeView tabId={tab.id} path={tab.path} />}
             {tab.kind === "spec" && <SpecEditor specId={tab.specId} />}
             {tab.kind === "cr" && <ReviewTab number={tab.number} />}
           </div>

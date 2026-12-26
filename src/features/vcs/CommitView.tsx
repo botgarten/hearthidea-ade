@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, type AgentKind, type FileChange } from "../../lib/ipc";
 import { get, useStore } from "../../lib/store";
-import { attempt, notify, openDiff, openFile, refreshGit, showToolWindow } from "../../lib/actions";
+import { attempt, notify, openDiff, openFile, openMerge, refreshGit, showToolWindow } from "../../lib/actions";
 import { ToolWindow } from "../../workbench/ToolWindow";
 import { Check, Empty, Icon, IconButton, Button, cx, fileIcon, useMenu } from "../../ui";
 import { useT } from "../../lib/i18n";
@@ -38,6 +38,10 @@ export default function CommitView() {
   useEffect(() => {
     if (amend && !message && git?.recentCommits[0]) setMessage(git.recentCommits[0]);
   }, [amend]);
+
+  useEffect(() => {
+    if (git?.merging && git.mergeMessage) setMessage((m) => m || git.mergeMessage!);
+  }, [git?.merging, git?.mergeMessage]);
 
   const changes = git?.changes ?? [];
   const groups = useMemo(() => [
@@ -81,10 +85,12 @@ export default function CommitView() {
 
   const commit = async (push: boolean) => {
     if (!message.trim()) return notify("warning", t("Enter a commit message"));
-    if (!included.length && !amend) return notify("warning", t("No changes selected for commit"));
+    if (changes.some((c) => c.conflict)) return notify("warning", t("Resolve the merge conflicts first"), changes.filter((c) => c.conflict).map((c) => c.path).join(", "));
+    if (!included.length && !amend && !git?.merging) return notify("warning", t("No changes selected for commit"));
     setBusy("commit");
     const ok = await attempt(async () => {
-      await api.gitUnstageAll(root).catch(() => {});
+      // A merge commit takes the whole merge: Git has already staged the other branch's files.
+      if (!git?.merging) await api.gitUnstageAll(root).catch(() => {});
       if (included.length) await api.gitStage(root, included.map((c) => c.path));
       await api.gitOp(root, { op: "commit", message: message.trim(), amend });
       if (push) {
@@ -125,9 +131,10 @@ export default function CommitView() {
     const one = items.length === 1;
     const untracked = one && c.code.includes("?");
     const count = one ? "" : ` (${items.length})`;
-    const toStage = items.filter((x) => x.code.includes("?") || x.unstaged);
+    const toStage = items.filter((x) => !x.conflict && (x.code.includes("?") || x.unstaged));
     const toUnstage = items.filter((x) => x.staged);
     menu(e, [
+      ...(one && c.conflict ? [{ label: t("Resolve Conflict…"), icon: "merge" as const, run: () => openMerge(c.path) }] : []),
       { label: t("Show Diff"), icon: "diff", shortcut: "⌘D", run: () => openDiff(c.path, false, c.code.includes("?")), disabled: !one },
       { label: t("Jump to Source"), icon: "edit", shortcut: "F4", run: () => openFile(c.path), disabled: !one || c.code.includes("D") },
       { separator: true },
@@ -221,17 +228,17 @@ export default function CommitView() {
                       style={{ paddingLeft: 26 }}
                       onMouseDown={(e) => e.shiftKey && e.preventDefault()}
                       onClick={(e) => select(e, c)}
-                      onDoubleClick={() => (c.conflict || c.code.includes("D") ? openDiff(c.path, false, false) : openDiff(c.path, false, c.code.includes("?")))}
+                      onDoubleClick={() => (c.conflict ? openMerge(c.path) : c.code.includes("D") ? openDiff(c.path, false, false) : openDiff(c.path, false, c.code.includes("?")))}
                       onContextMenu={(e) => rowMenu(e, c)}
                       title={c.path}
                     >
                       <Check on={isIncluded(c)} onChange={() => toggle(c)} />
                       <Icon name={fileIcon(name)} />
-                      <span className={cx("label", vcsClass(c))} style={{ minWidth: "3em" }}>{name}</span>
+                      <span className={cx("label", vcsClass(c))}>{name}</span>
                       {dir && <span className="detail small">{dir}</span>}
                       <span className="grow" />
                       {(c.added > 0 || c.removed > 0) && (
-                        <span className="small mono" style={{ flex: "0 1000 auto", minWidth: 0, overflow: "hidden" }}>
+                        <span className="small mono commit-stat">
                           <span className="vcs-A">+{c.added}</span> <span className="vcs-D">−{c.removed}</span>
                         </span>
                       )}
@@ -242,6 +249,12 @@ export default function CommitView() {
             );
           })}
         </div>
+        {git?.merging && (
+          <div className="banner">
+            <Icon name="merge" />
+            <span className="grow">{changes.some((c) => c.conflict) ? t("Merge in progress: double-click a file to resolve its conflicts.") : t("Merge in progress: commit to finish it.")}</span>
+          </div>
+        )}
         <div className="commit-box">
           <div className="row" style={{ gap: 12, padding: "2px 6px 0 12px" }}>
             <Check on={amend} onChange={setAmend} label={t("Amend")} />

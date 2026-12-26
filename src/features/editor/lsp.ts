@@ -12,6 +12,7 @@ import { api, on, type LspEvent, type LspItem, type LspServerId } from "../../li
 import { notify } from "../../lib/actions";
 import { openSettings } from "../../lib/mainMenu";
 import { t } from "../../lib/i18n";
+import type { Pos, Range, TextEdit } from "./workspaceEdit";
 
 /** The server for a file (mirrors `ServerId::for_path` in Rust). */
 export function lspServerFor(path: string): LspServerId | null {
@@ -49,12 +50,12 @@ function listen() {
   });
 }
 /** False while the server starts, is missing or failed (unknown counts as usable: it may run already). */
-const usable = (root: string, server: LspServerId) => (states.get(`${root}\n${server}`) ?? "ready") === "ready";
+export const usable = (root: string, server: LspServerId) => (states.get(`${root}\n${server}`) ?? "ready") === "ready";
 
 // ---------- Document versions and sync ----------
 
 /** Counts document changes; the server's copy is kept at this version. */
-const version = StateField.define<number>({
+export const version = StateField.define<number>({
   create: () => 1,
   update: (v, tr) => (tr.docChanged ? v + 1 : v),
 });
@@ -81,11 +82,8 @@ function syncPlugin(root: string, path: string) {
 
 // ---------- LSP → CodeMirror ----------
 
-interface Pos { line: number; character: number }
-interface Range { start: Pos; end: Pos }
-interface TextEdit { range: Range; newText: string }
 
-function offset(doc: Text, p: Pos): number | null {
+export function offset(doc: Text, p: Pos): number | null {
   if (p.line < 0 || p.line >= doc.lines) return null;
   const l = doc.line(p.line + 1);
   return l.from + Math.min(Math.max(0, p.character), l.length);
@@ -158,8 +156,7 @@ const KIND: Record<number, string> = {
   17: "text", 18: "text", 19: "namespace", 20: "enum", 21: "constant", 22: "class", 23: "keyword", 24: "keyword", 25: "type",
 };
 
-function docHtml(item: LspItem): string {
-  const doc = item.documentation as string | { kind?: string; value?: string } | undefined;
+export function docHtml(doc: string | { kind?: string; value?: string } | undefined): string {
   if (!doc) return "";
   if (typeof doc === "string") return `<pre>${escapeHtml(doc)}</pre>`;
   if (doc.kind === "markdown") return DOMPurify.sanitize(marked.parse(doc.value ?? "", { async: false }) as string);
@@ -193,7 +190,7 @@ function toCompletion(root: string, path: string, item: LspItem, boost: number):
     info: async () => {
       const r = item.documentation ? item : await resolve();
       const detail = (r.detail as string | undefined) ?? "";
-      const html = docHtml(r);
+      const html = docHtml(r.documentation as Parameters<typeof docHtml>[0]);
       if (!html && !detail) return null;
       const dom = document.createElement("div");
       dom.className = "cm-lsp-info md-preview";

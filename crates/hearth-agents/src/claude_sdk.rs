@@ -161,7 +161,7 @@ impl Adapter for Bridge {
                 self.st.lock().init = Some(init);
                 Ok(json!({
                     "protocolVersion": 1,
-                    "agentCapabilities": {"loadSession": false},
+                    "agentCapabilities": {"loadSession": false, "promptCapabilities": {"image": true}},
                     "agentInfo": {"name": "Claude Code", "version": version},
                 }))
             }
@@ -180,7 +180,7 @@ impl Adapter for Bridge {
                 Ok(json!({"sessionId": self.session_id, "configOptions": self.options()}))
             }
             "session/prompt" => {
-                let text = prompt_text(&params);
+                let content = prompt_content(&params);
                 let (tx, rx) = mpsc::channel();
                 {
                     let mut st = self.st.lock();
@@ -192,7 +192,7 @@ impl Adapter for Bridge {
                 }
                 self.write(&json!({
                     "type": "user",
-                    "message": {"role": "user", "content": text},
+                    "message": {"role": "user", "content": content},
                     "parent_tool_use_id": null,
                     "session_id": self.session_id,
                 }))?;
@@ -698,6 +698,23 @@ fn is_auth_text(text: &str) -> bool {
     t.contains("not logged in") || t.contains("/login") || t.contains("invalid api key") || t.contains("oauth token")
 }
 
+/// Plain text, or the API's content blocks when there are images.
+fn prompt_content(params: &Value) -> Value {
+    let text = prompt_text(params);
+    let blocks = params.get("prompt").and_then(Value::as_array).into_iter().flatten();
+    let mut content: Vec<Value> = blocks
+        .filter(|b| b.get("type").and_then(Value::as_str) == Some("image"))
+        .map(|b| json!({"type": "image", "source": {"type": "base64", "media_type": b["mimeType"], "data": b["data"]}}))
+        .collect();
+    if content.is_empty() {
+        return text.into();
+    }
+    if !text.is_empty() {
+        content.push(json!({"type": "text", "text": text}));
+    }
+    content.into()
+}
+
 fn prompt_text(params: &Value) -> String {
     params
         .get("prompt")
@@ -1035,5 +1052,13 @@ mod tests {
         }
         b.on_message(json!({"type": "result", "subtype": "error_during_execution", "is_error": true}));
         assert_eq!(rx.recv().unwrap().unwrap()["stopReason"], "cancelled");
+    }
+
+    #[test]
+    fn images_go_along_as_api_blocks() {
+        let text = json!({"type": "text", "text": "hi"});
+        assert_eq!(prompt_content(&json!({"prompt": [text]})), json!("hi"));
+        let c = prompt_content(&json!({"prompt": [{"type": "image", "mimeType": "image/png", "data": "AA"}, text]}));
+        assert_eq!(c, json!([{"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "AA"}}, text]));
     }
 }

@@ -264,6 +264,10 @@ export function openDiff(path: string, staged: boolean, untracked: boolean) {
   openTab({ id: `diff:${staged ? "s" : "w"}:${path}`, kind: "diff", path, staged, untracked, title: path.split("/").pop() ?? path });
 }
 
+export function openMerge(path: string) {
+  openTab({ id: `merge:${path}`, kind: "merge", path, title: path.split("/").pop() ?? path });
+}
+
 export function openCommitDiff(commit: string, title: string, text: string) {
   openTab({ id: `diff:c:${commit}`, kind: "diff", path: "", staged: false, untracked: false, commit, text, title });
 }
@@ -322,37 +326,37 @@ export async function startAgent(kind: AgentKind, options?: LaunchOptions, direc
 }
 
 /** Starts a new session and gives it its first prompt. */
-export async function startAgentWith(kind: AgentKind, text: string) {
-  const id = await startAgent(kind);
+export async function startAgentWith(kind: AgentKind, text: string, directory?: string) {
+  const id = await startAgent(kind, undefined, directory);
   if (!id) return false;
   // Give the CLI a moment to draw its prompt.
   await new Promise((r) => setTimeout(r, 2500));
   return (await attempt(() => api.agentSendPrompt(id, text).then(() => true), "Can't send the prompt")) ?? false;
 }
 
-/** Types a prompt into an agent session (the default one if none is given), starting one if needed. */
-export async function sendToAgent(text: string, runId?: string) {
+/** Types a prompt into an agent session (the default one if none is given), starting one if needed. Resolves to whether it was sent. */
+export async function sendToAgent(text: string, runId?: string): Promise<boolean> {
   const { runs, project, prefs, selectedRun } = get();
   let id = runId ?? selectedRun ?? undefined;
   let run = runs.find((r) => r.id === id && r.isRunning && r.directory === project?.root);
   if (!run) run = runs.find((r) => r.isRunning && r.directory === project?.root && r.purpose === "session" && r.kind !== "shell");
   if (!run) {
     id = await startAgent(prefs.defaultAgent as AgentKind);
-    if (!id) return;
+    if (!id) return false;
     // Give the CLI a moment to draw its prompt.
     await new Promise((r) => setTimeout(r, 2500));
   } else {
     id = run.id;
     openAgentTab(run, true);
   }
-  await attempt(() => api.agentSendPrompt(id!, text), "Can't send the prompt");
+  return (await attempt(() => api.agentSendPrompt(id!, text).then(() => true), "Can't send the prompt")) ?? false;
 }
 
 /** Sends `text` to a session of agent `kind` in this project, starting one if needed (e.g. a second agent as reviewer). */
 export async function sendToAgentKind(kind: AgentKind, text: string) {
   const { runs, project } = get();
   const run = runs.find((r) => r.isRunning && r.kind === kind && r.directory === project?.root && r.purpose === "session");
-  if (run) return sendToAgent(text, run.id);
+  if (run) { await sendToAgent(text, run.id); return; }
   await startAgentWith(kind, text);
 }
 

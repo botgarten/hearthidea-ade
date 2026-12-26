@@ -2,6 +2,7 @@ use super::{HearthError, HearthResult, blocking, root};
 use crate::state::AppState;
 use base64::Engine;
 use hearth_agents::chat::ChatMeta;
+use hearth_agents::host::ChatImage;
 use hearth_agents::copilot_config::{self, Scope};
 use hearth_agents::{ChatView, Purpose, RunView, hooks};
 use hearth_sandbox::{AgentKind, LaunchOptions};
@@ -94,9 +95,9 @@ pub fn agent_chat(state: State<'_, AppState>, id: String) -> HearthResult<ChatVi
 }
 
 #[tauri::command]
-pub async fn agent_chat_send(state: State<'_, AppState>, id: String, text: String) -> HearthResult<()> {
+pub async fn agent_chat_send(state: State<'_, AppState>, id: String, text: String, images: Option<Vec<ChatImage>>) -> HearthResult<()> {
     let agents = state.agents.clone();
-    blocking(move || agents.chat_send(&id, &text)).await?
+    blocking(move || agents.chat_send(&id, &text, images.unwrap_or_default())).await?
 }
 
 #[tauri::command]

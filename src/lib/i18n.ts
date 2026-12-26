@@ -10,7 +10,7 @@ const DE: Record<string, string> = {
   "New Agent Session…": "Neue Agent-Sitzung…", "New Agent Session": "Neue Agent-Sitzung", "Start": "Starten", "Cancel": "Abbrechen",
   "Settings…": "Einstellungen…", "Settings": "Einstellungen", "Search Everywhere": "Überall suchen",
   "Changes": "Änderungen", "Unversioned Files": "Unversionierte Dateien", "Staged": "Vorgemerkt",
-  "Commit Message": "Commit-Nachricht", "Commit and Push…": "Commit und Push…", "Amend": "Amend",
+  "Commit Message": "Commit-Nachricht", "Commit and Push…": "Commit und Push…", "Amend": "Letzten Commit ändern",
   "Generate Commit Message": "Commit-Nachricht erzeugen", "Rollback": "Zurücksetzen", "Refresh": "Aktualisieren",
   "Log": "Log", "Branches": "Branches", "Stashes": "Stashes", "Console": "Konsole",
   "Pull Requests": "Pull Requests", "Merge Requests": "Merge Requests", "Fetch": "Fetch", "Pull": "Pull", "Push": "Push",

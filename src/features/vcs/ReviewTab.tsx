@@ -101,7 +101,7 @@ export function ReviewTab({ number }: { number: number }) {
             ))}
           </div>
           <div className="col fill">
-            {current ? <DiffLines diff={current.diff} /> : <Empty title={t("No changes")} />}
+            {current ? <DiffLines diff={current.diff} path={current.path} /> : <Empty title={t("No changes")} />}
             {current && comments.filter((c) => c.anchor?.path === current.path).map((c) => (
               <div key={c.id} className="cr-comment" style={{ margin: "0 12px" }}>
                 <div className="small"><b>{c.author}</b> · {t("line")} {c.anchor?.newLine ?? c.anchor?.oldLine}</div>

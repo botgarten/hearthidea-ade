@@ -231,3 +231,41 @@ async fn spring_tools_indexes_beans_and_completes_properties() {
     }
     lsp.kill_all();
 }
+
+/// Definition, hover, rename and formatting from the TypeScript server (small download).
+#[tokio::test(flavor = "multi_thread")]
+#[ignore]
+async fn typescript_answers_queries() {
+    use hearth_lsp::Query;
+    use_temp_support();
+    let project = tempfile::Builder::new().prefix("hearth-lsp").tempdir().unwrap();
+    let root = project.path().canonicalize().unwrap().to_string_lossy().into_owned();
+    let lsp = Lsp::new(|e| eprintln!("event: {:?} {} {:?}", e.server, e.state, e.message));
+    servers::install(ServerId::Typescript).unwrap();
+    std::fs::write(format!("{root}/tsconfig.json"), "{\"compilerOptions\": {\"module\": \"esnext\"}}").unwrap();
+    std::fs::write(format!("{root}/lib.ts"), "/** Adds. */\nexport function add(a: number, b: number) { return a + b }\n").unwrap();
+    let main = format!("{root}/main.ts");
+    let text = "import { add } from './lib';\nconsole.log(add(1,2))\n";
+    std::fs::write(&main, text).unwrap();
+    let ask = |v: i64, q: Query| lsp.query(&root, &main, v, text.to_string(), q);
+    let mut def = serde_json::Value::Null;
+    for v in 1..=20 {
+        def = ask(v, Query::Definition { line: 1, character: 13 }).await.unwrap_or_default();
+        if def.to_string().contains("lib.ts") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_secs(1)).await;
+    }
+    eprintln!("definition {def}");
+    assert!(def.to_string().contains("lib.ts"));
+    let hover = ask(30, Query::Hover { line: 1, character: 13 }).await.unwrap();
+    eprintln!("hover {hover}");
+    assert!(hover.to_string().contains("Adds."));
+    let rename = ask(31, Query::Rename { line: 1, character: 13, new_name: "plus".into() }).await.unwrap();
+    eprintln!("rename {rename}");
+    assert!(rename.to_string().contains("lib.ts") && rename.to_string().contains("main.ts"));
+    let format = ask(32, Query::Format { tab_size: 2 }).await.unwrap();
+    eprintln!("format {format}");
+    assert!(format.as_array().is_some_and(|a| !a.is_empty()));
+    lsp.kill_all();
+}
