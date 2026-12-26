@@ -5,6 +5,7 @@ import { attempt, showStage, showToolWindow } from "../../lib/actions";
 import { Icon, IconButton, Empty, agentIcon, cx } from "../../ui";
 import { Xterm } from "./Xterm";
 import { ChatPanel } from "./ChatPanel";
+import { WorktreeBar } from "../vcs/worktrees";
 import { dotClass, statusLabel, turnTime } from "./status";
 import { t } from "../../lib/i18n";
 
@@ -16,6 +17,7 @@ const JournalView = lazy(() => import("../journal/JournalView"));
  */
 export function AgentTab({ runId, active, stage, journal = false }: { runId: string; active: boolean; stage?: "full" | "dock"; journal?: boolean }) {
   const run = useStore((s) => s.runs.find((r) => r.id === runId));
+  const onRoot = useStore((s) => s.project?.root === run?.directory);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     if (run?.status !== "running") return;
@@ -41,6 +43,7 @@ export function AgentTab({ runId, active, stage, journal = false }: { runId: str
             onClick={() => attempt(() => api.agentSetChatMode(run.id, !run.chat), t("Can't switch the view"))} />
         )}
         {run.kind === "copilot" && <IconButton icon="settings" title={t("GitHub Copilot CLI Settings…")} onClick={() => set({ settingsOpen: "copilot" })} />}
+        {run.kind !== "shell" && <IconButton icon="rollback" title={t("Checkpoints…")} onClick={() => set({ dialog: { kind: "checkpoints" } })} />}
         {stage === "full" ? (
           <div className="seg" role="radiogroup" aria-label={t("View")}>
             <button role="radio" aria-checked={!journal} className={cx(!journal && "on")} onClick={() => showStage({ view: "session" })}>{run.chat ? t("Chat") : t("Terminal")}</button>
@@ -56,6 +59,7 @@ export function AgentTab({ runId, active, stage, journal = false }: { runId: str
           <IconButton icon="rerun" tone="success" title={t("Resume Session")} onClick={() => attempt(() => api.agentResume(run.id))} />
         )}
       </div>
+      {onRoot && <WorktreeBar />}
       {run.error && <div className="banner error"><Icon name="error" /> <span className="grow">{run.error}</span></div>}
       {!run.isRunning && !run.error && (
         <div className="banner">

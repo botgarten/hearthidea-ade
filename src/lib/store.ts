@@ -15,6 +15,7 @@ export type EditorTab =
   | { id: string; kind: "file"; path: string; title: string; preview?: boolean }
   | { id: string; kind: "agent"; runId: string; title: string }
   | { id: string; kind: "diff"; path: string; title: string; staged: boolean; untracked: boolean; commit?: string; text?: string }
+  | { id: string; kind: "merge"; path: string; title: string }
   | { id: string; kind: "spec"; specId: string; title: string }
   | { id: string; kind: "cr"; number: number; title: string };
 
@@ -40,6 +41,10 @@ export interface Prefs {
   theme: ThemeId;
   lang: "en" | "de";
   compact: boolean;
+  /** Names below the icons of the tool window stripes. */
+  stripeLabels: boolean;
+  /** Tool windows listed under "More" in the stripe instead of having their own button. */
+  stripeHidden: ToolWindowId[];
   autoSave: boolean;
   journal: boolean;
   defaultAgent: string;
@@ -152,6 +157,8 @@ const defaultPrefs: Prefs = {
   theme: "light",
   lang: navigator.language.startsWith("de") ? "de" : "en",
   compact: false,
+  stripeLabels: false,
+  stripeHidden: ["hooks", "architecture", "find"],
   autoSave: true,
   journal: true,
   defaultAgent: "claude",

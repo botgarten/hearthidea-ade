@@ -2,7 +2,7 @@ import { kbd, isWindows } from "../lib/platform";
 import { Suspense, useEffect, useRef, useState, type CSSProperties } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Icon, IconButton, Split, cx, useMenu, type MenuItem } from "../ui";
-import { get, set, useStore, type Side, type ToolWindowId } from "../lib/store";
+import { get, isShown, set, setPrefs, useStore, type Side, type ToolWindowId } from "../lib/store";
 import { chooseProject, closeProject, closeTab, dismiss, hideSide, moveToolWindow, openProject, setSplit, showEditor, showToolWindow, sideOf, slotOf, toggleMaximized, toggleToolWindow, toggleView, refreshGit, isMac } from "../lib/actions";
 import { editorShown, homeOf, isStaged, maximizedArea } from "../lib/views";
 import { TOOL_WINDOWS, byId } from "./registry";
@@ -131,6 +131,8 @@ function Stripe({ side }: { side: "left" | "right" }) {
   const layout = useStore((s) => s.layout);
   const active = useStore((s) => s.active);
   const view = useStore((s) => s.prefs.view);
+  const labels = useStore((s) => s.prefs.stripeLabels);
+  const hidden = useStore((s) => s.prefs.stripeHidden);
   const editor = useStore((s) => s.layout.editor);
   const tabCount = useStore((s) => s.tabs.length);
   const isRepo = useStore((s) => !!s.project?.isRepo);
@@ -151,11 +153,27 @@ function Stripe({ side }: { side: "left" | "right" }) {
       ...(view === "agents" ? [] : [{ label: t("Left"), icon: "chevron-left" as const, run: () => moveToolWindow(id, "left"), disabled: sideOf(id) === "left" }]),
       { label: t("Right"), icon: "chevron-right", run: () => moveToolWindow(id, "right"), disabled: sideOf(id) === "right" },
       { label: t("Bottom"), icon: "chevron-down", run: () => moveToolWindow(id, "bottom"), disabled: sideOf(id) === "bottom" },
+      { separator: true },
+      hidden.includes(id)
+        ? { label: t("Always Show in the Stripe"), run: () => setPrefs({ stripeHidden: hidden.filter((x) => x !== id) }) }
+        : { label: t("Move to “More”"), run: () => setPrefs({ stripeHidden: [...hidden, id] }) },
+      { label: labels ? t("Hide Names") : t("Show Names"), run: () => setPrefs({ stripeLabels: !labels }) },
     ]);
   };
+  const available = TOOL_WINDOWS.filter((w) => !isStaged(view, w.id) && (!w.needsRepo || isRepo) && (!w.needsMaven || hasMaven) && (!w.needsSpring || hasSpring));
+  // Rarely used tool windows sit under "More" until they are open.
+  const tucked = (id: ToolWindowId) => hidden.includes(id) && !isShown(layout, id);
+  const more = available.filter((w) => tucked(w.id));
+  const moreMenu = (e: React.MouseEvent) => menu(e, [
+    { header: t("More Tool Windows") },
+    ...more.map((w) => ({ label: t(w.title), icon: w.icon, shortcut: w.shortcut, run: () => showToolWindow(w.id) })),
+    { separator: true },
+    { label: labels ? t("Hide Names") : t("Show Names"), run: () => setPrefs({ stripeLabels: !labels }) },
+    { label: t("Show All in the Stripe"), run: () => setPrefs({ stripeHidden: [] }) },
+  ]);
   // IDEA: each side lists its main tool windows, then (after a divider) those of the split slot.
   const buttons = (onSide: Side) => {
-    const list = TOOL_WINDOWS.filter((w) => sideOf(w.id) === onSide && !isStaged(view, w.id) && (!w.needsRepo || isRepo) && (!w.needsMaven || hasMaven) && (!w.needsSpring || hasSpring));
+    const list = available.filter((w) => sideOf(w.id) === onSide && !tucked(w.id));
     const main = list.filter((w) => slotOf(w.id) === "open");
     const split = list.filter((w) => slotOf(w.id) === "split");
     return [...main.map(button(onSide)), ...(split.length ? [<span key={`sep-${onSide}`} className="stripe-sep" />] : []), ...split.map(button(onSide))];
@@ -176,20 +194,28 @@ function Stripe({ side }: { side: "left" | "right" }) {
           onContextMenu={(e) => stripeMenu(e, w.id)}
         >
           <Icon name={w.icon} size={20} />
+          {labels && <span className="stripe-label">{t(w.title)}</span>}
           {badge}
         </button>
       );
   };
   return (
-    <nav className={`stripe ${side}`} aria-label={`${side} tool windows`}>
+    <nav className={cx("stripe", side, labels && "labels")} aria-label={`${side} tool windows`}>
       {view === "agents" && (
         <button className={cx("stripe-btn", editor && (active === "editor" ? "active" : "open"))} title={editor ? t("Hide Editor (Tabs Stay Open)") : t("Show Editor")} aria-pressed={editor} onClick={() => showEditor(!editor)}>
           <Icon name="edit-source" size={20} />
+          {labels && <span className="stripe-label">{t("Editor")}</span>}
           {tabCount > 0 && <span className="badge">{tabCount}</span>}
         </button>
       )}
       {view === "agents" && <span className="stripe-sep" />}
       {buttons(side)}
+      {more.length > 0 && (side === "left" || view === "agents") && (
+        <button className="stripe-btn" title={t("More Tool Windows")} aria-haspopup="menu" onClick={moreMenu}>
+          <Icon name="more-horizontal" size={20} />
+          {labels && <span className="stripe-label">{t("More")}</span>}
+        </button>
+      )}
       <span className="spacer" />
       {(side === "left" || view === "agents") && buttons("bottom")}
     </nav>
@@ -264,7 +290,6 @@ function StatusBar() {
   const t = useT();
   const project = useStore((s) => s.project);
   const tab = useStore((s) => s.tabs.find((x) => x.id === s.activeTab));
-  const git = useStore((s) => s.git);
   const runs = useStore((s) => s.runs.filter((r) => r.directory === s.project?.root && r.isRunning));
   const builds = useStore((s) => s.builds.filter((b) => b.state.state === "running"));
   const crumbs = tab && (tab.kind === "file" || tab.kind === "diff") && tab.path ? tab.path.split("/") : [];
@@ -280,7 +305,8 @@ function StatusBar() {
         ))}
       </div>
       <span className="spacer" />
-      {builds.length > 0 && (
+      {/* Branch and a single running task already show in the title bar. */}
+      {builds.length > 1 && (
         <button className="sb-btn" onClick={() => showToolWindow("run")}>
           <Icon name="run-play" size={14} /> {builds.map((b) => b.task.title).join(", ")}
         </button>
@@ -288,14 +314,6 @@ function StatusBar() {
       {runs.length > 0 && (
         <button className="sb-btn" onClick={() => showToolWindow("chat")} title={t("Agent Chat")}>
           <Icon name="agents" size={14} /> {runs.length} {t("running")}
-        </button>
-      )}
-      {git?.isRepo && (
-        <button className="sb-btn" onClick={() => showToolWindow("git")}>
-          <Icon name="branch-label" size={14} />
-          {git.branch}
-          {git.ahead > 0 && <span className="c-accent">↑{git.ahead}</span>}
-          {git.behind > 0 && <span className="c-accent">↓{git.behind}</span>}
         </button>
       )}
       <button className="sb-btn" onClick={() => set({ settingsOpen: "sandbox" })} title={t("Sandbox")}>

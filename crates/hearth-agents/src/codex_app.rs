@@ -271,7 +271,8 @@ impl Bridge {
 
     // ---- Turns ----
 
-    fn prompt(&self, text: &str) -> Answer {
+    fn prompt(&self, params: &Value) -> Answer {
+        let text = &prompt_text(params);
         let (tx, rx) = mpsc::channel();
         let (method, params) = {
             let mut st = self.st.lock();
@@ -293,7 +294,7 @@ impl Bridge {
                     };
                     let mut p = json!({
                         "threadId": st.thread,
-                        "input": input(text),
+                        "input": input(params),
                         "approvalPolicy": self.approval_policy(&st.mode),
                         "sandboxPolicy": sandbox,
                     });
@@ -314,7 +315,7 @@ impl Bridge {
         rx.recv().map_err(|_| local("The agent has ended."))?
     }
 
-    fn steer(&self, text: &str) -> Answer {
+    fn steer(&self, params: &Value) -> Answer {
         let (thread, turn) = {
             let st = self.st.lock();
             (st.thread.clone(), st.turn_id.clone())
@@ -323,7 +324,7 @@ impl Bridge {
         let Some(turn) = turn else { return again };
         let res = self.call(
             "turn/steer",
-            json!({"threadId": thread, "input": input(text), "expectedTurnId": turn}),
+            json!({"threadId": thread, "input": input(params), "expectedTurnId": turn}),
             CALL_TIMEOUT,
         );
         match res {
@@ -631,14 +632,14 @@ impl Adapter for Bridge {
                     .unwrap_or("");
                 Ok(json!({
                     "protocolVersion": 1,
-                    "agentCapabilities": {"loadSession": true},
+                    "agentCapabilities": {"loadSession": true, "promptCapabilities": {"image": true}},
                     "agentInfo": {"name": "Codex", "version": version},
                     "_meta": {"steering": {"supported": true}},
                 }))
             }
             "session/new" | "session/load" => self.open_thread(&params),
-            "session/prompt" => self.prompt(&prompt_text(&params)),
-            "_session/steering" => self.steer(&prompt_text(&params)),
+            "session/prompt" => self.prompt(&params),
+            "_session/steering" => self.steer(&params),
             "session/set_config_option" => self.set_option(str_of(&params, "configId"), str_of(&params, "value")),
             _ => Err(RpcError { code: -32601, message: format!("{method} is not supported by Codex.") }),
         }
@@ -770,8 +771,16 @@ fn list<'a>(v: &'a Value, pointer: &str) -> impl Iterator<Item = &'a Value> + us
     v.pointer(pointer).and_then(Value::as_array).into_iter().flatten()
 }
 
-fn input(text: &str) -> Value {
-    json!([{"type": "text", "text": text, "text_elements": []}])
+fn input(params: &Value) -> Value {
+    let mut out: Vec<Value> = list(params, "/prompt")
+        .filter(|b| str_of(b, "type") == "image")
+        .map(|b| json!({"type": "image", "url": format!("data:{};base64,{}", str_of(b, "mimeType"), str_of(b, "data"))}))
+        .collect();
+    let text = prompt_text(params);
+    if !text.is_empty() || out.is_empty() {
+        out.push(json!({"type": "text", "text": text, "text_elements": []}));
+    }
+    out.into()
 }
 
 fn text_block(text: &str) -> Value {

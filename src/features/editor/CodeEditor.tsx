@@ -16,7 +16,10 @@ import { lineForTop, readAnchors, renderMarkdown, topForLine, type Anchor } from
 import { intellijHighlight } from "./theme";
 import { lineMarks } from "./lineMarks";
 import { completion, lspSaved } from "./lsp";
-import { Empty, IconButton } from "../../ui";
+import { definition, editors, formatFile, lspHover, renameSymbol } from "./lspFeatures";
+import { blameConf, blameShown, hideBlame, loadBlame } from "./blame";
+import { onEditorCommand } from "./editorCommands";
+import { Empty, IconButton, useMenu } from "../../ui";
 import { bindBreakpoints, breakpointExtension } from "../debug/breakpointGutter";
 import { loadBreakpoints } from "../debug/debugState";
 import { t } from "../../lib/i18n";
@@ -24,9 +27,9 @@ import { findUsagesOf } from "../find/findActions";
 
 /** Editor options from Settings → Editor, applied live through a compartment. */
 const viewConf = new Compartment();
-function viewOptions(p: Prefs): Extension {
+function viewOptions(p: Prefs, gutterMenu: (e: MouseEvent) => void): Extension {
   return [
-    p.lineNumbers ? lineNumbers() : [],
+    p.lineNumbers ? lineNumbers({ domEventHandlers: { contextmenu: (_v, _l, e) => { e.preventDefault(); gutterMenu(e as MouseEvent); return true; } } }) : [],
     p.highlightLine ? [highlightActiveLine(), highlightActiveLineGutter()] : [],
     p.wordWrap ? EditorView.lineWrapping : [],
     p.showWhitespace ? highlightWhitespace() : [],
@@ -86,6 +89,14 @@ async function goToDeclaration(view: EditorView, pos: number, path: string) {
   const w = wordAt(view, pos);
   const root = get().project?.root;
   if (!w || !root) return;
+  const known = await definition(view, root, path, pos);
+  if (known && known !== "outside") {
+    const at = view.state.doc.lineAt(pos).number;
+    const target = known.find((l) => !(l.path === path && l.line === at));
+    if (target) return openFile(target.path, target.line, target.col);
+    return findUsagesOf(w.word, path);
+  }
+  if (known === "outside") return notify("info", t("The declaration is outside the project"), w.word);
   const locs = await attempt(() => api.findDefinition(root, w.word, w.qualifier, path));
   if (!locs) return;
   const here = view.state.doc.lineAt(pos).number;
@@ -106,9 +117,22 @@ export function CodeEditor({ tabId, path }: { tabId: string; path: string }) {
   const autoSave = useStore((s) => s.prefs.autoSave);
   const host = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
+  const menu = useMenu();
+  const toggleBlame = async () => {
+    const v = viewRef.current;
+    if (!v) return;
+    if (blameShown(v)) return hideBlame(v);
+    // Git annotates the file on disk.
+    await save();
+    await loadBlame(v, root, path);
+  };
+  const gutterMenu = (e: MouseEvent) => {
+    const v = viewRef.current;
+    if (v) menu(e, [{ label: blameShown(v) ? t("Close Annotations") : t("Annotate with Git Blame"), icon: "history", run: toggleBlame }]);
+  };
   const editorPrefs = useStore((s) => s.prefs);
   useEffect(() => {
-    viewRef.current?.dispatch({ effects: viewConf.reconfigure(viewOptions(editorPrefs)) });
+    viewRef.current?.dispatch({ effects: viewConf.reconfigure(viewOptions(editorPrefs, gutterMenu)) });
   }, [editorPrefs.lineNumbers, editorPrefs.highlightLine, editorPrefs.wordWrap, editorPrefs.showWhitespace, editorPrefs.tabSize]);
   useEffect(() => {
     // Font changes don't resize the editor: remeasure line heights after the CSS variables apply.
@@ -136,6 +160,7 @@ export function CodeEditor({ tabId, path }: { tabId: string; path: string }) {
       set((s) => ({ dirty: { ...s.dirty, [tabId]: false } }));
       refreshGit();
       updateMarks();
+      if (blameShown(v)) loadBlame(v, root, path);
     } catch (e) {
       fail(e, "Can't save the file");
     }
@@ -179,7 +204,8 @@ export function CodeEditor({ tabId, path }: { tabId: string; path: string }) {
         doc: content.text,
         extensions: [
           breakpointExtension(path),
-          viewConf.of(viewOptions(get().prefs)),
+          blameConf.of([]),
+          viewConf.of(viewOptions(get().prefs, gutterMenu)),
           vcsGutter,
           foldGutter(),
           highlightSpecialChars(),
@@ -192,6 +218,7 @@ export function CodeEditor({ tabId, path }: { tabId: string; path: string }) {
           bracketMatching(),
           closeBrackets(),
           completion(root, path),
+          lspHover(root, path),
           rectangularSelection(),
           crosshairCursor(),
           highlightSelectionMatches(),
@@ -199,6 +226,8 @@ export function CodeEditor({ tabId, path }: { tabId: string; path: string }) {
           keymap.of([
             { key: "Mod-s", run: () => { save(); return true; } },
             { key: "Mod-b", run: (v) => { goToDeclaration(v, v.state.selection.main.head, path); return true; } },
+            { key: "Shift-F6", run: (v) => { renameSymbol(v, root, path); return true; } },
+            { key: "Mod-Alt-l", run: (v) => { formatFile(v, root, path); return true; } },
             { key: "Alt-F7", run: (v) => { const w = wordAt(v, v.state.selection.main.head); if (w) findUsagesOf(w.word, path); return true; } },
             { key: "Mod-d", run: (v) => { const l = v.state.doc.lineAt(v.state.selection.main.head); v.dispatch({ changes: { from: l.to, insert: "\n" + l.text } }); return true; } },
             { key: "Mod-Backspace", run: (v) => { const l = v.state.doc.lineAt(v.state.selection.main.head); v.dispatch({ changes: { from: l.from, to: Math.min(l.to + 1, v.state.doc.length) } }); return true; } },
@@ -237,6 +266,13 @@ export function CodeEditor({ tabId, path }: { tabId: string; path: string }) {
       }),
     });
     viewRef.current = view;
+    editors.set(path, { root, view });
+    const offCommand = onEditorCommand((c) => {
+      if (get().activeTab !== tabId) return;
+      if (c === "rename") renameSymbol(view, root, path);
+      else if (c === "format") formatFile(view, root, path);
+      else toggleBlame();
+    });
     languageFor(path.split("/").pop() ?? path).then((l) => l && view.dispatch({ effects: langConf.reconfigure(l) }));
     updateMarks();
     const doReveal = () => {
@@ -271,6 +307,8 @@ export function CodeEditor({ tabId, path }: { tabId: string; path: string }) {
       offReveal();
       offFiles();
       offBreakpoints();
+      offCommand();
+      if (editors.get(path)?.view === view) editors.delete(path);
       view.destroy();
       viewRef.current = null;
     };

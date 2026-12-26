@@ -1,6 +1,9 @@
 use super::{HearthError, HearthResult, blocking, root};
 use hearth_git::host::{self, Branch, BlameLine, Commit, OpResult, Snapshot};
+use hearth_git::checkpoint::{self, Checkpoint, Restored};
 use hearth_git::ops::{self, GitOperation};
+use hearth_git::worktree;
+use hearth_sandbox::worktrees::Worktree;
 
 #[tauri::command]
 pub async fn git_snapshot(directory: String) -> HearthResult<Snapshot> {
@@ -140,4 +143,45 @@ pub async fn git_generate_message(directory: String, kind: hearth_sandbox::Agent
         hearth_git::commit_message::generate(kind, &d, &snap.changes)
     })
     .await?
+}
+
+// ---------- Checkpoints (the project's files before each agent turn) ----------
+
+#[tauri::command]
+pub async fn checkpoint_list(directory: String) -> HearthResult<Vec<Checkpoint>> {
+    let d = root(&directory)?;
+    blocking(move || checkpoint::list(&d).map_err(HearthError::Git)).await?
+}
+
+#[tauri::command]
+pub async fn checkpoint_diff(directory: String, id: String) -> HearthResult<String> {
+    let d = root(&directory)?;
+    blocking(move || checkpoint::diff(&d, &id).map_err(HearthError::Git)).await?
+}
+
+#[tauri::command]
+pub async fn checkpoint_restore(directory: String, id: String) -> HearthResult<Restored> {
+    let d = root(&directory)?;
+    blocking(move || checkpoint::restore(&d, &id).map_err(HearthError::Git)).await?
+}
+
+// ---------- Worktrees (one folder and branch per agent) ----------
+
+#[tauri::command]
+pub async fn worktree_list(directory: String) -> HearthResult<Vec<Worktree>> {
+    let d = root(&directory)?;
+    blocking(move || worktree::list(&d)).await
+}
+
+/// Creates a branch with its own worktree; returns the folder to open.
+#[tauri::command]
+pub async fn worktree_create(directory: String, branch: String) -> HearthResult<String> {
+    let d = root(&directory)?;
+    blocking(move || worktree::create(&d, &branch).map_err(HearthError::Git)).await?
+}
+
+#[tauri::command]
+pub async fn worktree_remove(path: String, force: bool) -> HearthResult<()> {
+    let p = root(&path)?;
+    blocking(move || worktree::remove(&p, force).map_err(HearthError::Git)).await?
 }

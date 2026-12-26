@@ -51,7 +51,8 @@ html {
   --fg: #d1d3d9;
   --fg-secondary: #9fa2a8;
   --fg-muted: #8c8f95;
-  --fg-subtle: #73767c;
+  --fg-subtle: #868a91;
+  --fg-on-status: #1e1f22;
   --fg-faint: #5f6269;
   --fg-gutter: #4b5059;
   --fg-icon: #ced0d6;
@@ -77,7 +78,7 @@ html {
   /* vcs (FILESTATUS_* / gutter *_LINES_COLOR) */
   --vcs-modified: #70aeff;
   --vcs-added: #73bd79;
-  --vcs-deleted: #6f737a;
+  --vcs-deleted: #868a91;
   --vcs-untracked: #e88f89;
   --vcs-ignored: #d69a6b;
   --vcs-conflict: #de6a66;
@@ -589,8 +590,9 @@ html {
   --fg-emphasis: #000000;
   --fg: #000000;
   --fg-secondary: #5f6269;
-  --fg-muted: #6c707e;
-  --fg-subtle: #73767c;
+  --fg-muted: #5f6370;
+  --fg-subtle: #686b72;
+  --fg-on-status: #ffffff;
   --fg-faint: #9fa2a8;
   --fg-gutter: #aeb3c2;
   --fg-icon: #6c707e;

@@ -479,8 +479,8 @@ const KEYMAP: { group: string; items: [string, string][] }[] = [
   { group: "Navigation", items: [["Go to File…", "⌘⇧O"], ["Go to Symbol…", "⌘⌥O"], ["Recent Files", "⌘E"], ["Go to Declaration", "⌘B"], ["Find Usages", "⌥F7"], ["Find in Files…", "⌘⇧F"]] },
   { group: "Agents", items: [["New Agent Session…", "⌃⇧A"], ["Switch Session…", "⌃⇥"], ["All Sessions…", "⌘⇧E"], ["Agent Chat", "⌘⇧C"], ["Agents", "⌘2"]] },
   { group: "Tool Windows", items: [["Project", "⌘1"], ["Commit", "⌘0"], ["Find", "⌘3"], ["Run", "⌘4"], ["Services", "⌘8"], ["Git", "⌘9"], ["Terminal", "⌥F12"], ["Maximize Tool Window", "⌘⇧."], ["Hide Tool Window", "⇧Esc"], ["Back to Editor", "Esc"]] },
-  { group: "Version Control", items: [["Commit…", "⌘K"], ["Update Project…", "⌘T"]] },
-  { group: "Editor", items: [["Save", "⌘S"], ["Duplicate Line", "⌘D"], ["Delete Line", "⌘⌫"], ["Find", "⌘F"], ["Basic Completion", "⌃Space"], ["Undo", "⌘Z"], ["Redo", "⌘⇧Z"]] },
+  { group: "Version Control", items: [["Commit…", "⌘K"], ["Update Project…", "⌘T"], ["Next Change", "F7"], ["Previous Change", "⇧F7"]] },
+  { group: "Editor", items: [["Save", "⌘S"], ["Duplicate Line", "⌘D"], ["Delete Line", "⌘⌫"], ["Find", "⌘F"], ["Rename Symbol…", "⇧F6"], ["Reformat File", "⌥⌘L"], ["Basic Completion", "⌃Space"], ["Undo", "⌘Z"], ["Redo", "⌘⇧Z"]] },
 ];
 
 function KeymapPage() {
@@ -556,6 +556,7 @@ function AppearancePage() {
           <NumberSelect value={prefs.uiFontSize} options={[11, 12, 13, 14, 15, 16]} suffix=" px" onChange={(v) => setPrefs({ uiFontSize: v })} />
         </Row>
         <Row label={t("Compact mode")} hint={t("Smaller rows, toolbars and tabs.")}><Toggle on={prefs.compact} onChange={(v) => setPrefs({ compact: v })} /></Row>
+        <Row label={t("Names in the tool window stripes")} hint={t("Shows each tool window's name below its icon.")}><Toggle on={prefs.stripeLabels} onChange={(v) => setPrefs({ stripeLabels: v })} /></Row>
         <Row label={t("Smooth scrolling")}><Toggle on={prefs.smoothScroll} onChange={(v) => setPrefs({ smoothScroll: v })} /></Row>
       </Section>
     </>
@@ -741,7 +742,7 @@ export function SettingsDialog({ initial }: { initial: string }) {
   const node = crumbs[crumbs.length - 1];
   const reset = () => {
     const keys: Partial<Record<Page, (keyof typeof DEFAULT_PREFS)[]>> = {
-      appearance: ["view", "theme", "uiFontSize", "compact", "smoothScroll"],
+      appearance: ["view", "theme", "uiFontSize", "compact", "smoothScroll", "stripeLabels", "stripeHidden"],
       notifications: ["balloons", "notifyAttention"],
       general: ["lang", "reopenProject"],
       editor: ["autoSave", "lineNumbers", "highlightLine", "showWhitespace", "wordWrap", "tabSize"],
@@ -754,7 +755,7 @@ export function SettingsDialog({ initial }: { initial: string }) {
   const resettable = ["appearance", "notifications", "general", "editor", "font", "terminal"].includes(page);
   return (
     <Dialog title={t("Settings")} onClose={close} className="settings" bodyClassName="settings-body"
-      footer={<><ImportExport onImported={() => setImported((n) => n + 1)} /><span className="set-footer-note">{t("Changes apply immediately.")}</span><span className="grow" /><Button variant="primary" onClick={close}>OK</Button></>}>
+      footer={<><ImportExport onImported={() => setImported((n) => n + 1)} /><span className="set-footer-note">{page === "sandbox" ? t("Changes on this page apply with “Apply”.") : t("Changes apply immediately.")}</span><span className="grow" /><Button variant="primary" onClick={close}>OK</Button></>}>
       <nav className="settings-nav">
         <SearchField value={q} onChange={setQ} placeholder={t("Search settings")} autoFocus />
         <div className="settings-tree">

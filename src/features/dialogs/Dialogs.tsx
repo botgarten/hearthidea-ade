@@ -1,5 +1,7 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { CheckpointsDialog } from "../agents/checkpoints";
+import { branchFor, createWorktree } from "../vcs/worktrees";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { api, type AgentInfo, type AgentKind, type CIRemoteInfo, type HookTrigger, type Issue } from "../../lib/ipc";
 import { get, set, useStore } from "../../lib/store";
@@ -58,18 +60,30 @@ function StartAgentDialog({ data }: { data?: { kind?: AgentKind; login?: boolean
   const [resume, setResume] = useState("");
   const [login, setLogin] = useState(!!data?.login);
   const [chat, setChat] = useState(startsAsChat(kind));
+  const isRepo = useStore((s) => !!s.git?.isRepo);
+  const [own, setOwn] = useState(false);
+  const [branch, setBranch] = useState(() => branchFor(""));
+  const [busy, setBusy] = useState(false);
+  const separate = own && isRepo && !login && !resume;
   useEffect(() => setChat(startsAsChat(kind)), [kind]);
   useEffect(() => { api.agentKinds().then(setAgents).catch(() => {}); }, []);
   const info = agents.find((a) => a.kind === kind);
   // GitHub Copilot CLI comes first: we put it in the foreground.
   const ordered = [...agents.filter((a) => a.kind === "copilot"), ...agents.filter((a) => a.kind !== "copilot")];
   const go = async () => {
+    let dir = project?.root;
+    if (separate && dir) {
+      setBusy(true);
+      dir = await createWorktree(dir, branch.trim());
+      setBusy(false);
+      if (!dir) return;
+    }
     close();
-    await startAgent(kind, { model: model || undefined, effort: effort || undefined }, project?.root, resume || undefined, login, !!info?.chat && chat);
+    await startAgent(kind, { model: model || undefined, effort: effort || undefined }, dir, resume || undefined, login, !!info?.chat && chat);
   };
   return (
     <Dialog title={t("New Agent Session")} onClose={close} width={560}
-      footer={<><Button onClick={close}>{t("Cancel")}</Button><Button variant="primary" disabled={!info?.installed || !project} onClick={go}>{login ? t("Log In") : t("Start")}</Button></>}>
+      footer={<><Button onClick={close}>{t("Cancel")}</Button><Button variant="primary" disabled={!info?.installed || !project || busy || (separate && !branch.trim())} onClick={go}>{login ? t("Log In") : t("Start")}</Button></>}>
       <div className="agent-picker">
         {ordered.map((a) => (
           <button key={a.kind} className={cx("agent-pick", kind === a.kind && "selected", !a.installed && "dim")} onClick={() => { setKind(a.kind); setModel(""); setEffort(""); }} title={a.installed ? a.path ?? "" : a.installHint}>
@@ -120,6 +134,13 @@ function StartAgentDialog({ data }: { data?: { kind?: AgentKind; login?: boolean
           </>
         )}
       </div>
+      {isRepo && !login && !resume && (
+        <div className="col" style={{ gap: 6 }}>
+          <Check on={own} onChange={setOwn} label={t("Work in its own worktree")} />
+          {own && <input className="field mono" aria-label={t("Branch")} value={branch} onChange={(e) => setBranch(e.target.value)} />}
+          {own && <div className="small subtle">{t("The agent gets a copy of the project in a folder next to it, on its own branch. Uncommitted changes and ignored files (such as node_modules) are not in it.")}</div>}
+        </div>
+      )}
       {info?.canLogin && <Check on={login} onChange={setLogin} label={t("Log in only (opens the agent's login flow)")} />}
       <div className="small subtle">{project?.root} · {get().prefs && "nono sandbox"}</div>
     </Dialog>
@@ -387,6 +408,7 @@ export function Dialogs() {
     case "confirm": return <ConfirmDialog d={data} />;
     case "input": return <InputDialog d={data} />;
     case "startAgent": return <StartAgentDialog data={data} />;
+    case "checkpoints": return <CheckpointsDialog />;
     case "clone": return <CloneDialog />;
     case "newBranch": return <NewBranchDialog />;
     case "stash": return <StashDialog />;

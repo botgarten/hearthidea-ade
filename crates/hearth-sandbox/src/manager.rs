@@ -131,7 +131,13 @@ pub fn context(
     for p in &mut settings.projects {
         p.folders.retain(|f| Path::new(&f.path).exists());
     }
+    let worktree = directory.as_deref().and_then(crate::worktrees::of);
+    if let Some(w) = &worktree {
+        // Git creates the reflog folder only with the first entry.
+        let _ = std::fs::create_dir_all(Path::new(&w.git_dir()).join("logs"));
+    }
     SandboxContext {
+        worktree,
         home: paths::home_str(),
         support: paths::support_str(),
         run_directory: run_directory.to_string_lossy().into_owned(),

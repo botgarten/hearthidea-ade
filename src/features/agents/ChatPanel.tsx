@@ -3,9 +3,11 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
-import { api, type AgentKind, type ChatCommand, type ChatDiff, type ChatItem, type ConfigOption, type JsonSchema, type RunView } from "../../lib/ipc";
+import { api, type AgentKind, type ChatCommand, type ChatImage, type ChatDiff, type ChatItem, type ConfigOption, type JsonSchema, type RunView } from "../../lib/ipc";
 import { set, useStore } from "../../lib/store";
-import { attempt, openFile } from "../../lib/actions";
+import { attempt, notify, openFile } from "../../lib/actions";
+import { restoreCheckpoint, showCheckpointDiff } from "./checkpoints";
+import { imageFiles, readImage } from "./chatImages";
 import { Button, Icon, IconButton, agentIcon, cx, type IconName } from "../../ui";
 import { useT, t } from "../../lib/i18n";
 import { chatMetaChanged, useChat } from "./chatStore";
@@ -231,7 +233,14 @@ const Item = memo(function Item({ runId, item, root, login }: { runId: string; i
     case "user":
       return (
         <div className="chat-msg user">
-          <div className="chat-bubble selectable">{item.text}</div>
+          {item.text && <div className="chat-bubble selectable">{item.text}</div>}
+          {!!item.images && <div className="subtle small row"><Icon name="file-image" size={14} />{item.images === 1 ? t("1 image") : `${item.images} ${t("images")}`}</div>}
+          {item.checkpoint && (
+            <div className="chat-checkpoint">
+              <button className="link small" onClick={() => showCheckpointDiff(root, item.checkpoint!)}>{t("Changes since")}</button>
+              <button className="link small" onClick={() => restoreCheckpoint(root, item.checkpoint!)}>{t("Restore files…")}</button>
+            </div>
+          )}
           {item.steered && <div className="subtle small chat-steered">{t("Added to the running turn")}</div>}
         </div>
       );
@@ -305,9 +314,11 @@ function Usage({ used, size }: { used: number; size: number }) {
   );
 }
 
-function Composer({ run, commands, busy, steering, connected, options }: {
-  run: RunView; commands: ChatCommand[]; busy: boolean; steering: boolean; connected: boolean; options: ConfigOption[];
+function Composer({ run, commands, busy, steering, connected, options, canImage }: {
+  run: RunView; commands: ChatCommand[]; busy: boolean; steering: boolean; connected: boolean; options: ConfigOption[]; canImage: boolean;
 }) {
+  const [images, setImages] = useState<ChatImage[]>([]);
+  const picker = useRef<HTMLInputElement>(null);
   const [text, setText] = useState(() => sessionStorage.getItem(`hearth2:draft:${run.id}`) ?? "");
   const [pick, setPick] = useState(0);
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -322,13 +333,21 @@ function Composer({ run, commands, busy, steering, connected, options }: {
   const slash = /^\/(\S*)$/.exec(text);
   const matches = slash ? commands.filter((c) => c.name.startsWith(slash[1])).slice(0, 8) : [];
   useEffect(() => setPick(0), [slash?.[1]]);
-  const canSend = run.isRunning && !!text.trim() && (!busy || steering);
+  const canSend = run.isRunning && (!!text.trim() || images.length > 0) && (!busy || steering);
   const send = async () => {
     if (!canSend) return;
-    const v = text;
+    const v = text, pics = images;
     setText("");
-    const ok = await attempt(() => api.agentChatSend(run.id, v), t("Can't send the message"));
-    if (ok === undefined) setText(v);
+    setImages([]);
+    // The call has no result of its own: undefined means it failed.
+    const ok = await attempt(() => api.agentChatSend(run.id, v, pics.length ? pics : undefined).then(() => true), t("Can't send the message"));
+    if (!ok) { setText((now) => now || v); setImages((now) => (now.length ? now : pics)); }
+  };
+  const addImages = async (files: File[]) => {
+    if (!files.length) return;
+    if (!canImage) return notify("info", connected ? t("This agent can't take images here.") : t("Images can be added once the agent is connected."));
+    const read = await attempt(() => Promise.all(files.map(readImage)), t("Can't add the image"));
+    if (read) setImages((now) => [...now, ...read].slice(0, 8));
   };
   const complete = (c: ChatCommand) => { setText(`/${c.name} `); ref.current?.focus(); };
   const onKey = (e: React.KeyboardEvent) => {
@@ -361,14 +380,29 @@ function Composer({ run, commands, busy, steering, connected, options }: {
           ))}
         </div>
       )}
-      <div className={cx("chat-input", !run.isRunning && "disabled")}>
+      <div className={cx("chat-input", !run.isRunning && "disabled")}
+        onPaste={(e) => { const f = imageFiles(e.clipboardData); if (f.length) { e.preventDefault(); addImages(f); } }}
+        onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }}
+        onDrop={(e) => { const f = imageFiles(e.dataTransfer); if (f.length) { e.preventDefault(); addImages(f); } }}>
+        {images.length > 0 && (
+          <div className="chat-images">
+            {images.map((im, i) => (
+              <button key={i} title={t("Remove Image")} aria-label={t("Remove Image")} onClick={() => setImages(images.filter((_, j) => j !== i))}>
+                <img src={`data:${im.mimeType};base64,${im.data}`} alt="" /><Icon name="close" size={12} />
+              </button>
+            ))}
+          </div>
+        )}
         <textarea ref={ref} rows={3} value={text} placeholder={placeholder} disabled={!run.isRunning} spellCheck
           onChange={(e) => setText(e.target.value)} onKeyDown={onKey} />
         <div className="chat-input-bar">
           {options.map((o) => <OptionPicker key={o.id} runId={run.id} o={o} disabled={!connected || !run.isRunning} />)}
-          <span className="grow" />
+          <span className="chat-send">
+          {canImage && <IconButton icon="file-image" title={t("Add Image (or paste it with ⌘V)")} disabled={!run.isRunning} onClick={() => picker.current?.click()} />}
+          {canImage && <input ref={picker} type="file" hidden multiple accept="image/png,image/jpeg,image/gif,image/webp" onChange={(e) => { addImages([...(e.target.files ?? [])]); e.target.value = ""; }} />}
           {busy && <IconButton icon="stop" tone="danger" title={t("Stop")} shortcut="Esc" onClick={() => api.agentChatCancel(run.id).catch(() => {})} />}
           <IconButton icon="send" title={busy && steering ? t("Add to the running turn") : t("Send")} shortcut="↩" disabled={!canSend} onClick={send} />
+          </span>
         </div>
       </div>
     </div>
@@ -428,7 +462,7 @@ export function ChatPanel({ run }: { run: RunView }) {
           <span className="grow" />
           {typeof usage?.used === "number" && typeof usage?.size === "number" && usage.size > 0 && <Usage used={usage.used} size={usage.size} />}
         </div>
-        <Composer run={run} commands={meta?.commands ?? []} busy={!!meta?.busy} steering={!!meta?.steering} connected={!!meta?.connected} options={meta?.options ?? []} />
+        <Composer run={run} commands={meta?.commands ?? []} busy={!!meta?.busy} steering={!!meta?.steering} connected={!!meta?.connected} canImage={!!meta?.images} options={meta?.options ?? []} />
       </div>
     </div>
   );

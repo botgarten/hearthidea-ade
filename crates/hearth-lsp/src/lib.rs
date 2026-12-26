@@ -100,6 +100,38 @@ pub struct Completions {
     pub items: Vec<Value>,
 }
 
+/// What the editor asks about a position or a file (`line`/`character` zero-based, UTF-16).
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum Query {
+    Definition { line: u32, character: u32 },
+    Hover { line: u32, character: u32 },
+    Rename { line: u32, character: u32, new_name: String },
+    Format { tab_size: u32 },
+}
+
+impl Query {
+    /// Method, server capability, parameters and timeout in seconds.
+    fn request(&self, uri: &str) -> (&'static str, &'static str, Value, u64) {
+        let at = |line: &u32, character: &u32| json!({"textDocument": {"uri": uri}, "position": {"line": line, "character": character}});
+        match self {
+            Query::Definition { line, character } => ("textDocument/definition", "definitionProvider", at(line, character), 10),
+            Query::Hover { line, character } => ("textDocument/hover", "hoverProvider", at(line, character), 5),
+            Query::Rename { line, character, new_name } => {
+                let mut p = at(line, character);
+                p["newName"] = new_name.clone().into();
+                ("textDocument/rename", "renameProvider", p, 60)
+            }
+            Query::Format { tab_size } => (
+                "textDocument/formatting",
+                "documentFormattingProvider",
+                json!({"textDocument": {"uri": uri}, "options": {"tabSize": tab_size, "insertSpaces": true, "trimTrailingWhitespace": true, "insertFinalNewline": true}}),
+                30,
+            ),
+        }
+    }
+}
+
 const MAX_ITEMS: usize = 3000;
 const START_TIMEOUT: Duration = Duration::from_secs(120);
 
@@ -141,7 +173,9 @@ fn init_params(root: &str, id: ServerId) -> Value {
         ServerId::Typescript => {
             // The project's own TypeScript wins; ours (installed with the server) is the fallback.
             let ours = servers::install_dir(id).join("node_modules/typescript/lib");
-            let mut o = json!({"preferences": {"includeCompletionsForModuleExports": true, "includeCompletionsWithInsertText": true}});
+            let mut o = json!({"preferences": {"includeCompletionsForModuleExports": true, "includeCompletionsWithInsertText": true,
+                // Rename a symbol everywhere, not just behind an alias in the import.
+                "providePrefixAndSuffixTextForRename": false}});
             if ours.is_dir() {
                 o["tsserver"] = json!({"fallbackPath": ours.to_string_lossy()});
             }
@@ -174,12 +208,17 @@ fn init_params(root: &str, id: ServerId) -> Value {
                 "configuration": true,
                 "workspaceFolders": true,
                 "applyEdit": false,
+                "workspaceEdit": {"documentChanges": true, "resourceOperations": ["rename"]},
                 "executeCommand": {"dynamicRegistration": true},
                 "didChangeConfiguration": {"dynamicRegistration": true},
             },
             "window": {"workDoneProgress": false},
             "textDocument": {
                 "synchronization": {"didSave": true, "willSave": false, "dynamicRegistration": false},
+                "definition": {"linkSupport": true},
+                "hover": {"contentFormat": ["markdown", "plaintext"]},
+                "rename": {"prepareSupport": false},
+                "formatting": {},
                 "completion": {
                     "contextSupport": true,
                     "completionItem": {
@@ -474,6 +513,24 @@ impl Lsp {
             is_incomplete: is_incomplete || truncated,
             items,
         })
+    }
+
+    /// Definition, hover, rename or formatting: the server's raw answer, `null` when it doesn't
+    /// offer the request.
+    pub async fn query(&self, root: &str, path: &str, version: i64, text: String, query: Query) -> HearthResult<Value> {
+        let (id, language) = Self::server_for(path)?;
+        let c = self.client(root, id).await?;
+        Self::sync(&c, path, language, version, Some(&text))?;
+        let (method, capability, params, timeout) = query.request(&file_uri(path));
+        let offered = match &c.capabilities.lock()[capability] {
+            Value::Bool(b) => *b,
+            v => v.is_object(),
+        };
+        // jdtls registers formatting only later, but answers it from the start.
+        if !offered && id != ServerId::Java {
+            return Ok(Value::Null);
+        }
+        c.request(method, params, Duration::from_secs(timeout)).await
     }
 
     /// Details of a completion item (documentation, auto-import edits), when the server offers them.

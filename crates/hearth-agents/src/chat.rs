@@ -49,6 +49,12 @@ pub enum ChatItem {
         /// Sent while the agent was working (added to the running turn).
         #[serde(default)]
         steered: bool,
+        /// The project's files before this message (`hearth_git::checkpoint`).
+        #[serde(default)]
+        checkpoint: Option<String>,
+        /// Number of images sent along.
+        #[serde(default)]
+        images: usize,
     },
     #[serde(rename_all = "camelCase")]
     Agent { id: String, text: String, at: u64 },
@@ -193,6 +199,9 @@ pub struct ChatMeta {
     /// Messages can join a running turn (`_session/steering`).
     #[serde(default)]
     pub steering: bool,
+    /// Messages can carry images.
+    #[serde(default)]
+    pub images: bool,
     /// The agent refused to open a session without a login.
     #[serde(default)]
     pub needs_login: bool,
@@ -460,13 +469,24 @@ impl Chat {
         })
     }
 
-    pub fn user(&mut self, text: &str, steered: bool) -> usize {
+    pub fn user(&mut self, text: &str, steered: bool, images: usize) -> usize {
         self.push(ChatItem::User {
             id: String::new(),
             text: text.into(),
             at: now_ms(),
             steered,
+            checkpoint: None,
+            images,
         })
+    }
+
+    /// Notes the checkpoint made for the message that starts the current turn.
+    pub fn set_checkpoint(&mut self, id: String) -> Option<ChatItem> {
+        let item = self.items.iter_mut().rev().find(|i| matches!(i, ChatItem::User { .. }))?;
+        if let ChatItem::User { checkpoint, .. } = item {
+            *checkpoint = Some(id);
+        }
+        Some(item.clone())
     }
 
     /// The agent replays the conversation on `session/load`: start from an empty list.
@@ -479,6 +499,19 @@ impl Chat {
         let Some(old) = self.stash.take() else { return };
         if !loaded || self.items.is_empty() {
             self.items = old;
+            return;
+        }
+        // The agent only knows its messages: checkpoints and images come from our copy.
+        let mut from = 0;
+        for o in &old {
+            let ChatItem::User { text, checkpoint, images, .. } = o else { continue };
+            let found = self.items.iter().skip(from).position(|i| matches!(i, ChatItem::User { text: t, .. } if t.trim() == text.trim()));
+            let Some(n) = found.map(|n| n + from) else { continue };
+            if let ChatItem::User { checkpoint: c, images: m, .. } = &mut self.items[n] {
+                *c = checkpoint.clone();
+                *m = *images;
+            }
+            from = n + 1;
         }
     }
 
@@ -537,6 +570,8 @@ impl Chat {
                 text,
                 at: now_ms(),
                 steered: false,
+                checkpoint: None,
+                images: 0,
             },
         };
         self.push(item)
@@ -837,7 +872,7 @@ mod tests {
     #[test]
     fn completion_tool_carries_the_answer() {
         let mut c = Chat::default();
-        c.user("hi", false);
+        c.user("hi", false, 0);
         c.apply(&json!({"sessionUpdate": "tool_call", "toolCallId": "t", "title": "task_complete", "kind": "other",
             "status": "pending", "rawInput": {"summary": "| A | B |\n|---|---|\n| 1 | 2 |"}}));
         c.apply(&json!({"sessionUpdate": "tool_call_update", "toolCallId": "t", "status": "completed"}));
@@ -850,7 +885,7 @@ mod tests {
     #[test]
     fn chunks_join_into_one_message() {
         let mut c = Chat::default();
-        c.user("hi", false);
+        c.user("hi", false, 0);
         c.apply(
             &(json!({"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "Hel"}})),
         );
@@ -893,11 +928,11 @@ mod tests {
     #[test]
     fn plan_is_replaced_within_a_turn() {
         let mut c = Chat::default();
-        c.user("go", false);
+        c.user("go", false, 0);
         c.apply(&json!({"sessionUpdate": "plan", "entries": [{"content": "a", "status": "pending", "priority": "high"}]}));
         c.apply(&json!({"sessionUpdate": "plan", "entries": [{"content": "a", "status": "completed", "priority": "high"}]}));
         assert_eq!(c.items.len(), 2);
-        c.user("next", false);
+        c.user("next", false, 0);
         c.apply(&json!({"sessionUpdate": "plan", "entries": []}));
         assert_eq!(c.items.len(), 4);
     }
@@ -949,7 +984,7 @@ mod tests {
     #[test]
     fn replay_keeps_old_items_when_nothing_comes() {
         let mut c = Chat::default();
-        c.user("old", false);
+        c.user("old", false, 0);
         c.begin_replay();
         c.end_replay(true);
         assert_eq!(c.items.len(), 1);
@@ -962,9 +997,33 @@ mod tests {
     }
 
     #[test]
+    fn replay_keeps_checkpoints_and_image_counts() {
+        let mut c = Chat::default();
+        for (i, t) in ["go on", "other", "go on"].into_iter().enumerate() {
+            c.user(t, false, i);
+            c.set_checkpoint(format!("c{i}"));
+        }
+        c.begin_replay();
+        for t in ["go on", "go on"] {
+            c.apply(&json!({"sessionUpdate": "user_message_chunk", "content": {"type": "text", "text": t}}));
+            c.apply(&json!({"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "ok"}}));
+        }
+        c.end_replay(true);
+        let got: Vec<_> = c
+            .items
+            .iter()
+            .filter_map(|i| match i {
+                ChatItem::User { checkpoint, images, .. } => Some((checkpoint.clone().unwrap(), *images)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(got, [("c0".to_string(), 0), ("c2".to_string(), 2)], "same texts keep their order");
+    }
+
+    #[test]
     fn round_trips_as_json() {
         let mut c = Chat::default();
-        c.user("x", false);
+        c.user("x", false, 0);
         c.notice("info", "y");
         let back: Chat = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
         assert_eq!(back.items, c.items);

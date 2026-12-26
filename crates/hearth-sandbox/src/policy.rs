@@ -65,6 +65,8 @@ pub struct SandboxContext {
     pub extra_ports: Vec<i64>,
     /// Folders the process may read on top (agent plugins installed by Hearth).
     pub extra_read: Vec<String>,
+    /// Set when the workdir is one of HIDE's worktrees: its Git data is in the main repository.
+    pub worktree: Option<crate::worktrees::Worktree>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -154,6 +156,19 @@ impl SandboxPolicy {
             }
         }
         p.read_files = c.hook_scripts.clone();
+
+        if let Some(w) = &c.worktree {
+            let git = w.git_dir();
+            if matches!(purpose, SandboxPurpose::GitLocal | SandboxPurpose::GitNetwork) {
+                // Hearth's own fixed commands, without hooks (a push also records the upstream).
+                p.read_write.push(git);
+            } else {
+                // Enough to commit on the branch; config and hooks stay read-only.
+                p.read.push(git.clone());
+                p.read_write.extend(["objects", "refs", "logs"].map(|d| format!("{git}/{d}")));
+                p.read_write.push(format!("{git}/worktrees/{}", w.admin));
+            }
+        }
 
         if purpose == SandboxPurpose::GitNetwork {
             if c.settings.git_ssh {
@@ -254,6 +269,9 @@ impl SandboxPolicy {
         let mut protected_folders = agent_home.write_protected_folders.clone();
         if let Some(dir) = &c.workdir {
             protected_folders.push(format!("{dir}/.git/hooks"));
+        }
+        if let Some(w) = &c.worktree {
+            protected_folders.push(format!("{}/hooks", w.git_dir()));
         }
         for f in &agent_home.write_protected_files {
             p.seatbelt_rules.push(format!("(deny file-write* (literal {}))", sb_string(f)));
@@ -366,6 +384,7 @@ mod tests {
             git_hosts: vec!["gitlab.example.com".into()],
             extra_domains: vec![],
             extra_ports: vec![],
+            worktree: None,
             extra_read: vec![],
         }
     }
@@ -460,5 +479,22 @@ mod tests {
         let p = SandboxPolicy::make(SandboxPurpose::Agent(AgentKind::Gemini), &ctx());
         assert!(p.read_write.contains(&"/Users/u/.gemini".to_string()));
         assert!(p.seatbelt_rules.iter().any(|r| r.contains(".gemini/settings.json")));
+    }
+
+    #[test]
+    fn a_worktree_can_commit_but_not_change_the_repository_setup() {
+        let mut c = ctx();
+        c.worktree = Some(crate::worktrees::Worktree { path: "/Users/u/p".into(), repo: "/Users/u/main".into(), branch: "b".into(), base: "main".into(), admin: "b".into() });
+        let git = "/Users/u/main/.git".to_string();
+        let agent = SandboxPolicy::make(SandboxPurpose::Agent(AgentKind::Claude), &c);
+        assert!(agent.read.contains(&git) && !agent.read_write.contains(&git));
+        assert!(agent.read_write.contains(&format!("{git}/objects")) && agent.read_write.contains(&format!("{git}/worktrees/b")));
+        assert!(!agent.read_write.iter().any(|p| p.starts_with(&git) && (p.contains("hooks") || p.contains("config"))));
+        for purpose in [SandboxPurpose::Agent(AgentKind::Claude), SandboxPurpose::GitLocal] {
+            let p = SandboxPolicy::make(purpose, &c);
+            assert!(p.seatbelt_rules.iter().any(|r| r.contains("subpath") && r.contains("/Users/u/main/.git/hooks")));
+        }
+        assert!(SandboxPolicy::make(SandboxPurpose::GitLocal, &c).read_write.contains(&git));
+        assert!(!SandboxPolicy::make(SandboxPurpose::GitLocal, &ctx()).read_write.contains(&git));
     }
 }

@@ -1,7 +1,7 @@
 // English source strings, German translations. `t("Commit")` → "Commit" / "Committen".
 import { get, useStore } from "./store";
 import { DE2 } from "./i18n-de2";
-import { isWindows } from "./platform";
+import { isWindows, kbd } from "./platform";
 
 const DE: Record<string, string> = {
   "Project": "Projekt", "Agents": "Agenten", "Commit": "Commit", "Specs": "Specs", "Agent Hooks": "Agent-Hooks",
@@ -11,7 +11,7 @@ const DE: Record<string, string> = {
   "New Agent Session…": "Neue Agent-Sitzung…", "New Agent Session": "Neue Agent-Sitzung", "Start": "Starten", "Cancel": "Abbrechen",
   "Settings…": "Einstellungen…", "Settings": "Einstellungen", "Search Everywhere": "Überall suchen",
   "Changes": "Änderungen", "Unversioned Files": "Unversionierte Dateien", "Staged": "Vorgemerkt",
-  "Commit Message": "Commit-Nachricht", "Commit and Push…": "Commit und Push…", "Amend": "Amend",
+  "Commit Message": "Commit-Nachricht", "Commit and Push…": "Commit und Push…", "Amend": "Letzten Commit ändern",
   "Generate Commit Message": "Commit-Nachricht erzeugen", "Rollback": "Zurücksetzen", "Refresh": "Aktualisieren",
   "Log": "Log", "Branches": "Branches", "Stashes": "Stashes", "Console": "Konsole",
   "Pull Requests": "Pull Requests", "Merge Requests": "Merge Requests", "Fetch": "Fetch", "Pull": "Pull", "Push": "Push",
@@ -56,6 +56,8 @@ const WINDOWS: Record<string, [string, string]> = {
 
 /** Windows: the names of the macOS parts in the same sentences (sandbox, keychain, Finder). */
 function windowsWords(text: string, de: boolean): string {
+  // Shortcuts inside a sentence ("paste it with ⌘V") in Windows notation.
+  text = text.replace(/[⌘⌃⌥⇧]+\S/g, (s) => kbd(s));
   if (!/nono|macOS|Keychain|Schlüsselbund|Finder/.test(text)) return text;
   return de
     ? text

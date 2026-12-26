@@ -7,6 +7,7 @@ import { TOOL_WINDOWS } from "../../workbench/registry";
 import { fetch, push, update } from "../vcs/gitActions";
 import { openWhatsNew } from "../whatsnew/whatsNew";
 import { score } from "./fuzzy";
+import { runEditorCommand } from "../editor/editorCommands";
 import { useT, t as tr } from "../../lib/i18n";
 
 type Scope = "all" | "files" | "symbols" | "actions" | "text";
@@ -25,6 +26,10 @@ function actions(): Action[] {
     { title: tr("Update Project…"), icon: "update", shortcut: "⌘T", run: update },
     { title: tr("Push…"), icon: "push", shortcut: "⇧⌘K", run: push },
     { title: tr("Fetch"), icon: "fetch", run: fetch },
+    { title: tr("Rename Symbol…"), icon: "edit", shortcut: "⇧F6", run: () => runEditorCommand("rename") },
+    { title: tr("Reformat File"), icon: "edit", shortcut: "⌥⌘L", run: () => runEditorCommand("format") },
+    { title: tr("Annotate with Git Blame"), icon: "history", run: () => runEditorCommand("blame") },
+    { title: tr("Checkpoints…"), icon: "rollback", run: () => set({ dialog: { kind: "checkpoints" } }) },
     { title: tr("New Branch…"), icon: "add", run: () => set({ dialog: { kind: "newBranch" } }) },
     { title: tr("Find in Files…"), icon: "find", shortcut: "⇧⌘F", run: () => set({ dialog: { kind: "findInFiles" } }) },
     { title: tr("New Spec…"), icon: "documentation", run: () => set({ dialog: { kind: "newSpec" } }) },

@@ -10,6 +10,7 @@ pub mod manager;
 pub mod policy;
 pub mod status_hooks;
 pub mod windows;
+pub mod worktrees;
 
 pub use agent_home::AgentHome;
 pub use agent_kind::{AgentInfo, AgentKind, AgentSandboxSpec, LaunchOptions, StatusSource};
