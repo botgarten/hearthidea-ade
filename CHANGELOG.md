@@ -1,6 +1,6 @@
 # HIDE – Änderungen
 
-## Unveröffentlicht
+## 2.15.0 · 2026-12-26
 
 - **Kommentare im Diff:** An jede Zeile eines Diffs lässt sich ein Kommentar für den Agenten schreiben, auch über mehrere Dateien hinweg. „An Agent senden“ schickt alle zusammen. Diffs haben jetzt Syntaxfarben, heben die geänderten Wörter hervor und springen mit <kbd>F7</kbd> und <kbd>⇧F7</kbd> von Änderung zu Änderung.
 - **Checkpoints:** HIDE sichert die Projektdateien vor jedem Durchgang eines Agenten, außerhalb deines Repositorys. An jeder eigenen Chat-Nachricht stehen „Änderungen seitdem“ und „Dateien zurücksetzen…“, die ganze Liste öffnet das Zurück-Symbol der Sitzung. Zurücksetzen lässt sich rückgängig machen. Ignorierte Dateien und verschachtelte Repositorys sind nicht dabei.

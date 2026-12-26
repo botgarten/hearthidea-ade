@@ -2,7 +2,7 @@
 
 English release notes, shown in the app after an update. Versions without an entry here fall back to CHANGELOG.md (German).
 
-## Unreleased
+## 2.15.0 · 2026-12-26
 
 - **Comments in the diff:** Write a comment for the agent on any line of a diff, across several files. “Send to Agent” sends them all together. Diffs now have syntax colours, highlight the changed words and jump from change to change with <kbd>F7</kbd> and <kbd>⇧F7</kbd>.
 - **Checkpoints:** HIDE saves the project's files before each agent turn, outside your repository. Your own chat messages offer “Changes since” and “Restore files…”; the undo icon of a session opens the whole list. Restoring can be undone. Ignored files and nested repositories are not included.
