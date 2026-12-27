@@ -21,9 +21,7 @@
   <a href="#development">Development</a>
 </p>
 
-<p align="center">
-  <a href="https://botgarten.github.io/hearthidea-ade/assets/promo.mp4"><img src="site/assets/promo.webp" width="960" alt="HIDE in under a minute: an agent gets a task and asks before it runs a command, the sandbox ring, Search Everywhere, the Java debugger, specs, the tool windows, the architecture diagram and the test pyramid. Click for the full-size video."></a>
-</p>
+https://github.com/user-attachments/assets/e1060578-9737-45b2-ba7a-47c8e8569d07
 
 HIDE (agentic development environment) puts Claude Code, Codex, GitHub Copilot CLI, OpenCode and
 Gemini CLI next to an IDE that feels like IntelliJ. It brings no model of its own: you use the

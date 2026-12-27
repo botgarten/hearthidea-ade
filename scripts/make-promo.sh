@@ -1,9 +1,11 @@
 #!/bin/sh
 # Makes the promo video: records the app in demo mode (scripts/promo/capture.mjs), then renders
 # scripts/promo/promo.html frame by frame.
-#   site/assets/promo.mp4   1920×1080, 30 fps, for the website, releases and social media
-#   site/assets/promo.webp  animated, 960×540, 15 fps, plays inline in the README
-# Needs Google Chrome, Node 22+, ffmpeg and img2webp (brew install ffmpeg webp), npm install.
+#   site/assets/promo.mp4   1920×1080, 30 fps
+# The README embeds it in GitHub's player, which only plays files uploaded on github.com: after
+# rendering, drop the file into a new issue's text field (no need to submit it) and put the
+# github.com/user-attachments URL it gives you into README.md. GitHub's limit is 10 MB.
+# Needs Google Chrome, Node 22+, ffmpeg (brew install ffmpeg), npm install.
 # PROMO_REC=<dir> keeps the recording there, to play promo.html?rec=file://<dir> in a browser.
 set -eu
 cd "$(dirname "$0")/.."
@@ -13,7 +15,7 @@ tmp="$(mktemp -d)"
 server=""
 trap '[ -z "$server" ] || kill "$server" 2>/dev/null; rm -rf "$tmp"' EXIT
 rec="${PROMO_REC:-$tmp/rec}"
-mkdir "$tmp/full" "$tmp/small"
+mkdir "$tmp/full"
 
 node_modules/.bin/vite --port "$port" --strictPort >"$tmp/vite.log" 2>&1 &
 server=$!
@@ -34,14 +36,10 @@ for part in 0 1 2 3; do
 done
 for pid in $pids; do wait "$pid"; done
 
+# Players show the first frame until someone presses play: the finished title, not an empty stage.
+cp "$tmp/full/00043.jpg" "$tmp/full/00000.jpg"
+
 ffmpeg -v error -y -framerate 30 -i "$tmp/full/%05d.jpg" -c:v libx264 -preset slow -crf 23 \
   -vf "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p" -colorspace bt709 -color_primaries bt709 -color_trc bt709 \
-  -movflags +faststart site/assets/promo.mp4 &
-mp4=$!
-ffmpeg -v error -y -framerate 30 -i "$tmp/full/%05d.jpg" -vf "fps=15,scale=960:-1:flags=lanczos" "$tmp/small/%05d.png"
-# 66.7 ms per frame: 67 ms is close enough.
-img2webp -loop 0 -lossy -q 60 -m 4 -d 67 "$tmp"/small/*.png -o site/assets/promo.webp >/dev/null
-wait "$mp4"
-for f in promo.mp4 promo.webp; do
-  echo "site/assets/$f: $(($(wc -c < "site/assets/$f") / 1024)) KB"
-done
+  -movflags +faststart site/assets/promo.mp4
+echo "site/assets/promo.mp4: $(($(wc -c < site/assets/promo.mp4) / 1024)) KB"
