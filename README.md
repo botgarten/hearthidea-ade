@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <a href="https://botgarten.github.io/hearthidea-ade/assets/promo.mp4"><img src="site/assets/promo.webp" width="960" alt="HIDE in 34 seconds: agents next to the code, the sandbox ring, specs, the Java debugger, the Spring tool window and the test pyramid. Click for the full-size video."></a>
+  <a href="https://botgarten.github.io/hearthidea-ade/assets/promo.mp4"><img src="site/assets/promo.webp" width="960" alt="HIDE in under a minute: an agent gets a task and asks before it runs a command, the sandbox ring, Search Everywhere, the Java debugger, specs, the tool windows, the architecture diagram and the test pyramid. Click for the full-size video."></a>
 </p>
 
 HIDE (agentic development environment) puts Claude Code, Codex, GitHub Copilot CLI, OpenCode and
@@ -108,7 +108,7 @@ cargo test --workspace # backend tests
 npm run tauri build    # .app / .dmg
 ```
 
-The promo video is rendered from `scripts/promo/promo.html` with `scripts/make-promo.sh`.
+`scripts/make-promo.sh` makes the promo video: it operates the app in demo mode (`scripts/promo/capture.mjs`) and renders the recording with `scripts/promo/promo.html`.
 
 HIDE was called "HearthIDEA ADE" up to 2.10; repository, cask and download keep that name. It uses its own bundle identifier (`dev.hearth.ide2`) and therefore runs side by side
 with the classic Hearth IDE. Project files (`.hearth/specs`, `.hearth/steering`, `.hearth/hooks`,
