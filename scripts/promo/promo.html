@@ -1,0 +1,227 @@
+<!doctype html>
+<!-- Promo video for the README, rendered frame by frame by scripts/make-promo.sh.
+     Every frame is a pure function of the time: window.seek(seconds). Open the file in a
+     browser to watch it play; ?t=12.5 shows a single frame. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HIDE promo</title>
+<link rel="stylesheet" href="../../site/assets/fonts.css">
+<style>
+  :root {
+    --ink-0: #090a17; --ink-1: #11122a; --ink-2: #1d1f3f; --ink-3: #2a2d57;
+    --pillar-hi: #f4f2ff; --text-2: #c3c0ea; --text-3: #9793c9; --core-hi: #ffc46b;
+  }
+  html, body { margin: 0; background: var(--ink-0); overflow: hidden; }
+  #stage {
+    position: relative; width: 1920px; height: 1080px; overflow: hidden;
+    font-family: "Bricolage Grotesque", sans-serif; color: var(--pillar-hi);
+    background:
+      radial-gradient(1100px 700px at 10% 0, rgba(124, 92, 255, .2), transparent 70%),
+      linear-gradient(170deg, var(--ink-2), var(--ink-1) 55%, var(--ink-0));
+    -webkit-font-smoothing: antialiased;
+  }
+  .scene { position: absolute; inset: 0; opacity: 0; }
+  .lit { color: var(--core-hi); }
+  h1 { margin: 0; font-weight: 800; font-size: 136px; line-height: 1; letter-spacing: -.035em; }
+  h1 span { display: block; }
+  #intro h1 { position: absolute; left: 130px; top: 260px; }
+  #intro svg { position: absolute; left: 1060px; top: 40px; width: 1000px; height: 1000px; }
+
+  .shot { position: absolute; left: 0; top: 0; width: 1000px; height: 597px; transform-origin: 0 0; }
+  .shot img { display: block; width: 1000px; height: 597px; border-radius: 7px; box-shadow: 0 0 0 .6px var(--ink-3), 0 14px 50px rgba(0, 0, 0, .5); }
+  .cap {
+    position: absolute; left: 80px; bottom: 76px; padding: 26px 40px 32px; border-radius: 28px;
+    background: var(--ink-1); border: 2px solid var(--ink-3); box-shadow: 0 20px 60px rgba(0, 0, 0, .5);
+    font-weight: 800; font-size: 68px; line-height: 1.05; letter-spacing: -.03em; white-space: nowrap;
+  }
+  .cap.right { left: auto; right: 80px; }
+
+  #ring .copy { position: absolute; left: 130px; top: 356px; width: 800px; }
+  #ring h1 { font-size: 104px; }
+  #ring p { margin: 40px 0 0; font: 400 36px/1.45 "Hanken Grotesk", sans-serif; color: var(--text-2); }
+  #ring svg { position: absolute; inset: 0; }
+  #ring text { font: 500 28px "Azeret Mono", monospace; text-anchor: middle; }
+
+  #end { text-align: center; }
+  #end img { width: 230px; height: 230px; margin-top: 200px; }
+  #end h1 { font-size: 170px; margin-top: 6px; }
+  #end .url { margin-top: 44px; font: 500 40px "Azeret Mono", monospace; color: var(--pillar-hi); }
+  #end .meta { margin-top: 28px; font: 400 34px "Hanken Grotesk", sans-serif; color: var(--text-3); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="scene" id="intro">
+    <svg viewBox="0 0 1000 1000">
+      <defs>
+        <radialGradient id="glow"><stop offset="0" stop-color="#ff7a3d" stop-opacity=".5"/><stop offset=".45" stop-color="#ff4f7a" stop-opacity=".16"/><stop offset="1" stop-color="#7c5cff" stop-opacity="0"/></radialGradient>
+        <linearGradient id="core" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc46b"/><stop offset=".45" stop-color="#ff6a3d"/><stop offset="1" stop-color="#e0356f"/></linearGradient>
+        <linearGradient id="pillar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f2ff"/><stop offset="1" stop-color="#a9a6d9"/></linearGradient>
+        <g id="coreMark">
+          <rect x="-100" y="-100" width="200" height="200" rx="52" fill="url(#core)" transform="rotate(45)"/>
+          <rect x="-46" y="-46" width="92" height="92" rx="26" fill="#fff4e0" opacity=".92" transform="rotate(45)"/>
+        </g>
+      </defs>
+      <circle id="iGlow" cx="500" cy="500" r="470" fill="url(#glow)"/>
+      <circle cx="500" cy="500" r="330" fill="none" stroke="#8f88ff" stroke-opacity=".55" stroke-width="6" stroke-dasharray="2 26" stroke-linecap="round"/>
+      <rect id="iL" x="280" y="258" width="108" height="484" rx="54" fill="url(#pillar)"/>
+      <rect id="iR" x="612" y="258" width="108" height="484" rx="54" fill="url(#pillar)"/>
+      <use id="iCore" href="#coreMark"/>
+      <g id="iAgents"></g>
+    </svg>
+    <h1><span id="i1">Your IntelliJ<br>workflow.</span><span class="lit" id="i2">Agents kept<br>in orbit.</span></h1>
+  </div>
+
+  <div id="shots"></div>
+
+  <div class="scene" id="ring">
+    <div class="copy">
+      <h1><span id="r1">Every agent</span><span class="lit" id="r2">in a sandbox.</span></h1>
+      <p id="r3">Your project is inside the ring.<br>Your keys are not.</p>
+    </div>
+    <svg viewBox="0 0 1920 1080">
+      <circle cx="1370" cy="540" r="420" fill="url(#glow)" opacity=".7"/>
+      <circle id="rFlash" cx="1370" cy="540" r="270" fill="none" stroke="#8f88ff" stroke-width="7" stroke-dasharray="2 22" stroke-linecap="round"/>
+      <use href="#coreMark" transform="translate(1370 520) scale(.62)"/>
+      <text x="1370" y="640" fill="#f4f2ff">~/your-project</text>
+      <g id="rDyn"></g>
+    </svg>
+  </div>
+
+  <div class="scene" id="end">
+    <img src="../../site/assets/hearth-icon.webp" alt="">
+    <h1>HIDE</h1>
+    <div class="url">github.com/botgarten/hearthidea-ade</div>
+    <div class="meta">Free and open source · MIT · macOS on Apple Silicon</div>
+  </div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const prog = (t, from, dur) => clamp((t - from) / dur);
+const out = (x) => 1 - Math.pow(1 - x, 4);
+const inOut = (x) => (x < .5 ? 8 * x ** 4 : 1 - Math.pow(-2 * x + 2, 4) / 2);
+const mix = (a, b, p) => a + (b - a) * p;
+const COLORS = ["#9a8cff", "#5ad1c4", "#ffb35c"];
+const FADE = .45;
+
+// Camera positions in units of a 1000 × 597 screenshot: [scene time, x, y, pixels per unit].
+const FULL = (t) => [t, 500, 298.5, 1.66];
+const SHOTS = [
+  { img: "app", from: 3.6, to: 10.2,
+    cam: [FULL(0), FULL(1), [2.1, 440, 330, 2.6], [3.6, 440, 345, 2.6], [4.7, 300, 300, 2.9]],
+    caps: [[1.5, 3.7, 'Agents <span class="lit">next to your code.</span>', "right"], [4.4, 9, 'See <span class="lit">who needs you.</span>', "right"]] },
+  { img: "specs", from: 15.4, to: 19.2,
+    cam: [FULL(0), FULL(.7), [1.8, 455, 190, 2.8]],
+    caps: [[1.2, 9, 'Specs first. <span class="lit">Then code.</span>', "right"]] },
+  { img: "debug", from: 19.2, to: 23,
+    cam: [FULL(0), FULL(.6), [1.7, 335, 330, 2.5]],
+    caps: [[1.1, 9, 'A <span class="lit">real Java debugger.</span>', "right"]] },
+  { img: "spring", from: 23, to: 26.4,
+    cam: [FULL(0), FULL(.5), [1.5, 660, 200, 2.7]],
+    caps: [[.9, 9, '<span class="lit">Spring Boot</span> built in.', ""]] },
+  { img: "tests", from: 26.4, to: 30,
+    cam: [FULL(0), FULL(.5), [1.6, 335, 330, 2.7]],
+    caps: [[1, 9, 'Check <span class="lit">what the agent built.</span>', "right"]] },
+];
+const RING = [10.2, 15.4], END = 30, DURATION = 34;
+window.DURATION = DURATION;
+
+for (const s of SHOTS) {
+  s.el = document.createElement("div");
+  s.el.className = "scene";
+  s.el.innerHTML = `<div class="shot"><img src="../../site/assets/${s.img}-en.webp"></div>` +
+    s.caps.map((c) => `<div class="cap ${c[3]}">${c[2]}</div>`).join("");
+  $("shots").append(s.el);
+}
+
+function rise(el, p, dist = 46) {
+  el.style.opacity = clamp(p * 1.6);
+  el.style.transform = `translateY(${(1 - out(p)) * dist}px)`;
+}
+const scene = (el, t, from, to) => {
+  const o = (from ? prog(t, from, FADE) : 1) * (to ? 1 - prog(t, to, FADE) : 1);
+  el.style.opacity = o;
+  el.style.visibility = o > 0 ? "visible" : "hidden";
+  return o > 0;
+};
+
+function camera(cam, t) {
+  let i = 0;
+  while (i < cam.length - 1 && t >= cam[i + 1][0]) i++;
+  const a = cam[i], b = cam[Math.min(i + 1, cam.length - 1)];
+  const p = a === b ? 0 : inOut(prog(t, a[0], b[0] - a[0]));
+  // A slow drift keeps held shots alive.
+  const k = mix(a[3], b[3], p) * (1 + t * .006);
+  return [mix(a[1], b[1], p), mix(a[2], b[2], p), k];
+}
+
+function drawIntro(t) {
+  rise($("i1"), prog(t, .15, .8)); rise($("i2"), prog(t, .75, .8));
+  const pillars = out(prog(t, 0, .9));
+  $("iL").setAttribute("transform", `translate(0 ${(1 - pillars) * 160})`);
+  $("iR").setAttribute("transform", `translate(0 ${(pillars - 1) * 160})`);
+  $("iL").style.opacity = $("iR").style.opacity = pillars;
+  $("iCore").setAttribute("transform", `translate(500 500) scale(${mix(.3, 1, out(prog(t, .3, .9)))})`);
+  $("iCore").style.opacity = prog(t, .3, .3);
+  $("iGlow").style.opacity = prog(t, .3, 1) * (.88 + .12 * Math.sin(t * 2.4));
+  $("iAgents").innerHTML = COLORS.map((c, i) => {
+    const a = -Math.PI / 2 + i * 2.1 + t * .55;
+    return `<circle cx="${500 + 330 * Math.cos(a)}" cy="${500 + 330 * Math.sin(a)}" r="${[27, 23, 19][i] * out(prog(t, .7 + i * .15, .5))}" fill="${c}" stroke="#11122a" stroke-width="9"/>`;
+  }).join("");
+}
+
+// Probes: [start, agent, target angle in degrees, label, allowed]
+const PROBES = [
+  [1.0, 0, -140, "~/.ssh", false],
+  [1.7, 0, -38, "~/.aws", false],
+  [2.4, 1, 38, "Maven Central", true],
+  [3.1, 1, 142, "browser data", false],
+];
+function drawRing(t) {
+  rise($("r1"), prog(t, .1, .7)); rise($("r2"), prog(t, .3, .7)); rise($("r3"), prog(t, .8, .7));
+  const CX = 1370, CY = 540, R = 270, OUT = 400;
+  const agent = (i, at) => { const a = i * 2.1 - 1.9 + at * .5; return [CX + 185 * Math.cos(a), CY + 185 * Math.sin(a)]; };
+  let s = "";
+  for (const [start, who, deg, label, ok] of PROBES) {
+    const a = deg * Math.PI / 180, tx = CX + OUT * Math.cos(a), ty = CY + OUT * Math.sin(a);
+    const [ax, ay] = agent(who, t);
+    const end = ok ? OUT - 42 : R - 6;
+    const ex = CX + end * Math.cos(a), ey = CY + end * Math.sin(a);
+    const p = inOut(prog(t, start, .5)), done = prog(t, start + .5, .25);
+    const color = ok ? "#5ad1c4" : "#ff8fb0";
+    if (p > 0) s += `<line x1="${ax}" y1="${ay}" x2="${mix(ax, ex, p)}" y2="${mix(ay, ey, p)}" stroke="${done ? color : "#fff4e0"}" stroke-width="5" stroke-linecap="round" opacity="${1 - prog(t, start + 1, .5)}"/>`;
+    if (done && !ok) s += `<g transform="translate(${ex} ${ey}) scale(${out(done)})" stroke="${color}" stroke-width="8" stroke-linecap="round"><circle r="25" fill="#11122a" stroke-width="4"/><path d="M-9-9 9 9M9-9-9 9"/></g>`;
+    const w = label.length * 17.5 + 56, appear = prog(t, .4, .5);
+    s += `<g transform="translate(${tx} ${ty})" opacity="${appear}"><rect x="${-w / 2}" y="-33" width="${w}" height="66" rx="33" fill="#11122a" stroke="${done ? color : "#2a2d57"}" stroke-width="3"/><text y="10" fill="${done ? color : "#c3c0ea"}">${label}</text></g>`;
+  }
+  s += COLORS.map((c, i) => { const [x, y] = agent(i, t); return `<circle cx="${x}" cy="${y}" r="21" fill="${c}" stroke="#11122a" stroke-width="7"/>`; }).join("");
+  $("rDyn").innerHTML = s;
+}
+
+window.seek = (t) => {
+  if (scene($("intro"), t, 0, SHOTS[0].from)) drawIntro(t);
+  for (const s of SHOTS) {
+    if (!scene(s.el, t, s.from, s.to)) continue;
+    const at = Math.max(0, t - s.from), [x, y, k] = camera(s.cam, at);
+    s.el.firstChild.style.transform = `translate(${960 - x * k}px, ${540 - y * k}px) scale(${k})`;
+    s.caps.forEach(([from, to], i) => {
+      const el = s.el.children[i + 1];
+      rise(el, prog(at, from, .55));
+      if (at > to) el.style.opacity = 1 - prog(at, to, .25);
+    });
+  }
+  if (scene($("ring"), t, RING[0], RING[1])) drawRing(t - RING[0]);
+  if (scene($("end"), t, END, 0)) [...$("end").children].forEach((el, i) => rise(el, prog(t, END + .15 + i * .18, .7)));
+};
+
+window.ready = Promise.all([document.fonts.load('800 60px "Bricolage Grotesque"'), document.fonts.load('400 30px "Hanken Grotesk"'),
+  document.fonts.load('500 30px "Azeret Mono"'), ...[...document.images].map((i) => i.decode())]).then(() => true);
+
+const q = new URLSearchParams(location.search);
+if (q.has("t")) ready.then(() => seek(+q.get("t")));
+else if (!q.has("render")) ready.then(() => { const t0 = performance.now(); (function loop() { seek(((performance.now() - t0) / 1000) % DURATION); requestAnimationFrame(loop); })(); });
+</script>
+</body>
+</html>
